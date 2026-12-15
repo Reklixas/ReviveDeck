@@ -533,6 +533,19 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         Ui.bold = bld;
     }
 
+    /**
+     * The PC sends the font again on every connect. The file in use is mapped by the font engine: writing over it
+     * crashes the app (SIGBUS), so the same file is left alone and a new one goes in under a new name first.
+     */
+    private static boolean saveFont(java.io.File f, byte[] data) throws java.io.IOException {
+        if (f.exists() && f.length() == data.length) return false;
+        java.io.File tmp = new java.io.File(f.getPath() + ".new");
+        java.io.FileOutputStream out = new java.io.FileOutputStream(tmp);
+        try { out.write(data); } finally { out.close(); }
+        if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw new java.io.IOException("font rename"); }
+        return true;
+    }
+
     private java.io.File fontFile(String family, String weight) {
         return new java.io.File(getFilesDir(), "font-" + family.replaceAll("[^A-Za-z0-9]", "") + "-" + weight + ".ttf");
     }
@@ -796,7 +809,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
             widgets.add(w);
         }
-        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen"}) {
+        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq"}) {
             JSONObject m = last.get(type);
             if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
         }
@@ -841,13 +854,9 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             case "font":
                 try {
                     String fam = m.optString("family");
-                    java.io.FileOutputStream out = new java.io.FileOutputStream(fontFile(fam, "400"));
-                    out.write(Base64.decode(m.optString("regular"), Base64.DEFAULT));
-                    out.close();
-                    out = new java.io.FileOutputStream(fontFile(fam, "700"));
-                    out.write(Base64.decode(m.optString("bold"), Base64.DEFAULT));
-                    out.close();
-                    if (fam.equals(fontFamily)) { loadFont(); lookKey = ""; applyLook(look); }
+                    boolean changed = saveFont(fontFile(fam, "400"), Base64.decode(m.optString("regular"), Base64.DEFAULT));
+                    changed |= saveFont(fontFile(fam, "700"), Base64.decode(m.optString("bold"), Base64.DEFAULT));
+                    if (changed && fam.equals(fontFamily)) { loadFont(); lookKey = ""; applyLook(look); }
                 } catch (Throwable ignored) { }
                 return;
             case "ack":

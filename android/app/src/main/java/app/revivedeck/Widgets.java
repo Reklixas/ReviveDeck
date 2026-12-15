@@ -299,7 +299,17 @@ final class Widgets {
             addView(perf, fill());
         }
 
-        @Override void update(String type, JSONObject m) { if ("sys".equals(type)) perf.update(m); }
+        @Override void update(String type, JSONObject m) {
+            if ("sys".equals(type)) perf.update(m);
+            else if ("netq".equals(type) && on("ping", false)) {
+                // Bağlantı Kalitesi's ping to 1.1.1.1, beside the upload speed on the network tile
+                JSONArray list = m.optJSONArray("targets");
+                for (int i = 0; list != null && i < list.length(); i++) {
+                    JSONObject o = list.optJSONObject(i);
+                    if (o != null && "1.1.1.1".equals(o.optString("host"))) { int ms = o.optInt("ms", -1); perf.ping = ms < 0 ? "ping ×" : ms + " ms"; perf.invalidate(); }
+                }
+            }
+        }
     }
 
     static final class Perf extends View {
@@ -309,6 +319,7 @@ final class Widgets {
         private final String[] names = new String[4];
         private final String[] value = {"–", "–", "–", "–"}, sub = {"", "", "", ""};
         private final boolean[] hot = new boolean[4];
+        String ping = "";
         private final RectF[] rects;
         private int sel;
         private final Paint card = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -488,7 +499,7 @@ final class Widgets {
 
             if (roomSub) {
                 small.setColor(quiet);
-                String t = sub[i];
+                String t = i == 3 && ping.length() > 0 ? sub[i] + "  ·  " + ping : sub[i];
                 // "53°C · 1.0 / 4.0 GB" too long for the card: the first part alone, never a cut-off line
                 int dot = t.indexOf("  ·  ");
                 if (dot > 0 && small.measureText(t) > w - 2 * pad) t = t.substring(0, dot);
