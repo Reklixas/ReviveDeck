@@ -69,13 +69,66 @@ final class Net {
         }
 
         void save(Context c) {
-            c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit()
+            SharedPreferences prefs = c.getSharedPreferences("deck", Context.MODE_PRIVATE);
+            prefs.edit()
                     .putString("host", host).putInt("port", port).putString("fp", fp).putString("token", token)
-                    .putString("agentId", agentId).putString("name", name).commit();
+                    .putString("agentId", agentId).putString("name", name)
+                    .putString("known", remember(prefs.getString("known", "[]"), this, true)).commit();
         }
 
+        /** The key that tells two pairings with the same PC apart from others: its id, else its address. */
+        private String key() { return agentId != null && agentId.length() > 0 ? agentId : host + ":" + port; }
+
+        /** The known-PCs list with {@code p} added (or refreshed, first) or removed. */
+        private static String remember(String json, Pairing p, boolean add) {
+            org.json.JSONArray out = new org.json.JSONArray();
+            try {
+                if (add && p.valid()) {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("host", p.host).put("port", p.port).put("fp", p.fp).put("token", p.token)
+                            .put("agentId", p.agentId == null ? "" : p.agentId).put("name", p.name == null ? "" : p.name);
+                    out.put(o);
+                }
+                org.json.JSONArray old = new org.json.JSONArray(json);
+                for (int i = 0; i < old.length() && out.length() < 8; i++) {
+                    org.json.JSONObject o = old.optJSONObject(i);
+                    if (o == null) continue;
+                    Pairing q = from(o);
+                    if (!q.key().equals(p.key())) out.put(o);
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+
+        private static Pairing from(org.json.JSONObject o) {
+            Pairing r = new Pairing();
+            r.host = o.optString("host", null);
+            r.port = o.optInt("port", DECK_PORT);
+            r.fp = o.optString("fp", null);
+            r.token = o.optString("token", null);
+            r.agentId = o.optString("agentId", "");
+            r.name = o.optString("name", "");
+            return r;
+        }
+
+        /** PCs this tablet was paired with (newest first), so one can be chosen again without a new code. */
+        static java.util.List<Pairing> known(Context c) {
+            java.util.List<Pairing> list = new java.util.ArrayList<>();
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString("known", "[]"));
+                for (int i = 0; i < a.length(); i++) {
+                    org.json.JSONObject o = a.optJSONObject(i);
+                    if (o != null) { Pairing p = from(o); if (p.valid()) list.add(p); }
+                }
+            } catch (Exception ignored) { }
+            return list;
+        }
+
+        /** Forgets the current pairing (and drops it from the known PCs); the other known PCs stay. */
         static void clear(Context c) {
-            c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().clear().commit();
+            SharedPreferences prefs = c.getSharedPreferences("deck", Context.MODE_PRIVATE);
+            String known = remember(prefs.getString("known", "[]"), load(c), false);
+            prefs.edit().clear().putString("known", known).commit();
         }
     }
 

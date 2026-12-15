@@ -54,6 +54,9 @@ final class DeckClient {
 
     int state() { return state; }
 
+    /** Failed attempts since the connection was last up. */
+    int attempts() { return attempt; }
+
     void start() {
         if (!stopped) return;
         stopped = false;
