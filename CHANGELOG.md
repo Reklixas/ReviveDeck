@@ -2,6 +2,23 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.28] - 2026-12-15
+
+### Added
+- Music card: **synced lyrics**. A tap on the cover shows the words in its place, the line sung now big and bright,
+  sliding up as the song goes; another tap brings the cover back (remembered per card). Lyrics come from LRCLIB
+  (lrclib.net, free and open, no key): Spotify, YouTube Music and Windows' media session have no official way to
+  read lyrics. Each song is asked for once and kept in %AppData%\ReviveDeck\lyrics; nothing is asked while no
+  music card has lyrics on.
+- Music card: touch or drag along the song to play from there (a bubble shows the time under the finger), and
+  hold previous / next for 10 seconds back / ahead.
+- Music card: a repeat button mirrored with shuffle (off, the list, this song with a "1"); both are dimmed when the
+  player does not support them.
+- Music card: a sleep timer (moon button next to the volume): 15, 30 or 60 minutes or the end of the song. When it
+  runs out the volume fades over 5 seconds, the music pauses and the volume comes back. The time left is in the header.
+- Music card: with several players open, small chips in the header choose the one to control (tap again: automatic).
+- Editor: music card options for the repeat/shuffle buttons, the sleep timer and the lyrics.
+
 ## [0.9.27] - 2026-12-15
 
 ### Added

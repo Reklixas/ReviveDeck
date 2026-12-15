@@ -54,7 +54,7 @@ public sealed class DeckHub
             client.Enqueue(await LayoutAsync(client.Device.Id));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
-            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq" }) client.Enqueue(InfoBytes(kind));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics" }) client.Enqueue(InfoBytes(kind));
             foreach (var (lid, ldata) in _core.Football.Logos)
                 if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
             client.Enqueue(InfoBytes("football"));
@@ -124,10 +124,17 @@ public sealed class DeckHub
 
             case "media":
                 var action = Str(msg, "a") ?? "";
+                var value = msg.TryGetProperty("v", out var mv) && mv.ValueKind == JsonValueKind.Number ? mv.GetDouble() : 0;
+                var source = Str(msg, "id") ?? "";
                 _ = Task.Run(async () =>
                 {
                     string? err = null;
-                    try { if (!await _core.Media.CommandAsync(action)) err = "no-player"; }
+                    try
+                    {
+                        if (action == "sleep") _core.Media.Sleep((int)Math.Clamp(value, -1, 240));
+                        else if (action == "source") _core.Media.Choose(source);
+                        else if (!await _core.Media.CommandAsync(action, value)) err = "no-player";
+                    }
                     catch (Exception ex) { err = ex.Message; }
                     client.Enqueue(Ack(n, err));
                 });
@@ -327,7 +334,10 @@ public sealed class DeckHub
         if (m.Playing && m.PosAt > 0) pos += (DateTimeOffset.Now.ToUnixTimeMilliseconds() - m.PosAt) / 1000.0;
         if (m.Dur > 0) pos = Math.Min(pos, m.Dur);
         c.Enqueue(Json.Bytes(new { t = "media", has = m.Has, title = m.Title, artist = m.Artist, app = m.App, playing = m.Playing, artId = m.ArtId,
-            album = m.Album, pos = Math.Round(pos, 1), dur = Math.Round(m.Dur, 1), shuffle = m.Shuffle, vol, muted }));
+            album = m.Album, pos = Math.Round(pos, 1), dur = Math.Round(m.Dur, 1), shuffle = m.Shuffle, repeat = m.Repeat, canSeek = m.CanSeek,
+            sources = _core.Media.Sources.Select(x => new { id = x.Id, name = x.Name }), source = _core.Media.Chosen, sleepAt = _core.Media.SleepAt,
+            now = DateTimeOffset.Now.ToUnixTimeMilliseconds(), // the tablet's clock may be off: the sleep timer counts from the difference
+            key = LyricsService.SongKey(m.Artist, m.Title), vol, muted }));
     }
 
     public void BroadcastInfo(string kind)
@@ -395,6 +405,8 @@ public sealed class DeckHub
                 return Json.Bytes(_core.ScreenTime.Message());
             case "presence":
                 return Json.Bytes(_core.Presence.Message());
+            case "lyrics":
+                return Json.Bytes(new { t = "lyrics", key = _core.Lyrics.Key, lines = _core.Lyrics.Lines });
             case "netq":
                 return Json.Bytes(_core.Net.Message());
             case "welcome":
