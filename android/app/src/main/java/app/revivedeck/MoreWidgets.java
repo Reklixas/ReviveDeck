@@ -38,6 +38,7 @@ final class MoreWidgets {
         switch (spec.optString("type")) {
             case "touchpad": return new Touchpad(h, spec);
             case "netq": return new NetQWidget(h, spec);
+            case "market": return new MarketWidget(h, spec);
             case "keyboard": return new KeyboardWidget(h, spec);
             case "mixer": return new MixerWidget(h, spec);
             case "mic": return new Mic(h, spec);

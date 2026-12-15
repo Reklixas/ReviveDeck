@@ -168,6 +168,7 @@ public sealed class WebServer
                 discord = new { cfg.Discord.Enabled, cfg.Discord.ClientId, hasSecret = cfg.Discord.ClientSecret.Length > 0, state = _core.Discord.State },
                 steam = new { enabled = cfg.SteamGames, found = _core.Steam.SteamPath is not null, games = _core.Steam.Games.Count, others = _core.StoreGames.Games.Count },
                 obs = new { cfg.Obs.Enabled, cfg.Obs.Host, cfg.Obs.Port, hasPassword = cfg.Obs.Password.Length > 0, state = _core.Obs.State },
+                market = new { portfolio = cfg.Market.Portfolio, alarms = cfg.Market.Alarms },
                 update = _core.Updates.State,
                 running = _core.RunningNow,
                 repo = Updater.Configured ? Updater.Repo : null,
@@ -236,6 +237,19 @@ public sealed class WebServer
                 if (body.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String) c.Name = (n.GetString() ?? "").Trim();
                 if (body.TryGetProperty("accent", out var a) && a.ValueKind == JsonValueKind.String && ValidColor(a.GetString()) is { } color) c.Accent = color;
             });
+            if (body.TryGetProperty("market", out var mk) && mk.ValueKind == JsonValueKind.Object)
+            {
+                static string Lines(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String
+                    ? string.Join("\n", (v.GetString() ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(40).Select(l => l.Length > 80 ? l[..80] : l)) : "\0";
+                var pf = Lines(mk, "portfolio");
+                var al = Lines(mk, "alarms");
+                _core.Config.Update(c =>
+                {
+                    if (pf != "\0") c.Market.Portfolio = pf;
+                    if (al != "\0") c.Market.Alarms = al;
+                }, notifyTablets: false);
+                _core.Hub.BroadcastInfo("market");
+            }
             if (body.TryGetProperty("autostart", out var auto) && auto.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 Autostart.Set(auto.GetBoolean());
 

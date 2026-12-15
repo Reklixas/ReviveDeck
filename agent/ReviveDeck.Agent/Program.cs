@@ -73,6 +73,7 @@ public sealed class AgentCore
     public ScreenTime ScreenTime { get; } = new();
     public Presence Presence { get; private set; } = null!;
     public NetQuality Net { get; private set; } = null!;
+    public MarketService Market { get; private set; } = null!;
     public LyricsService Lyrics { get; private set; } = null!;
     /// <summary>Closes the app (set by the tray, which owns the message loop); the updater uses it to hand over.</summary>
     public Action ExitApp { get; set; } = () => Application.Exit();
@@ -125,6 +126,8 @@ public sealed class AgentCore
         Presence.Changed += () => Hub.BroadcastInfo("presence");
         Presence.Welcome += () => Hub.BroadcastInfo("welcome");
         Net = new NetQuality(this);
+        Market = new MarketService(this);
+        Market.Changed += () => Hub.BroadcastInfo("market");
         Net.Changed += () => Hub.BroadcastInfo("netq");
         Sys.Start();
         _ = Media.StartAsync();
@@ -146,6 +149,7 @@ public sealed class AgentCore
         _live = new CancellationTokenSource();
         _ = Task.Run(() => LiveLoopAsync(_live.Token));
         _ = Task.Run(() => Net.RunAsync(_live.Token));
+        _ = Task.Run(() => Market.RunAsync(_live.Token));
         _web = new WebServer(this);
         _web.Start();
     }
@@ -166,6 +170,7 @@ public sealed class AgentCore
         StoreGames.Stop();
         Discord.Stop();
         Presence?.Dispose();
+        Market?.Flush();
         _live?.Cancel();
         if (_web is not null) await _web.StopAsync();
     }

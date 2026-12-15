@@ -230,6 +230,10 @@ function drawInfo() {
   else $("dStatus").textContent = "";
 
   const o = state.obs;
+  if (state.market) {
+    if (document.activeElement !== $("mPortfolio") && !$("mPortfolio").dataset.dirty) $("mPortfolio").value = state.market.portfolio || "";
+    if (document.activeElement !== $("mAlarms") && !$("mAlarms").dataset.dirty) $("mAlarms").value = state.market.alarms || "";
+  }
   $("oEnabled").checked = o.enabled;
   $("oFields").hidden = !o.enabled;
   for (const [id, v] of [["oHost", o.host], ["oPort", o.port]])
@@ -449,6 +453,12 @@ $("dSave").onclick = async () => {
 };
 $("oEnabled").onchange = () => saveSettings({ obs: { enabled: $("oEnabled").checked } });
 for (const id of ["oHost", "oPort"]) $(id).oninput = () => ($(id).dataset.dirty = "1");
+$("mPortfolio").oninput = $("mAlarms").oninput = (e) => (e.target.dataset.dirty = "1");
+$("mSave").onclick = async () => {
+  delete $("mPortfolio").dataset.dirty; delete $("mAlarms").dataset.dirty;
+  await saveSettings({ market: { portfolio: $("mPortfolio").value, alarms: $("mAlarms").value } });
+  $("mPill").textContent = "Kaydedildi";
+};
 $("oSave").onclick = async () => {
   const obs = { enabled: true, host: $("oHost").value.trim(), port: Number($("oPort").value) || 4455 };
   if ($("oPass").value) obs.password = $("oPass").value;

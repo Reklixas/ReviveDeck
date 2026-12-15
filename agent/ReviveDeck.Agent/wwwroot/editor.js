@@ -33,6 +33,7 @@ const WTYPES = {
   basketball: { name: "Basketbol (Canlı Skor)", mi: "sports_basketball", group: "Spor", size: [3, 2] },
   f1: { name: "Formula 1", mi: "sports_motorsports", group: "Spor", size: [3, 3] },
   water: { name: "Su Hatırlatıcı", mi: "water_drop", group: "Bilgi", size: [2, 2] },
+  market: { name: "Piyasa", mi: "finance", group: "Bilgi", size: [3, 3] },
   screen: { name: "Ekran Süresi", mi: "desktop_windows", group: "Bilgi", size: [3, 2] },
   todo: { name: "Yapılacaklar", mi: "checklist", group: "Bilgi", size: [3, 3] },
   photo: { name: "Fotoğraf Çerçevesi", mi: "photo_library", group: "Bilgi", size: [3, 3] },
@@ -127,6 +128,14 @@ const WOPTS = {
     { key: "break", label: "Mola (dakika)", type: "number", placeholder: "5" },
   ],
   worldclock: [{ key: "zones", label: "Saat dilimleri (virgülle)", type: "text", placeholder: "Europe/London, America/New_York, Asia/Tokyo" }],
+  market: [
+    { key: "assets", label: "Varlıklar (sırasıyla, virgülle)", type: "text", placeholder: "USD, EUR, GRAM, CEYREK, BTC",
+      help: "Döviz: USD, EUR, GBP, CHF, JPY, SAR… · Altın: GRAM, CEYREK, YARIM, TAM, ONS (dolar), GUMUS · Kripto: BTC, ETH, SOL, XRP, DOGE… ya da CoinGecko adı. Yazdığın sırayla görünür. Altın fiyatları ons ve kurdan hesaplanır, yaklaşıktır (kuyumcu fiyatı değil)." },
+    { key: "view", label: "Görünüm", type: "seg", choices: [["", "Otomatik"], ["one", "Tek varlık büyük"], ["list", "Liste"]],
+      help: "Otomatik: 1×1 ve 2×1'de ilk varlık büyük, daha büyükte liste. Tek görünümde dokununca sıradaki varlığa geçer; listede dokununca değişim ve grafik arasında geçer." },
+    { key: "portfolio", label: "Portföy toplamını göster", type: "check", def: true },
+    { key: "hide", label: "Tutarları gizle (dokununca 10 sn görünür)", type: "check", def: false },
+  ],
   netq: [
     { key: "target", label: "Ping hedefi (boş = 1.1.1.1)", type: "text", placeholder: "1.1.1.1",
       help: "İnternet gecikmesi bu adrese ölçülür. 8.8.8.8 (Google), 9.9.9.9 ya da modemin adresi (ör. 192.168.1.1) yazılabilir." },

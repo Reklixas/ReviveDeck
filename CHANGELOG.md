@@ -2,6 +2,24 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.29] - 2026-12-15
+
+### Added
+- **Piyasa** widget (Bilgi group): currencies, gold and crypto in lira, in the card's own order ("USD, EUR, GRAM,
+  CEYREK, BTC" or names like "gram altın", "dolar"). Each row: the price (51,25 ₺), the day's change (green ↑ /
+  red ↓) and, after a tap, the last 24 hours as a small line. 1×1 and 2×1: one asset big, a tap shows the next.
+  Gram, quarter, half and full gold are worked out from the ounce and the dollar (22-carat weights) and marked as
+  approximate, not a jeweller's price. Sources need no key: CoinGecko's exchange rates (all currencies and the
+  ounce in one call) and simple price (crypto, PAX Gold for gold's daily change), and the central bank's daily rates
+  (TCMB) as the reference for a currency's daily change until a day of history is kept. Asked every 2 minutes,
+  only while a connected tablet has the card. A price the source stops sending stays, marked "x dk önce".
+  The last 24 hours are kept on the PC (%AppData%\ReviveDeck\market.json).
+- Portfolio: holdings per line in the card's settings ("3 gram altın", "500 USD", "0,01 BTC"); the card shows the
+  total and its daily change. Kept on the PC only: the tablet gets the total, never the holdings. "Tutarları gizle"
+  hides the total until a tap (10 seconds).
+- Price alarms: "USD > 52", "BTC < 2.500.000". When crossed the card glows gold for 30 seconds, the tablet buzzes
+  once and a bell line names the alarm. It rings again only after the price comes back 0.5% across the line.
+
 ## [0.9.28] - 2026-12-15
 
 ### Added
