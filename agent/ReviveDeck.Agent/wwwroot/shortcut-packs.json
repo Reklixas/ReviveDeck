@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "packs": [
+    { "id": "photoshop", "name": "Photoshop", "group": "Tasarım", "procs": ["photoshop"], "keys": [
+      ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"], ["Taşı", "v", "open_with"], ["Fırça", "b", "brush"],
+      ["Silgi", "e", "ink_eraser"], ["Seçim", "m", "select"], ["Kement", "l", "gesture"], ["Kırp", "c", "crop"],
+      ["Metin", "t", "title"], ["Damlalık", "i", "colorize"], ["Serbest Dönüştür", "ctrl+t", "transform"], ["Yeni Katman", "ctrl+shift+n", "layers"],
+      ["Katmanı Çoğalt", "ctrl+j", "content_copy"], ["Seçimi Kaldır", "ctrl+d", "deselect"], ["Fırça Küçült", "[", "remove"], ["Fırça Büyüt", "]", "add"] ] },
+    { "id": "illustrator", "name": "Illustrator", "group": "Tasarım", "procs": ["illustrator"], "keys": [
+      ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"], ["Seçim", "v", "arrow_selector_tool"], ["Doğrudan Seçim", "a", "near_me"],
+      ["Kalem", "p", "edit"], ["Metin", "t", "title"], ["Dikdörtgen", "m", "rectangle"], ["Elips", "l", "circle"],
+      ["Döndür", "r", "rotate_right"], ["Ölçekle", "s", "open_in_full"], ["Damlalık", "i", "colorize"], ["Grupla", "ctrl+g", "group_work"],
+      ["Grubu Çöz", "ctrl+shift+g", "workspaces"], ["Yakınlaştır", "ctrl+=", "zoom_in"], ["Uzaklaştır", "ctrl+-", "zoom_out"], ["Çalışma Yüzeyine Sığdır", "ctrl+0", "fit_screen"] ] },
+    { "id": "premiere", "name": "Premiere Pro", "group": "Tasarım", "procs": ["adobe premiere pro"], "keys": [
+      ["Oynat / Durdur", "space", "play_pause"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"], ["Seçim", "v", "arrow_selector_tool"],
+      ["Jilet", "c", "content_cut"], ["Dalgalı Düzenleme", "b", "swap_horiz"], ["İz Seçimi", "a", "east"], ["Kesim Ekle", "ctrl+k", "vertical_align_center"],
+      ["Giriş İşareti", "i", "first_page"], ["Çıkış İşareti", "o", "last_page"], ["Geri Sar", "j", "fast_rewind"], ["Durdur", "k", "pause"],
+      ["İleri Sar", "l", "fast_forward"], ["Yapıştırma", "s", "join"], ["Zaman Çizelgesini Sığdır", "\\", "fit_screen"], ["Dışa Aktar", "ctrl+m", "upload"] ] },
+    { "id": "aftereffects", "name": "After Effects", "group": "Tasarım", "procs": ["afterfx"], "keys": [
+      ["Önizle", "space", "play_arrow"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"], ["Seçim", "v", "arrow_selector_tool"],
+      ["El", "h", "pan_tool"], ["Yakınlaştırma", "z", "zoom_in"], ["Döndürme", "w", "rotate_right"], ["Şekil", "q", "rectangle"],
+      ["Kalem", "g", "edit"], ["Yeni Kompozisyon", "ctrl+n", "movie"], ["Yeni Düz Renk", "ctrl+y", "square"], ["Ön Kompozisyon", "ctrl+shift+c", "layers"],
+      ["Katmanı Böl", "ctrl+shift+d", "content_cut"], ["Çoğalt", "ctrl+d", "content_copy"], ["Girişi Kırp", "alt+[", "first_page"], ["Çıkışı Kırp", "alt+]", "last_page"] ] },
+    { "id": "lightroom", "name": "Lightroom Classic", "group": "Tasarım", "procs": ["lightroom"], "keys": [
+      ["Izgara", "g", "grid_view"], ["Büyük Görünüm", "e", "image"], ["Geliştir", "d", "tune"], ["Karşılaştır", "c", "compare"],
+      ["Önce / Sonra", "\\", "flip"], ["Kırp", "r", "crop"], ["Leke Giderme", "q", "healing"], ["Seç (Bayrak)", "p", "flag"],
+      ["Reddet", "x", "block"], ["Bayrağı Kaldır", "u", "flag_2"], ["1 Yıldız", "1", "star"], ["5 Yıldız", "5", "hotel_class"],
+      ["Otomatik Ayar", "ctrl+u", "wand_stars"], ["Ayarları Kopyala", "ctrl+shift+c", "content_copy"], ["Ayarları Yapıştır", "ctrl+shift+v", "content_paste"], ["Dışa Aktar", "ctrl+shift+e", "upload"] ] },
+    { "id": "figma", "name": "Figma", "group": "Tasarım", "procs": ["figma"], "keys": [
+      ["Taşı", "v", "arrow_selector_tool"], ["Çerçeve", "f", "crop_free"], ["Dikdörtgen", "r", "rectangle"], ["Elips", "o", "circle"],
+      ["Çizgi", "l", "horizontal_rule"], ["Ok", "shift+l", "arrow_right_alt"], ["Kalem", "p", "edit"], ["Metin", "t", "title"],
+      ["Yorum", "c", "chat_bubble"], ["Grupla", "ctrl+g", "group_work"], ["Grubu Çöz", "ctrl+shift+g", "workspaces"], ["Otomatik Yerleşim", "shift+a", "view_agenda"],
+      ["Bileşen Oluştur", "ctrl+alt+k", "widgets"], ["Tümünü Sığdır", "shift+1", "fit_screen"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"] ] },
+    { "id": "blender", "name": "Blender", "group": "Tasarım", "procs": ["blender"], "keys": [
+      ["Taşı", "g", "open_with"], ["Döndür", "r", "rotate_right"], ["Ölçekle", "s", "open_in_full"], ["Uzat (Extrude)", "e", "north"],
+      ["Döngü Kesimi", "ctrl+r", "content_cut"], ["Ekle", "shift+a", "add_box"], ["Sil", "x", "delete"], ["Çoğalt", "shift+d", "content_copy"],
+      ["Düzenleme Modu", "tab", "edit"], ["X-Ray", "alt+z", "visibility"], ["Tümünü Göster", "home", "fit_screen"], ["Kamera Görünümü", "num0", "videocam"],
+      ["Render", "f12", "photo_camera"], ["Kaydet", "ctrl+s", "save"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"] ] },
+    { "id": "gimp", "name": "GIMP", "group": "Tasarım", "procs": ["gimp", "gimp-2.10", "gimp-3.0", "gimp-3"], "keys": [
+      ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+y", "redo"], ["Taşı", "m", "open_with"], ["Dikdörtgen Seçim", "r", "select"],
+      ["Elips Seçim", "e", "circle"], ["Serbest Seçim", "f", "gesture"], ["Kırp", "shift+c", "crop"], ["Metin", "t", "title"],
+      ["Fırça", "p", "brush"], ["Silgi", "shift+e", "ink_eraser"], ["Kova", "shift+b", "format_color_fill"], ["Ölçekle", "shift+s", "open_in_full"],
+      ["Döndür", "shift+r", "rotate_right"], ["Yeni Katman", "ctrl+shift+n", "layers"], ["Seçimi Kaldır", "ctrl+shift+a", "deselect"], ["Dışa Aktar", "ctrl+shift+e", "upload"] ] },
+    { "id": "affinity", "name": "Affinity", "group": "Tasarım", "procs": ["affinity", "photo", "designer", "photo 2", "designer 2", "publisher", "publisher 2"], "keys": [
+      ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"], ["Taşı", "v", "arrow_selector_tool"], ["Kırp", "c", "crop"],
+      ["Fırça", "b", "brush"], ["Silgi", "e", "ink_eraser"], ["Kalem", "p", "edit"], ["Metin", "t", "title"],
+      ["Grupla", "ctrl+g", "group_work"], ["Grubu Çöz", "ctrl+shift+g", "workspaces"], ["Çoğalt", "ctrl+j", "content_copy"], ["Seçimi Kaldır", "ctrl+d", "deselect"],
+      ["Yakınlaştır", "ctrl+=", "zoom_in"], ["Uzaklaştır", "ctrl+-", "zoom_out"], ["Ekrana Sığdır", "ctrl+0", "fit_screen"], ["Kaydet", "ctrl+s", "save"] ] },
+    { "id": "word", "name": "Word", "group": "Ofis", "procs": ["winword"], "keys": [
+      ["Kalın", "ctrl+b", "format_bold"], ["İtalik", "ctrl+i", "format_italic"], ["Altı Çizili", "ctrl+u", "format_underlined"], ["Bağlantı", "ctrl+k", "link"],
+      ["Sola Hizala", "ctrl+l", "format_align_left"], ["Ortala", "ctrl+e", "format_align_center"], ["Sağa Hizala", "ctrl+r", "format_align_right"], ["İki Yana Yasla", "ctrl+j", "format_align_justify"],
+      ["Başlık 1", "ctrl+alt+1", "format_h1"], ["Başlık 2", "ctrl+alt+2", "format_h2"], ["Sayfa Sonu", "ctrl+enter", "insert_page_break"], ["Bul", "ctrl+f", "search"],
+      ["Değiştir", "ctrl+h", "find_replace"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+y", "redo"], ["Kaydet", "ctrl+s", "save"] ] },
+    { "id": "excel", "name": "Excel", "group": "Ofis", "procs": ["excel"], "keys": [
+      ["Otomatik Toplam", "alt+=", "functions"], ["Hücreleri Biçimlendir", "ctrl+1", "format_paint"], ["Tablo Oluştur", "ctrl+t", "table"], ["Filtre", "ctrl+shift+l", "filter_alt"],
+      ["Aşağı Doldur", "ctrl+d", "south"], ["Bugünün Tarihi", "ctrl+;", "today"], ["Hücreyi Düzenle", "f2", "edit"], ["Hücre Ekle", "ctrl+shift+=", "add_box"],
+      ["Hücre Sil", "ctrl+-", "indeterminate_check_box"], ["Sütunu Seç", "ctrl+space", "view_column"], ["Satırı Seç", "shift+space", "table_rows"], ["Kalın", "ctrl+b", "format_bold"],
+      ["Bul", "ctrl+f", "search"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+y", "redo"], ["Kaydet", "ctrl+s", "save"] ] },
+    { "id": "powerpoint", "name": "PowerPoint", "group": "Ofis", "procs": ["powerpnt"], "keys": [
+      ["Baştan Sun", "f5", "slideshow"], ["Bu Slayttan Sun", "shift+f5", "play_arrow"], ["Sonraki", "right", "arrow_forward"], ["Önceki", "left", "arrow_back"],
+      ["Siyah Ekran", "b", "dark_mode"], ["Yeni Slayt", "ctrl+m", "add_box"], ["Slaytı Çoğalt", "ctrl+d", "content_copy"], ["Grupla", "ctrl+g", "group_work"],
+      ["Grubu Çöz", "ctrl+shift+g", "workspaces"], ["Kalın", "ctrl+b", "format_bold"], ["İtalik", "ctrl+i", "format_italic"], ["Ortala", "ctrl+e", "format_align_center"],
+      ["Bağlantı", "ctrl+k", "link"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+y", "redo"], ["Kaydet", "ctrl+s", "save"] ] },
+    { "id": "outlook", "name": "Outlook", "group": "Ofis", "procs": ["outlook", "olk"], "keys": [
+      ["Yeni E-posta", "ctrl+shift+m", "edit_square"], ["Yanıtla", "ctrl+r", "reply"], ["Tümünü Yanıtla", "ctrl+shift+r", "reply_all"], ["İlet", "ctrl+f", "forward"],
+      ["Gönder", "alt+s", "send"], ["Okundu", "ctrl+q", "drafts"], ["Okunmadı", "ctrl+u", "mark_email_unread"], ["Sil", "delete", "delete"],
+      ["Ara", "ctrl+e", "search"], ["Posta", "ctrl+1", "mail"], ["Takvim", "ctrl+2", "calendar_month"], ["Kişiler", "ctrl+3", "contacts"],
+      ["Yeni Randevu", "ctrl+shift+a", "event"], ["Geri Al", "ctrl+z", "undo"] ] },
+    { "id": "onenote", "name": "OneNote", "group": "Ofis", "procs": ["onenote", "onenoteim"], "keys": [
+      ["Yeni Sayfa", "ctrl+n", "note_add"], ["Yapılacak Etiketi", "ctrl+1", "check_box"], ["Başlık 1", "ctrl+alt+1", "format_h1"], ["Başlık 2", "ctrl+alt+2", "format_h2"],
+      ["Madde İşareti", "ctrl+.", "format_list_bulleted"], ["Numaralı Liste", "ctrl+/", "format_list_numbered"], ["Vurgula", "ctrl+alt+h", "ink_highlighter"], ["Kalın", "ctrl+b", "format_bold"],
+      ["İtalik", "ctrl+i", "format_italic"], ["Altı Çizili", "ctrl+u", "format_underlined"], ["Bağlantı", "ctrl+k", "link"], ["Tarih Ekle", "alt+shift+d", "today"],
+      ["Saat Ekle", "alt+shift+t", "schedule"], ["Ara", "ctrl+e", "search"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+y", "redo"] ] },
+    { "id": "acrobat", "name": "Adobe Acrobat", "group": "Ofis", "procs": ["acrobat", "acrord32"], "keys": [
+      ["Yakınlaştır", "ctrl+=", "zoom_in"], ["Uzaklaştır", "ctrl+-", "zoom_out"], ["Sayfaya Sığdır", "ctrl+0", "fit_screen"], ["Gerçek Boyut", "ctrl+1", "crop_free"],
+      ["Önceki Sayfa", "pageup", "keyboard_arrow_up"], ["Sonraki Sayfa", "pagedown", "keyboard_arrow_down"], ["İlk Sayfa", "home", "first_page"], ["Son Sayfa", "end", "last_page"],
+      ["Sayfaya Git", "ctrl+shift+n", "tag"], ["Sağa Döndür", "ctrl+shift+=", "rotate_right"], ["Sola Döndür", "ctrl+shift+-", "rotate_left"], ["Tam Ekran", "ctrl+l", "fullscreen"],
+      ["Okuma Modu", "ctrl+h", "chrome_reader_mode"], ["Bul", "ctrl+f", "search"], ["Yazdır", "ctrl+p", "print"], ["Kaydet", "ctrl+s", "save"] ] },
+    { "id": "foxit", "name": "Foxit PDF", "group": "Ofis", "procs": ["foxitpdfeditor", "foxitphantompdf", "foxitpdfreader", "foxitreader"], "keys": [
+      ["Yakınlaştır", "ctrl+=", "zoom_in"], ["Uzaklaştır", "ctrl+-", "zoom_out"], ["Önceki Sayfa", "pageup", "keyboard_arrow_up"], ["Sonraki Sayfa", "pagedown", "keyboard_arrow_down"],
+      ["İlk Sayfa", "home", "first_page"], ["Son Sayfa", "end", "last_page"], ["Tam Ekran", "f11", "fullscreen"], ["Bul", "ctrl+f", "search"],
+      ["Yazdır", "ctrl+p", "print"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+y", "redo"], ["Kaydet", "ctrl+s", "save"] ] },
+    { "id": "vscode", "name": "VS Code", "group": "Kod", "procs": ["code", "code - insiders", "cursor", "windsurf"], "keys": [
+      ["Komut Paleti", "ctrl+shift+p", "terminal"], ["Dosyaya Git", "ctrl+p", "search"], ["Gezgin", "ctrl+shift+e", "folder_open"], ["Dosyalarda Ara", "ctrl+shift+f", "manage_search"],
+      ["Kaynak Denetimi", "ctrl+shift+g", "account_tree"], ["Terminal", "ctrl+`", "terminal"], ["Kenar Çubuğu", "ctrl+b", "side_navigation"], ["Yorum Satırı", "ctrl+/", "comment"],
+      ["Belgeyi Biçimlendir", "shift+alt+f", "format_align_left"], ["Tanıma Git", "f12", "arrow_outward"], ["Yeniden Adlandır", "f2", "drive_file_rename"], ["Düzenleyiciyi Böl", "ctrl+\\", "vertical_split"],
+      ["Hata Ayıkla", "f5", "bug_report"], ["Düzenleyiciyi Kapat", "ctrl+w", "close"], ["Hızlı Düzeltme", "ctrl+.", "lightbulb"], ["Kaydet", "ctrl+s", "save"] ] },
+    { "id": "visualstudio", "name": "Visual Studio", "group": "Kod", "procs": ["devenv"], "keys": [
+      ["Derle", "ctrl+shift+b", "build"], ["Hata Ayıkla", "f5", "bug_report"], ["Hata Ayıklamadan Çalıştır", "ctrl+f5", "play_arrow"], ["Durdur", "shift+f5", "stop"],
+      ["Kesme Noktası", "f9", "radio_button_checked"], ["Üzerinden Geç", "f10", "redo"], ["İçine Gir", "f11", "south_east"], ["Dışına Çık", "shift+f11", "north_west"],
+      ["Tanıma Git", "f12", "arrow_outward"], ["Yeniden Adlandır", "ctrl+r, ctrl+r", "drive_file_rename"], ["Yorum Satırı", "ctrl+k, ctrl+c", "comment"], ["Yorumu Kaldır", "ctrl+k, ctrl+u", "comments_disabled"],
+      ["Belgeyi Biçimlendir", "ctrl+k, ctrl+d", "format_align_left"], ["Hızlı Eylemler", "ctrl+.", "lightbulb"], ["Dosyalarda Bul", "ctrl+shift+f", "manage_search"], ["Tümünü Kaydet", "ctrl+shift+s", "save"] ] },
+    { "id": "jetbrains", "name": "JetBrains IDE", "group": "Kod", "procs": ["idea64", "pycharm64", "rider64", "webstorm64", "clion64", "goland64", "phpstorm64", "rubymine64", "datagrip64", "studio64"], "keys": [
+      ["Her Yerde Ara", "shift, shift", "search"], ["Eylem Bul", "ctrl+shift+a", "terminal"], ["Çalıştır", "shift+f10", "play_arrow"], ["Hata Ayıkla", "shift+f9", "bug_report"],
+      ["Derle", "ctrl+f9", "build"], ["Kodu Biçimlendir", "ctrl+alt+l", "format_align_left"], ["İçe Aktarmaları Düzenle", "ctrl+alt+o", "sort"], ["Yeniden Adlandır", "shift+f6", "drive_file_rename"],
+      ["Bildirime Git", "ctrl+b", "arrow_outward"], ["Son Dosyalar", "ctrl+e", "history"], ["Yorum Satırı", "ctrl+/", "comment"], ["Satırı Çoğalt", "ctrl+d", "content_copy"],
+      ["Satırı Sil", "ctrl+y", "delete"], ["Öneriler", "alt+enter", "lightbulb"], ["Terminal", "alt+f12", "terminal"], ["Kesme Noktası", "ctrl+f8", "radio_button_checked"] ] },
+    { "id": "terminal", "name": "Windows Terminal", "group": "Kod", "procs": ["windowsterminal"], "keys": [
+      ["Yeni Sekme", "ctrl+shift+t", "add"], ["Sekmeyi Kapat", "ctrl+shift+w", "close"], ["Sonraki Sekme", "ctrl+tab", "arrow_forward"], ["Önceki Sekme", "ctrl+shift+tab", "arrow_back"],
+      ["Bölmeyi Böl", "alt+shift+d", "vertical_split"], ["Kopyala", "ctrl+shift+c", "content_copy"], ["Yapıştır", "ctrl+shift+v", "content_paste"], ["Bul", "ctrl+shift+f", "search"],
+      ["Yakınlaştır", "ctrl+=", "zoom_in"], ["Uzaklaştır", "ctrl+-", "zoom_out"], ["Yakınlığı Sıfırla", "ctrl+0", "fit_screen"], ["Komut Paleti", "ctrl+shift+p", "terminal"],
+      ["Ayarlar", "ctrl+comma", "settings"], ["Tam Ekran", "f11", "fullscreen"], ["Durdur (Ctrl+C)", "ctrl+c", "cancel"] ] },
+    { "id": "browser", "name": "Tarayıcı", "group": "Diğer", "procs": ["chrome", "msedge", "brave", "vivaldi"], "off": true, "keys": [
+      ["Yeni Sekme", "ctrl+t", "add"], ["Sekmeyi Kapat", "ctrl+w", "close"], ["Kapanan Sekmeyi Aç", "ctrl+shift+t", "tab"], ["Sonraki Sekme", "ctrl+tab", "arrow_forward"],
+      ["Önceki Sekme", "ctrl+shift+tab", "arrow_back"], ["Geri", "alt+left", "chevron_left"], ["İleri", "alt+right", "chevron_right"], ["Yenile", "f5", "refresh"],
+      ["Adres Çubuğu", "ctrl+l", "link"], ["Sayfada Bul", "ctrl+f", "search"], ["Yer İmi Ekle", "ctrl+d", "bookmark_add"], ["İndirilenler", "ctrl+j", "download"],
+      ["Geçmiş", "ctrl+h", "history"], ["Gizli Pencere", "ctrl+shift+n", "visibility_off"], ["Yakınlaştır", "ctrl+=", "zoom_in"], ["Uzaklaştır", "ctrl+-", "zoom_out"] ] },
+    { "id": "explorer", "name": "Dosya Gezgini", "group": "Diğer", "procs": ["explorer"], "keys": [
+      ["Yeni Klasör", "ctrl+shift+n", "create_new_folder"], ["Yeni Pencere", "ctrl+n", "open_in_new"], ["Yeni Sekme", "ctrl+t", "add"], ["Sekmeyi Kapat", "ctrl+w", "close"],
+      ["Yeniden Adlandır", "f2", "drive_file_rename"], ["Sil", "delete", "delete"], ["Özellikler", "alt+enter", "info"], ["Üst Klasör", "alt+up", "arrow_upward"],
+      ["Geri", "alt+left", "arrow_back"], ["İleri", "alt+right", "arrow_forward"], ["Ara", "ctrl+e", "search"], ["Adres Çubuğu", "alt+d", "link"],
+      ["Önizleme Bölmesi", "alt+p", "preview"], ["Ayrıntılar Bölmesi", "alt+shift+p", "view_sidebar"], ["Yenile", "f5", "refresh"], ["Tümünü Seç", "ctrl+a", "select_all"] ] },
+    { "id": "resolve", "name": "DaVinci Resolve", "group": "Diğer", "procs": ["resolve"], "keys": [
+      ["Oynat / Durdur", "space", "play_pause"], ["Seçim", "a", "arrow_selector_tool"], ["Bıçak", "b", "content_cut"], ["Kırpma", "t", "unfold_more"],
+      ["Klibi Böl", "ctrl+\\", "vertical_align_center"], ["Giriş İşareti", "i", "first_page"], ["Çıkış İşareti", "o", "last_page"], ["İşaretçi Ekle", "m", "bookmark"],
+      ["Geri Sar", "j", "fast_rewind"], ["Durdur", "k", "pause"], ["İleri Sar", "l", "fast_forward"], ["Yapışma", "n", "join"],
+      ["Zaman Çizelgesini Sığdır", "shift+z", "fit_screen"], ["Geri Al", "ctrl+z", "undo"], ["Yinele", "ctrl+shift+z", "redo"], ["Kaydet", "ctrl+s", "save"] ] }
+  ]
+}

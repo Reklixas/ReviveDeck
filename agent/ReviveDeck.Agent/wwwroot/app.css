@@ -505,3 +505,16 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .uapp .utime { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .ugoals { display: grid; gap: 8px; }
 .ugoal { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; align-items: center; }
+
+/* work mode */
+.wmpacks { display: grid; gap: 8px; }
+.wmgroup { color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin-top: 8px; }
+.wmpack { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 10px; }
+.wmhead { display: flex; gap: 10px; align-items: center; }
+.wmhead .grow { flex: 1; }
+.wmkeys { display: grid; gap: 6px; }
+.wmkey { display: grid; grid-template-columns: 1fr 170px 140px auto auto auto; gap: 6px; align-items: center; }
+.wmkey input.rec { font-family: ui-monospace, monospace; cursor: pointer; }
+.wmkey input.rec:focus { outline: 2px solid var(--accent); }
+.wmnever { display: flex; flex-wrap: wrap; gap: 6px; }
+.wmnever .chip { border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 13px; cursor: pointer; }

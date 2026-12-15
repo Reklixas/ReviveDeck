@@ -134,7 +134,7 @@ public static class KeyPresser
             ["menu"] = (0x5D, true), ["apps"] = (0x5D, true),
             [";"] = (0xBA, false), ["="] = (0xBB, false), [","] = (0xBC, false), ["-"] = (0xBD, false),
             ["."] = (0xBE, false), ["/"] = (0xBF, false), ["`"] = (0xC0, false), ["["] = (0xDB, false),
-            ["\\"] = (0xDC, false), ["]"] = (0xDD, false), ["'"] = (0xDE, false),
+            ["\\"] = (0xDC, false), ["]"] = (0xDD, false), ["'"] = (0xDE, false), ["comma"] = (0xBC, false), ["plus"] = (0xBB, false), ["minus"] = (0xBD, false),
         };
         for (var c = 'a'; c <= 'z'; c++) d[c.ToString()] = ((ushort)char.ToUpperInvariant(c), false);
         for (var c = '0'; c <= '9'; c++) d[c.ToString()] = (c, false);

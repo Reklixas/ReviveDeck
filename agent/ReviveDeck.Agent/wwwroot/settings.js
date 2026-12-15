@@ -550,3 +550,102 @@ $("uClear").onclick = () => {
 document.querySelector('#stabs button[data-s="usage"]').addEventListener("click", usageLoad);
 if (document.querySelector('.spane[data-pane="usage"]') && !document.querySelector('.spane[data-pane="usage"]').hidden) usageLoad();
 setInterval(() => { if (!document.querySelector('.spane[data-pane="usage"]').hidden && document.activeElement?.tagName !== "SELECT") usageLoad(); }, 60000);
+
+// ------------------------------------------------------------------ work mode
+
+let work = null, workOpen = null;
+const KEYCODE = { Enter: "enter", Escape: "esc", Tab: "tab", Space: "space", Backspace: "backspace", Delete: "delete", Insert: "insert",
+  Home: "home", End: "end", PageUp: "pgup", PageDown: "pgdn", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: "comma",
+  Period: ".", Slash: "/", Backquote: "`" };
+
+/** A key press as the PC writes it: "ctrl+shift+z". */
+function comboOf(e) {
+  let k = KEYCODE[e.code];
+  if (!k && /^Key[A-Z]$/.test(e.code)) k = e.code.slice(3).toLowerCase();
+  if (!k && /^Digit\d$/.test(e.code)) k = e.code.slice(5);
+  if (!k && /^F\d{1,2}$/.test(e.code)) k = e.code.toLowerCase();
+  if (!k && /^Numpad\d$/.test(e.code)) k = "num" + e.code.slice(6);
+  if (!k) return null;
+  return [e.ctrlKey && "ctrl", e.shiftKey && "shift", e.altKey && "alt", e.metaKey && "win", k].filter(Boolean).join("+");
+}
+
+async function workLoad() {
+  try { work = await api("/api/workmode"); } catch { return; }
+  workDraw();
+}
+
+function workDraw() {
+  $("wmOn").checked = work.enabled;
+  $("wmBar").checked = work.bar;
+  $("wmNever").innerHTML = work.never.length ? `<span class="muted">Hiç gösterilmeyenler (dokununca geri gelir):</span>` + work.never.map((n) => `<span class="chip" data-n="${esc(n)}">${esc(n)} ✕</span>`).join("") : "";
+  document.querySelectorAll("#wmNever .chip").forEach((c) => (c.onclick = () => api("/api/workmode", { method: "PUT", body: { never: work.never.filter((x) => x !== c.dataset.n) } }).then(workLoad)));
+  let html = "", group = null;
+  for (const p of work.packs) {
+    const g = p.group || "Benim Paketlerim";
+    if (g !== group) { html += `<div class="wmgroup">${esc(g)}</div>`; group = g; }
+    const open = workOpen === p.id;
+    html += `<div class="wmpack" data-id="${esc(p.id)}"><div class="wmhead">
+      <label class="check"><input type="checkbox" class="wmon" ${p.on ? "checked" : ""}></label>
+      <div class="grow"><b>${esc(p.name)}</b> <span class="muted">${esc(p.procs.join(", "))} · ${p.keys.length} kısayol${p.changed ? " · değiştirildi" : ""}</span></div>
+      ${p.changed ? `<button class="btn ghost wmreset">Varsayılana Dön</button>` : ""}${!p.builtin ? `<button class="btn ghost wmdel">Sil</button>` : ""}
+      <button class="btn ghost wmedit">${open ? "Kapat" : "Düzenle"}</button></div>`;
+    if (open) {
+      html += `<label>Programlar (süreç adları, virgülle)<input class="wmprocs" value="${esc(p.procs.join(", "))}"></label><div class="wmkeys">`
+        + p.keys.map((k, i) => `<div class="wmkey" data-i="${i}"><input class="kn" value="${esc(k.name)}" maxlength="30">
+          <input class="rec" value="${esc(k.combo)}" readonly title="Tıkla ve tuşlara bas"><input class="ki" value="${esc(k.icon)}" placeholder="ikon adı">
+          <button class="btn ghost kup" title="Yukarı">↑</button><button class="btn ghost kdown" title="Aşağı">↓</button><button class="btn ghost kdel" title="Çıkar">✕</button></div>`).join("")
+        + `</div><div class="row"><button class="btn ghost wmadd"><span class="vi" data-icon="add"></span>Kısayol Ekle</button><span class="grow"></span><button class="btn accent wmsave">Kaydet</button></div>
+        <p class="muted">Tuş kutusuna tıkla ve kısayola bas. İkon adları Material Symbols'tan (ör. undo, brush, save).</p>`;
+    }
+    html += `</div>`;
+  }
+  $("wmPacks").innerHTML = html;
+  document.querySelectorAll(".wmpack").forEach((el) => {
+    const p = work.packs.find((x) => x.id === el.dataset.id);
+    el.querySelector(".wmon").onchange = (e) => api("/api/workmode", { method: "PUT", body: { packOn: { id: p.id, on: e.target.checked } } }).then(workLoad);
+    el.querySelector(".wmedit").onclick = () => { workOpen = workOpen === p.id ? null : p.id; workDraw(); };
+    const reset = el.querySelector(".wmreset"); if (reset) reset.onclick = () => api("/api/workmode/pack?id=" + encodeURIComponent(p.id), { method: "DELETE" }).then(workLoad);
+    const del = el.querySelector(".wmdel"); if (del) del.onclick = () => { if (confirm(p.name + " paketi silinsin mi?")) api("/api/workmode/pack?id=" + encodeURIComponent(p.id), { method: "DELETE" }).then(workLoad); };
+    if (workOpen !== p.id) return;
+    const read = () => {
+      p.procs = el.querySelector(".wmprocs").value.split(",").map((x) => x.trim()).filter(Boolean);
+      el.querySelectorAll(".wmkey").forEach((r) => { const k = p.keys[+r.dataset.i]; k.name = r.querySelector(".kn").value; k.icon = r.querySelector(".ki").value.trim(); });
+    };
+    el.querySelectorAll(".wmkey").forEach((r) => {
+      const i = +r.dataset.i;
+      r.querySelector(".rec").onkeydown = (e) => {
+        e.preventDefault();
+        const c = comboOf(e);
+        if (c) { e.target.value = c; p.keys[i].combo = c; }
+      };
+      r.querySelector(".kup").onclick = () => { read(); if (i > 0) p.keys.splice(i - 1, 0, p.keys.splice(i, 1)[0]); workDraw(); };
+      r.querySelector(".kdown").onclick = () => { read(); if (i < p.keys.length - 1) p.keys.splice(i + 1, 0, p.keys.splice(i, 1)[0]); workDraw(); };
+      r.querySelector(".kdel").onclick = () => { read(); p.keys.splice(i, 1); workDraw(); };
+    });
+    el.querySelector(".wmadd").onclick = () => { read(); p.keys.push({ name: "Yeni", combo: "", icon: "keyboard" }); workDraw(); };
+    el.querySelector(".wmsave").onclick = () => {
+      read();
+      api("/api/workmode/pack", { method: "PUT", body: { id: p.id, name: p.name, group: p.builtin ? p.group : "", procs: p.procs, keys: p.keys.filter((k) => k.combo), off: false } })
+        .then(() => { toast("Paket kaydedildi"); workLoad(); }).catch(() => toast("Kaydedilemedi: ad ve program gerekli"));
+    };
+  });
+}
+
+$("wmOn").onchange = () => api("/api/workmode", { method: "PUT", body: { enabled: $("wmOn").checked } }).then(workLoad);
+$("wmBar").onchange = () => api("/api/workmode", { method: "PUT", body: { bar: $("wmBar").checked } }).then(workLoad);
+$("wmNewProc").onfocus = async () => {
+  if ($("wmNewProc").options.length > 1) return;
+  const list = await api("/api/workmode/windows");
+  $("wmNewProc").innerHTML = `<option value="">Açık programlardan seç…</option>` + list.map((w) => `<option value="${esc(w.key)}">${esc(w.name)} (${esc(w.key)})</option>`).join("");
+};
+$("wmNew").onclick = async () => {
+  const name = $("wmNewName").value.trim(), proc = $("wmNewProc").value;
+  if (!name || !proc) { toast("Paket adı ve program seç"); return; }
+  const r = await api("/api/workmode/pack", { method: "PUT", body: { name, procs: [proc], keys: [] } });
+  $("wmNewName").value = "";
+  workOpen = r.id;
+  workLoad();
+};
+document.querySelector('#stabs button[data-s="work"]').addEventListener("click", workLoad);
+if (!document.querySelector('.spane[data-pane="work"]').hidden) workLoad();

@@ -37,6 +37,7 @@ public sealed class DeckSettings
     public MarketConfig Market { get; set; } = new();
     /// <summary>The app usage report: off until turned on (nothing is recorded while off).</summary>
     public UsageConfig Usage { get; set; } = new();
+    public WorkModeConfig WorkMode { get; set; } = new();
 
     /// <summary>The grid and pages a device shows: its own when it has them, otherwise the shared ones.</summary>
     public (PageGrid Grid, List<Page> Pages) LayoutFor(string? deviceId) =>
@@ -176,6 +177,21 @@ public sealed class WeatherConfig
     /// <summary>The city text Lat/Lon were looked up for; another text means a new lookup.</summary>
     public string? ResolvedFor { get; set; }
     public string? DisplayName { get; set; }
+}
+
+public sealed class WorkModeConfig
+{
+    public bool Enabled { get; set; }
+    /// <summary>Turned on at least once: from then on the tablet's top bar has its switch.</summary>
+    public bool Used { get; set; }
+    /// <summary>The switch in the tablet's top bar.</summary>
+    public bool Bar { get; set; } = true;
+    /// <summary>Packs whose usual state is flipped (a pack on by default turned off, or the browser pack turned on).</summary>
+    public List<string> Toggled { get; set; } = [];
+    /// <summary>Programs whose panel the user asked never to see again.</summary>
+    public List<string> Never { get; set; } = [];
+    /// <summary>The user's packs: changed built-in ones (same id) and new ones.</summary>
+    public List<WorkPack> Packs { get; set; } = [];
 }
 
 public sealed class UsageConfig

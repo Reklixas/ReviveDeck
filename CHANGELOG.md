@@ -2,6 +2,26 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.31] - 2026-12-15
+
+### Added
+- **Çalışma Modu** (off until turned on in Ayarlar › Çalışma Modu or from the tablet's top bar): while it is on, the
+  program in front on the PC brings its shortcut panel up on the tablet, sliding over the page: the program's icon and
+  name, a close button and its keys as shortcut tiles in an even grid.
+- 23 built-in shortcut packs (shortcut-packs.json, inside the exe): Photoshop, Illustrator, Premiere Pro, After
+  Effects, Lightroom Classic, Figma, Blender, GIMP, Affinity, Word, Excel, PowerPoint, Outlook, OneNote, Acrobat,
+  Foxit, VS Code, Visual Studio, JetBrains IDEs, Windows Terminal, File Explorer, DaVinci Resolve and the browser (off
+  by default, so the settings page and everyday browsing never change the panel).
+- Keys go only to the program the panel belongs to: when another window is in front it is brought back first, and
+  when that fails nothing is sent and the panel says "… önde değil". A program running as administrator is detected
+  and reported, as keys cannot reach it.
+- The close button hides the panel while that program stays in front; holding it offers "never for this program".
+  When the program goes to the back the panel closes after 2.5 seconds, so quick window changes do not make it flicker.
+- The front program is asked once a second by the same watcher the usage report uses; no second timer.
+- Settings › Çalışma Modu: the mode and the top bar switch, every pack on or off, its keys (reorder, remove, add your
+  own with a key recorder), a new pack for any program picked from the ones open now, and the "never" list. Your
+  changes are kept in the config and win over a newer built-in pack.
+
 ## [0.9.30] - 2026-12-15
 
 ### Added

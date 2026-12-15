@@ -75,6 +75,7 @@ public sealed class AgentCore
     public NetQuality Net { get; private set; } = null!;
     public MarketService Market { get; private set; } = null!;
     public UsageService Usage { get; private set; } = null!;
+    public WorkMode Work { get; private set; } = null!;
     public LyricsService Lyrics { get; private set; } = null!;
     /// <summary>Closes the app (set by the tray, which owns the message loop); the updater uses it to hand over.</summary>
     public Action ExitApp { get; set; } = () => Application.Exit();
@@ -129,6 +130,8 @@ public sealed class AgentCore
         Net = new NetQuality(this);
         Market = new MarketService(this);
         Usage = new UsageService(this);
+        Work = new WorkMode(this);
+        Work.Changed += () => Hub.BroadcastInfo("workmode");
         Usage.Changed += () => Hub.BroadcastInfo("usage");
         Usage.IconsChanged += () => Hub.BroadcastInfo("usageicons");
         Usage.Summary += lines => Hub.Broadcast(new { t = "welcome", title = "Haftalık Özet", hold = true, lines });
@@ -202,6 +205,7 @@ public sealed class AgentCore
                 if (tick % 3 == 0) { Procs.Sample(); Hub.BroadcastInfo("procs"); }
                 if (ScreenTime.Tick()) Hub.BroadcastInfo("screen");
                 Presence.Tick();
+                if (Config.Current.Usage.Enabled || Config.Current.WorkMode.Enabled) Foreground.Poll();
                 Usage.Tick();
                 if (tick % 3 == 1)
                 {
