@@ -2,6 +2,19 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.24] - 2026-12-15
+
+### Added
+- **Connection button** beside the PC's name: a drawn plug and socket, plugged in while connected and apart when
+  not. A tap asks "Bağlantı Kesilsin Mi?"; disconnecting pulls the plug out, stops reconnecting (also after a
+  restart) and opens the connection screen. In the hidden-menu layout the same choice is in the long-press menu.
+- The connection screen lists the PCs this tablet was paired with (Eşleşmiş Bilgisayarlar): one tap connects again,
+  no new code needed. Pairings are kept when disconnecting.
+- **Reconnect overlay**: when the connection drops by itself, the dashboard stays under a see-through card with the
+  unplugged icon in a ring that fills until the tablet gives up (35 s), the seconds left, the attempt count and
+  Şimdi Dene / Bağlantı Ekranına Dön buttons. Short blips (under 1.5 s) show nothing; when the PC answers again the
+  plug goes back in and the card fades out. It draws at most 30 frames a second, only while shown.
+
 ## [0.9.23] - 2026-12-15
 
 ### Changed

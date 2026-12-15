@@ -103,7 +103,9 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         page = getSharedPreferences("deck", MODE_PRIVATE).getInt("page", 0);
 
         pairing = Net.Pairing.load(this);
-        if (pairing.valid()) startDeck(); else showPairing();
+        // disconnected by hand last time: stay on the connection screen until a PC is chosen
+        boolean paused = getSharedPreferences("deck", MODE_PRIVATE).getBoolean("paused", false);
+        if (pairing.valid() && !paused) { pairing.save(this); startDeck(); } else showPairing();
     }
 
     @Override protected void onDestroy() {
@@ -188,6 +190,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     // ================================================================== deck
 
     private void startDeck() {
+        getSharedPreferences("deck", MODE_PRIVATE).edit().putBoolean("paused", false).apply();
         if (client != null) client.stop();
         client = new DeckClient(this, pairing, this);
         pcLabel = pairing.name != null ? pairing.name : pairing.host;
@@ -317,6 +320,14 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         header.addView(pcName);
         status = text(13, Ui.MUTED, false);
         header.addView(status);
+        // plug and socket: plugged in while connected; a tap asks whether to disconnect
+        plugBtn = new ConnectUi.PlugButton(this);
+        plugBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { askDisconnect(); }
+        });
+        LinearLayout.LayoutParams plugLp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(30));
+        plugLp.leftMargin = Ui.dp(8);
+        header.addView(plugBtn, plugLp);
         if (versionText == null || hidden) versionText = text(10, Ui.MUTED, false); // hidden menu: not shown
         battery = new Ui.Battery(this);
         battery.set(batteryLevel, batteryCharging);
@@ -789,12 +800,83 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             giveUpArmed = false;
             if (client == null || client.state() == DeckClient.ONLINE || pageView == null) return;
             lostToPairing = true;
+            hideOverlay(false);
             showPairing();
         }
     };
 
+    // ---- the reconnect overlay: shown 1.5 s after a drop (short blips stay invisible), until the tablet gives up
+    private ConnectUi.PlugButton plugBtn;
+    private ConnectUi.Overlay overlay;
+    private ConnectUi.Confirm confirm;
+    private long droppedAt;
+
+    private final Runnable showOverlay = new Runnable() {
+        @Override public void run() {
+            if (client == null || client.state() == DeckClient.ONLINE || pageView == null || overlay != null) return;
+            overlay = new ConnectUi.Overlay(MainActivity.this, droppedAt, GIVE_UP_MS, new ConnectUi.Retry() {
+                @Override public void now() { if (client != null) client.reconnectNow(); }
+                @Override public void toConnectScreen() { main.removeCallbacks(giveUp); giveUp.run(); }
+            });
+            overlay.attempts = Math.max(1, client.attempts());
+            overlay.setAlpha(0f);
+            root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            overlay.animate().alpha(1f).setDuration(220).start();
+        }
+    };
+
+    /** Removes the overlay: at once, or (connected again) after the plug went in, fading out. */
+    private void hideOverlay(boolean joined) {
+        main.removeCallbacks(showOverlay);
+        final ConnectUi.Overlay o = overlay;
+        overlay = null;
+        if (o == null) return;
+        if (!joined) { root.removeView(o); return; }
+        o.joinedAt = android.os.SystemClock.uptimeMillis();
+        o.animate().alpha(0f).setStartDelay(450).setDuration(260).withEndAction(new Runnable() {
+            @Override public void run() { root.removeView(o); }
+        }).start();
+    }
+
+    /** The plug button: "disconnect?" in the style's own card. */
+    private void askDisconnect() {
+        if (confirm != null || client == null) return;
+        if (Ui.haptics) root.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        confirm = new ConnectUi.Confirm(this, "Bağlantı Kesilsin Mi?", "Bağlantı ekranında başka bir bilgisayar seçebilirsin.",
+                "Vazgeç", "Bağlantıyı Kes", new ConnectUi.Answer() {
+            @Override public void yes() { closeConfirm(); disconnect(); }
+            @Override public void no() { closeConfirm(); }
+        });
+        root.addView(confirm, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void closeConfirm() {
+        if (confirm != null) root.removeView(confirm);
+        confirm = null;
+    }
+
+    /** Pulls the plug: the button animates apart, then the connection stops and the connection screen opens. */
+    private void disconnect() {
+        if (plugBtn != null) plugBtn.set(false);
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (client != null) client.stop();
+                client = null;
+                main.removeCallbacks(giveUp);
+                giveUpArmed = false;
+                lostToPairing = false;
+                hideOverlay(false);
+                // the pairing stays (it is listed on the connection screen); only reconnecting stops, also after a restart
+                getSharedPreferences("deck", MODE_PRIVATE).edit().putBoolean("paused", true).apply();
+                showPairing();
+            }
+        }, 380);
+    }
+
     @Override public void onState(int state) {
+        if (overlay != null && client != null) overlay.attempts = Math.max(1, client.attempts());
         if (state == DeckClient.ONLINE) {
+            hideOverlay(true);
             main.removeCallbacks(giveUp);
             giveUpArmed = false;
             if (lostToPairing) {
@@ -805,7 +887,9 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             }
         } else if (!giveUpArmed && !lostToPairing) {
             giveUpArmed = true;
+            droppedAt = android.os.SystemClock.uptimeMillis();
             main.postDelayed(giveUp, GIVE_UP_MS);
+            main.postDelayed(showOverlay, 1500);
         }
         updateHeader();
     }
@@ -832,6 +916,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             pcName.setText(pcLabel);
             pcName.setTextColor(Ui.TEXT);
         }
+        if (plugBtn != null) plugBtn.set(s == DeckClient.ONLINE);
         main.removeCallbacks(blink);
         if (s == DeckClient.CONNECTING) { blinkOn = true; blink.run(); }
         else statusDot.setBackgroundDrawable(Ui.round(s == DeckClient.ONLINE ? DOT_ONLINE : DOT_OFFLINE, 5));
@@ -1009,9 +1094,10 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     private void showMenu() {
         new AlertDialog.Builder(this, AlertDialog.THEME_HOLO_DARK)
                 .setTitle(pcLabel)
-                .setItems(new CharSequence[] {getString(R.string.menu_unpair), getString(R.string.menu_close)}, new DialogInterface.OnClickListener() {
+                .setItems(new CharSequence[] {"Bağlantıyı Kes", getString(R.string.menu_unpair), getString(R.string.menu_close)}, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
-                        if (which == 0) confirmUnpair();
+                        if (which == 0) askDisconnect();
+                        else if (which == 1) confirmUnpair();
                     }
                 })
                 .show();
@@ -1042,6 +1128,10 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
 
     private void showPairing() {
         main.removeCallbacks(tickClock);
+        main.removeCallbacks(showOverlay);
+        overlay = null;
+        confirm = null;
+        plugBtn = null;
         pageView = null;
         widgets.clear();
         root.removeAllViews();
@@ -1065,6 +1155,30 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         sub.setText(lostToPairing ? getString(R.string.pair_lost, pcLabel) + "\n\n" + getString(R.string.pair_sub) : getString(R.string.pair_sub));
         sub.setPadding(0, Ui.dp(6), 0, Ui.dp(18));
         col.addView(sub);
+
+        // PCs paired before: one tap connects again, no code needed
+        java.util.List<Net.Pairing> known = Net.Pairing.known(this);
+        if (!known.isEmpty()) {
+            TextView kt = text(13, Ui.MUTED, true);
+            kt.setText("Eşleşmiş Bilgisayarlar");
+            kt.setPadding(0, 0, 0, Ui.dp(8));
+            col.addView(kt);
+            for (final Net.Pairing k : known) {
+                final Ui.Tile row = new Ui.Tile(this);
+                String nm = k.name != null && k.name.length() > 0 ? k.name : k.host;
+                row.label = nm + "   " + k.host;
+                row.color = Ui.PANEL2;
+                row.radiusDp = 12;
+                row.onPress(new Ui.Press() {
+                    @Override public void onPress(Ui.Tile t) { pairing = k; k.save(MainActivity.this); startDeck(); }
+                });
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(52));
+                rl.bottomMargin = Ui.dp(8);
+                col.addView(row, rl);
+            }
+            View sp = new View(this);
+            col.addView(sp, new LinearLayout.LayoutParams(1, Ui.dp(14)));
+        }
 
         final LinearLayout found = new LinearLayout(this);
         found.setOrientation(LinearLayout.VERTICAL);
