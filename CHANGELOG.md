@@ -2,6 +2,28 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.30] - 2026-12-15
+
+### Added
+- **App usage report** (off until turned on in Ayarlar › Kullanım): once a second the PC notes which program is in
+  front, only while the user is at the PC or playing full screen. Only the program's name is kept, never a window
+  title; a small file per day in %AppData%\ReviveDeck\usage, at most 60 days, written once a minute.
+- Categories: games (Steam library, store games) are "Oyun"; Discord, WhatsApp, Telegram "Sosyal"; browsers, Spotify,
+  VLC "Eğlence"; VS Code, Visual Studio, Office, terminals "İş"; the rest "Diğer". Each program's category can be
+  changed, and a program can be left out, on the settings page.
+- Daily limits for a category or a program (e.g. Oyun 3 hours). Past one, the card warns and the Ekran Süresi face is sad.
+- Focus score (0-100): every minute of an unbroken work block of 25 minutes or more earns points (4 hours make 100);
+  every 10 program changes while working take one point off.
+- **Uygulama Kullanımı** widget (Bilgi group): 2×2 the day's total in a ring by category; 3×2 and bigger also the
+  five programs used most (their own icons, time, thin bars) and the limits. A tap switches today / last 7 days.
+- Weekly summary: on the chosen day and hour (Sunday 20:00 by default) a card on the tablet with the week's total,
+  the change from the week before, the game played most and the best focus day. It closes with a tap.
+- Settings › Kullanım: the last 7 days as bars by category with the focus score, every program with its time,
+  category and "leave out", the limits, the summary's time ("Şimdi Göster" to try it) and "clear the history".
+
+### Fixed
+- A market alarm rang again after the PC restarted; which alarms rang is now kept.
+
 ## [0.9.29] - 2026-12-15
 
 ### Added

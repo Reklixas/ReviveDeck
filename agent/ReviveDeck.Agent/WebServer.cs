@@ -427,6 +427,32 @@ public sealed class WebServer
         });
 
         // the to-do list
+        app.MapGet("/api/usage", () => Results.Json(_core.Usage.Overview(), Json.Options));
+        app.MapPut("/api/usage", async (HttpRequest req) =>
+        {
+            UsageConfig? u;
+            try { u = await req.ReadFromJsonAsync<UsageConfig>(Json.Options); }
+            catch { return Results.BadRequest(new { error = "bad json" }); }
+            if (u is null) return Results.BadRequest();
+            u.Categories = u.Categories.Where(kv => kv.Key.Length is > 0 and < 80 && UsageService.Cats.Contains(kv.Value))
+                .Take(500).ToDictionary(kv => kv.Key.ToLowerInvariant(), kv => kv.Value);
+            u.Exclude = u.Exclude.Where(x => x.Length is > 0 and < 80).Select(x => x.ToLowerInvariant()).Distinct().Take(200).ToList();
+            u.Goals = u.Goals.Where(g => g.Target.Length is > 0 and < 80 && g.Minutes is > 0 and <= 1440).Take(30).ToList();
+            u.SummaryDay = Math.Clamp(u.SummaryDay, -1, 6);
+            u.SummaryHour = Math.Clamp(u.SummaryHour, 0, 23);
+            _core.Usage.Save();
+            _core.Config.Update(c => c.Usage = u, notifyTablets: false);
+            _core.Hub.BroadcastInfo("usage");
+            return Results.Json(_core.Usage.Overview(), Json.Options);
+        });
+        app.MapPost("/api/usage/clear", () => { _core.Usage.Clear(); return Results.Ok(); });
+        // the weekly summary card, now (to see how it looks)
+        app.MapPost("/api/usage/summary", () =>
+        {
+            _core.Hub.Broadcast(new { t = "welcome", title = "Haftalık Özet", hold = true, lines = _core.Usage.WeekLines() });
+            return Results.Ok();
+        });
+
         app.MapGet("/api/todos", () => Results.Json(_core.Config.Current.Todos, Json.Options));
         app.MapPut("/api/todos", async (HttpRequest req) =>
         {

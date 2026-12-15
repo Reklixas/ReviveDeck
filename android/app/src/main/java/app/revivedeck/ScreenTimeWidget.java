@@ -29,7 +29,11 @@ final class ScreenTimeWidget extends Widgets.Widget {
         addView(face, fill());
     }
 
+    /** A daily limit of the usage report is passed: the face is sad whatever the count says. */
+    private boolean overGoal;
+
     @Override void update(String type, JSONObject m) {
+        if ("usage".equals(type)) { overGoal = m.optBoolean("over"); face.invalidate(); return; }
         if (!"screen".equals(type)) return;
         // the PC sends how long ago the count started: the tablet's own clock may be wrong
         if (m.has("ago")) since = System.currentTimeMillis() - m.optLong("ago");
@@ -81,7 +85,7 @@ final class ScreenTimeWidget extends Widgets.Widget {
             if (w <= 0 || h <= 0) return;
             int accent = Ui.hue();
             long minutes = Math.max(0, (System.currentTimeMillis() - since) / 60000);
-            int mood = mood(minutes);
+            int mood = overGoal && !afk ? 3 : mood(minutes);
             boolean wide = w > h * 1.35f;
 
             // layout: monitor on the left (wide) or on top, the texts and the AFK button beside / under it
@@ -157,6 +161,7 @@ final class ScreenTimeWidget extends Widgets.Widget {
             String tip;
             long s = (System.currentTimeMillis() - since) / 1000;
             if (afk) tip = "Sayaç sıfırlandı";
+            else if (overGoal) tip = "Günlük hedef aşıldı";
             else if (minutes >= 20 && minutes % 20 == 0 && s % 60 < 40) tip = "20 saniye uzağa bak";
             else if (mood == 0) tip = "Zinde";
             else if (mood == 1) tip = "Arada uzağa bakmayı unutma";

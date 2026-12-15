@@ -199,7 +199,7 @@ public sealed class Presence : IDisposable
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
     [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
 
-    private static TimeSpan IdleTime()
+    internal static TimeSpan IdleTime()
     {
         var info = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
         if (!GetLastInputInfo(ref info)) return TimeSpan.Zero;
@@ -207,7 +207,7 @@ public sealed class Presence : IDisposable
     }
 
     /// <summary>A full-screen app (film, game, presentation) is in front.</summary>
-    private static bool FullScreenApp()
+    internal static bool FullScreenApp()
     {
         // 2: busy (a full-screen app), 3: Direct3D full screen, 4: presentation mode
         try { return SHQueryUserNotificationState(out var s) == 0 && s is 2 or 3 or 4; }

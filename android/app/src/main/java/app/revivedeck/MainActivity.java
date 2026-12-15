@@ -614,12 +614,12 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         if (away && !clock) main.postDelayed(deskTick, Math.max(1000, (gone < dimMs ? dimMs : clockMs) - gone + 200));
     }
 
-    private void showWelcome(JSONArray lines) {
+    private void showWelcome(String title, boolean hold, JSONArray lines) {
         if (lines == null || lines.length() == 0 || pageView == null) return;
         java.util.List<String> list = new java.util.ArrayList<>();
         for (int i = 0; i < lines.length(); i++) list.add(lines.optString(i));
         if (welcomeView != null) root.removeView(welcomeView);
-        welcomeView = new Desk.Welcome(this, list, new Runnable() { @Override public void run() {
+        welcomeView = new Desk.Welcome(this, title, hold, list, new Runnable() { @Override public void run() {
             final View v = welcomeView;
             welcomeView = null;
             if (v != null) main.post(new Runnable() { @Override public void run() { root.removeView(v); } });
@@ -809,7 +809,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
             widgets.add(w);
         }
-        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market"}) {
+        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage"}) {
             JSONObject m = last.get(type);
             if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
         }
@@ -918,7 +918,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 deskCheck();
                 return;
             case "welcome":
-                showWelcome(m.optJSONArray("lines"));
+                showWelcome(m.optString("title", "Sen Yokken"), m.optBoolean("hold"), m.optJSONArray("lines"));
                 return;
             default:
                 last.put(type, m);
