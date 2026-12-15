@@ -83,6 +83,11 @@ const WOPTS = {
     { key: "cover", label: "Kapak köşeleri", type: "seg", choices: [["0", "Keskin"], ["", "Yuvarlak"], ["28", "Çok yuvarlak"], ["round", "Daire"]] },
     { key: "volume", label: "Ses ayarı", type: "check", def: true },
     { key: "app", label: "Uygulama adı (Spotify, Chrome…)", type: "check", def: true },
+    { key: "loop", label: "Karışık ve Tekrarla düğmeleri", type: "check", def: true },
+    { key: "sleep", label: "Uyku zamanlayıcı düğmesi", type: "check", def: true,
+      help: "Ay simgesine her dokunuş: 15 dk → 30 dk → 60 dk → şarkı bitince → kapalı. Süre dolunca ses 5 saniyede kısılır, müzik durur, ses eski hâline döner." },
+    { key: "lyrics", label: "Şarkı sözlerini göster", type: "check", def: true,
+      help: "Kapağa dokununca o anki satır vurgulu senkron sözler görünür (lrclib.net, ücretsiz ve açık arşiv; Spotify ve YouTube Music'in resmî bir söz yolu yok). Kapalıyken hiç istek atılmaz." },
   ],
   shortcuts: [
     { key: "labels", label: "Düğmeler", type: "seg", choices: [["", "İkon ve başlık"], ["0", "Sadece ikon"]] },

@@ -73,6 +73,7 @@ public sealed class AgentCore
     public ScreenTime ScreenTime { get; } = new();
     public Presence Presence { get; private set; } = null!;
     public NetQuality Net { get; private set; } = null!;
+    public LyricsService Lyrics { get; private set; } = null!;
     /// <summary>Closes the app (set by the tray, which owns the message loop); the updater uses it to hand over.</summary>
     public Action ExitApp { get; set; } = () => Application.Exit();
     public OnAirState OnAirNow { get; private set; } = new(false, false, [], []);
@@ -100,7 +101,9 @@ public sealed class AgentCore
     {
         Certs.Load();
         Sys.Updated += snapshot => Hub.BroadcastSys(snapshot);
-        Media.Changed += () => Hub.BroadcastMedia();
+        Lyrics = new LyricsService(Config);
+        Lyrics.Changed += () => Hub.BroadcastInfo("lyrics");
+        Media.Changed += () => { Hub.BroadcastMedia(); Lyrics.OnSong(Media.State); };
         Volume.Changed += () => Hub.BroadcastMedia();
         Config.Changed += () => Hub.BroadcastLayout();
         Claude.Changed += () => Hub.BroadcastInfo("quota");

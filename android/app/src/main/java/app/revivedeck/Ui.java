@@ -915,6 +915,20 @@ final class Ui {
 
         void onPress(Press p) { press = p; }
 
+        /**
+         * A second action for a half-second hold (music: ±10 s on next / previous). With one, the normal press waits
+         * for the release, so the two never both fire.
+         */
+        Press longPress;
+        private boolean longFired;
+        private final Runnable longRun = new Runnable() {
+            @Override public void run() {
+                longFired = true;
+                if (haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                if (longPress != null) longPress.onPress(Tile.this);
+            }
+        };
+
         void flash(boolean ok) {
             flashColor = ok ? accent : DANGER;
             flashUntil = SystemClock.uptimeMillis() + (ok ? 350 : 900);
@@ -931,12 +945,20 @@ final class Ui {
                     if (holdMs > 0) {
                         holdStart = SystemClock.uptimeMillis();
                         postDelayed(holdDone, holdMs);
+                    } else if (longPress != null) {
+                        longFired = false;
+                        postDelayed(longRun, 500);
                     } else if (press != null) {
                         press.onPress(this); // at once, not on release: this is where latency hides
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    if (longPress != null) {
+                        removeCallbacks(longRun);
+                        if (!longFired && e.getActionMasked() == MotionEvent.ACTION_UP && press != null) press.onPress(this);
+                        longFired = true;
+                    }
                     pressed = false;
                     holdStart = 0;
                     removeCallbacks(holdDone);
