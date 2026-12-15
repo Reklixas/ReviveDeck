@@ -216,6 +216,7 @@
       <button data-s="look"><span class="vi" data-icon="palette"></span>Görünüm</button>
       <button data-s="tablet"><span class="vi" data-icon="tablet_android"></span>Tablet</button>
       <button data-s="work"><span class="vi" data-icon="work"></span>Çalışma Modu</button>
+      <button data-s="notify"><span class="vi" data-icon="notifications"></span>Bildirimler</button>
       <button data-s="usage"><span class="vi" data-icon="hourglass_top"></span>Kullanım</button>
       <button data-s="backup"><span class="vi" data-icon="save"></span>Yedekleme</button>
     </div>
@@ -385,6 +386,30 @@
         <div class="sblock wide">
           <h3>Kısayol Paketleri</h3>
           <div id="wmPacks" class="wmpacks"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="notify" hidden>
+      <div class="sgrid">
+        <div class="sblock wide">
+          <h3>Bildirim Merkezi</h3>
+          <label class="check"><input type="checkbox" id="nOn"> Açık: seçtiğin uygulamaların PC bildirimleri tablete düşer</label>
+          <p class="muted" id="nAccess"></p>
+          <label class="check"><input type="checkbox" id="nToast"> Başka sayfadayken tabletin üstünde 4 saniyelik şerit göster</label>
+          <div class="row"><span>Sessiz saatler (şerit çıkmaz, liste dolar):</span><input type="time" id="nQFrom"><span>–</span><input type="time" id="nQTo"></div>
+          <p class="muted">Geçmiş diske yazılmaz: son 50 bildirim yalnız bellekte durur, Revive Deck kapanınca silinir.</p>
+        </div>
+        <div class="sblock wide">
+          <h3>Uygulamalar</h3>
+          <div id="nApps" class="napps"></div>
+          <div class="row"><select id="nRecent" style="flex:1"><option value="">Son bildirim gönderenlerden ekle…</option></select><button class="btn" id="nAdd"><span class="vi" data-icon="add"></span>Ekle</button></div>
+          <p class="muted">Liste, bildirim merkezi açıkken bildirim gönderen uygulamalardan dolar. Boşsa önce özelliği aç, bir bildirim gelmesini bekle.</p>
+        </div>
+        <div class="sblock wide">
+          <h3>Oyun Modu</h3>
+          <p class="muted">Windows, başka bir programın PC'deki bildirim balonlarını gizlemesine izin veren resmi bir yol sunmuyor. En güvenilir yol Windows'un kendi kuralı: "Oyun oynarken Rahatsız Etmeyin'i aç". Rahatsız Etmeyin açıkken bildirimler PC ekranına çıkmaz ama bildirim merkezine düşer, Revive Deck de onları tablete gönderir.</p>
+          <button class="btn" id="nGame"><span class="vi" data-icon="sports_esports"></span>Windows Bildirim Ayarlarını Aç</button>
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ const WGROUPS = ["Bilgisayar", "Kısayollar", "Müzik", "Oyun", "Saat ve Zaman",
 const WTYPES = {
   system: { name: "Performans", mi: "monitor_heart", group: "Bilgisayar", size: [3, 2] },
   disks: { name: "Bellek ve Diskler", mi: "hard_drive", group: "Bilgisayar", size: [3, 2] },
+  notify: { name: "Bildirimler", mi: "notifications", group: "Bilgisayar", size: [3, 3] },
   netq: { name: "Bağlantı Kalitesi", mi: "network_ping", group: "Bilgisayar", size: [3, 2] },
   chart: { name: "Geçmiş Grafiği", mi: "show_chart", group: "Bilgisayar", size: [3, 2] },
   procs: { name: "En Ağır İşlemler", mi: "memory", group: "Bilgisayar", size: [3, 3] },
@@ -129,6 +130,9 @@ const WOPTS = {
     { key: "break", label: "Mola (dakika)", type: "number", placeholder: "5" },
   ],
   worldclock: [{ key: "zones", label: "Saat dilimleri (virgülle)", type: "text", placeholder: "Europe/London, America/New_York, Asia/Tokyo" }],
+  notify: [
+    { key: "text", label: "Bildirim metni", type: "check", def: true, help: "Kapalıyken listede yalnız başlık görünür. Hangi uygulamaların geleceği Ayarlar › Bildirimler'de seçilir." },
+  ],
   usage: [
     { key: "range", label: "Açılışta", type: "seg", choices: [["", "Bugün"], ["week", "7 Gün"]], help: "Karta dokununca Bugün ile 7 Gün arasında geçer." },
     { key: "goals", label: "Hedef durumları", type: "check", def: true },

@@ -649,3 +649,44 @@ $("wmNew").onclick = async () => {
 };
 document.querySelector('#stabs button[data-s="work"]').addEventListener("click", workLoad);
 if (!document.querySelector('.spane[data-pane="work"]').hidden) workLoad();
+
+// ------------------------------------------------------------------ notifications
+
+let notif = null;
+const ACCESS = { allowed: "Windows izni: verildi", denied: "Windows izni: reddedildi. Ayarlar › Gizlilik › Bildirimler'den Revive Deck'e izin ver.", unknown: "Windows izni: henüz sorulmadı (açınca Windows sorar)", error: "Windows bildirimleri okunamıyor" };
+
+async function notifLoad() {
+  try { notif = await api("/api/notify"); } catch { return; }
+  notifDraw();
+}
+
+function notifSave() {
+  return api("/api/notify", { method: "PUT", body: { enabled: notif.enabled, toast: notif.toast, quietFrom: notif.quietFrom, quietTo: notif.quietTo, apps: notif.apps } }).then(notifLoad);
+}
+
+function notifDraw() {
+  $("nOn").checked = notif.enabled;
+  $("nToast").checked = notif.toast;
+  $("nQFrom").value = notif.quietFrom;
+  $("nQTo").value = notif.quietTo;
+  $("nAccess").textContent = ACCESS[notif.access] || "";
+  $("nApps").innerHTML = notif.apps.length ? notif.apps.map((a, i) => `<div class="napp" data-i="${i}"><b>${esc(a.name)}</b>
+    <select class="np"><option value="full">Başlık ve metin</option><option value="title">Sadece başlık</option><option value="app">Sadece uygulama adı</option></select>
+    <button class="btn ghost nd">Çıkar</button></div>`).join("") : `<p class="muted">Henüz uygulama yok: hiçbir bildirim tablete gitmez.</p>`;
+  document.querySelectorAll(".napp").forEach((r) => {
+    const a = notif.apps[+r.dataset.i];
+    r.querySelector(".np").value = a.privacy;
+    r.querySelector(".np").onchange = (e) => { a.privacy = e.target.value; notifSave(); };
+    r.querySelector(".nd").onclick = () => { notif.apps.splice(+r.dataset.i, 1); notifSave(); };
+  });
+  const have = new Set(notif.apps.map((a) => a.name.toLowerCase()));
+  $("nRecent").innerHTML = `<option value="">Son bildirim gönderenlerden ekle…</option>` + notif.recent.filter((n) => !have.has(n.toLowerCase())).map((n) => `<option>${esc(n)}</option>`).join("");
+}
+
+$("nOn").onchange = () => { notif.enabled = $("nOn").checked; notifSave(); };
+$("nToast").onchange = () => { notif.toast = $("nToast").checked; notifSave(); };
+$("nQFrom").onchange = $("nQTo").onchange = () => { notif.quietFrom = $("nQFrom").value; notif.quietTo = $("nQTo").value; notifSave(); };
+$("nAdd").onclick = () => { const n = $("nRecent").value; if (!n) return; notif.apps.push({ name: n, privacy: "full" }); notifSave(); };
+$("nGame").onclick = () => api("/api/notify/windows", { method: "POST" }).catch(() => toast("Windows ayarı açılamadı: Ayarlar › Sistem › Bildirimler › Rahatsız Etmeyin'i otomatik aç"));
+document.querySelector('#stabs button[data-s="notify"]').addEventListener("click", notifLoad);
+if (!document.querySelector('.spane[data-pane="notify"]').hidden) notifLoad();

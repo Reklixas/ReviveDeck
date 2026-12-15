@@ -705,6 +705,37 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         if (away && !clock) main.postDelayed(deskTick, Math.max(1000, (gone < dimMs ? dimMs : clockMs) - gone + 200));
     }
 
+    // ---------------------------------------------------------------- Bildirim Merkezi
+
+    private View banner;
+
+    /** A notification while no list is on the page: a themed strip slides down from the top for 4 seconds. */
+    private void notifyBanner(final JSONObject m) {
+        for (Widgets.Widget w : widgets) if (w instanceof NotifyWidget) return;
+        JSONObject list = last.get("notifylist");
+        if (list != null && (!list.optBoolean("toast", true) || list.optBoolean("quiet"))) return;
+        if (banner != null) root.removeView(banner);
+        final View b = new NotifyWidget.Banner(this, m);
+        banner = b;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(64), Gravity.TOP);
+        int side = Ui.dp(12);
+        lp.setMargins(side, Ui.dp(8), side, 0);
+        root.addView(b, lp);
+        b.setTranslationY(-Ui.dp(90));
+        b.animate().translationY(0).setDuration(240).start();
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { send("notif", "a", "open", "id", m.optLong("id")); hideBanner(b); }
+        });
+        main.postDelayed(new Runnable() { @Override public void run() { hideBanner(b); } }, 4000);
+    }
+
+    private void hideBanner(final View b) {
+        if (b.getParent() == null) return;
+        b.animate().translationY(-Ui.dp(90)).setDuration(200).withEndAction(new Runnable() {
+            @Override public void run() { root.removeView(b); if (banner == b) banner = null; }
+        }).start();
+    }
+
     // ---------------------------------------------------------------- Çalışma Modu
 
     private WorkPanel.Switch workSwitch;
@@ -970,7 +1001,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
             widgets.add(w);
         }
-        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage"}) {
+        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist"}) {
             JSONObject m = last.get(type);
             if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
         }
@@ -1084,6 +1115,18 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 last.put("workmode", m);
                 workShow(m);
                 return;
+            case "notifyicons":
+                last.put(type, m);
+                NotifyWidget.putIcons(m);
+                break;
+            case "notifylist":
+                last.put(type, m);
+                JSONObject ni = m.optJSONObject("icons");
+                if (ni != null) { java.util.Iterator<String> it = ni.keys(); while (it.hasNext()) { String k = it.next(); Icons.put(k, ni.optString(k)); } }
+                break;
+            case "notify":
+                notifyBanner(m);
+                break;
             case "workerr":
                 if (workPanel != null) workPanel.error(m.optString("text"));
                 else Toast.makeText(this, m.optString("text"), Toast.LENGTH_LONG).show();

@@ -545,3 +545,7 @@ p.ok { display: flex; align-items: center; gap: 6px; }
 .wizchoice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wizchoice .btn { display: grid; justify-items: center; gap: 4px; padding: 16px 10px; height: auto; }
 .wizchoice small { color: var(--muted); font-weight: 400; }
+
+/* notifications */
+.napps { display: grid; gap: 6px; margin-bottom: 8px; }
+.napp { display: grid; grid-template-columns: 1fr 190px auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }

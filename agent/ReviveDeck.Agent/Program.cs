@@ -76,6 +76,7 @@ public sealed class AgentCore
     public MarketService Market { get; private set; } = null!;
     public UsageService Usage { get; private set; } = null!;
     public WorkMode Work { get; private set; } = null!;
+    public NotifyService Notify { get; private set; } = null!;
     public LyricsService Lyrics { get; private set; } = null!;
     /// <summary>Closes the app (set by the tray, which owns the message loop); the updater uses it to hand over.</summary>
     public Action ExitApp { get; set; } = () => Application.Exit();
@@ -131,6 +132,10 @@ public sealed class AgentCore
         Market = new MarketService(this);
         Usage = new UsageService(this);
         Work = new WorkMode(this);
+        Notify = new NotifyService(this);
+        Notify.Changed += () => Hub.BroadcastInfo("notifylist");
+        Notify.IconsChanged += () => Hub.BroadcastInfo("notifyicons");
+        Notify.Arrived += item => Hub.Broadcast(new { t = "notify", id = item.Id, app = item.App, title = item.Title, text = item.Text, at = item.At });
         Work.Changed += () => Hub.BroadcastInfo("workmode");
         Usage.Changed += () => Hub.BroadcastInfo("usage");
         Usage.IconsChanged += () => Hub.BroadcastInfo("usageicons");
@@ -158,6 +163,7 @@ public sealed class AgentCore
         _ = Task.Run(() => LiveLoopAsync(_live.Token));
         _ = Task.Run(() => Net.RunAsync(_live.Token));
         _ = Task.Run(() => Market.RunAsync(_live.Token));
+        _ = Task.Run(() => Notify.RunAsync(_live.Token));
         _web = new WebServer(this);
         _web.Start();
     }

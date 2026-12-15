@@ -40,6 +40,7 @@ final class MoreWidgets {
             case "netq": return new NetQWidget(h, spec);
             case "market": return new MarketWidget(h, spec);
             case "usage": return new UsageWidget(h, spec);
+            case "notify": return new NotifyWidget(h, spec);
             case "keyboard": return new KeyboardWidget(h, spec);
             case "mixer": return new MixerWidget(h, spec);
             case "mic": return new Mic(h, spec);

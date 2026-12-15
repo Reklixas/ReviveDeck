@@ -35,6 +35,7 @@ public sealed class DeckSettings
     public List<TodoItem> Todos { get; set; } = [];
     /// <summary>The market card's portfolio and alarms (kept on this PC only).</summary>
     public MarketConfig Market { get; set; } = new();
+    public NotifyConfig Notify { get; set; } = new();
     /// <summary>The app usage report: off until turned on (nothing is recorded while off).</summary>
     public UsageConfig Usage { get; set; } = new();
     public WorkModeConfig WorkMode { get; set; } = new();
@@ -220,6 +221,25 @@ public sealed class UsageGoal
 {
     public string Target { get; set; } = "";
     public int Minutes { get; set; }
+}
+
+public sealed class NotifyConfig
+{
+    public bool Enabled { get; set; }
+    /// <summary>The 4-second banner on the tablet when the list is not on screen.</summary>
+    public bool Toast { get; set; } = true;
+    /// <summary>"HH:mm"; empty when there are no quiet hours.</summary>
+    public string QuietFrom { get; set; } = "";
+    public string QuietTo { get; set; } = "";
+    /// <summary>Programs whose notifications go to the tablet (empty at first).</summary>
+    public List<NotifyApp> Apps { get; set; } = [];
+}
+
+public sealed class NotifyApp
+{
+    public string Name { get; set; } = "";
+    /// <summary>"full" title and text, "title" title only, "app" the program's name only.</summary>
+    public string Privacy { get; set; } = "full";
 }
 
 public sealed class MarketConfig
