@@ -690,3 +690,86 @@ $("nAdd").onclick = () => { const n = $("nRecent").value; if (!n) return; notif.
 $("nGame").onclick = () => api("/api/notify/windows", { method: "POST" }).catch(() => toast("Windows ayarı açılamadı: Ayarlar › Sistem › Bildirimler › Rahatsız Etmeyin'i otomatik aç"));
 document.querySelector('#stabs button[data-s="notify"]').addEventListener("click", notifLoad);
 if (!document.querySelector('.spane[data-pane="notify"]').hidden) notifLoad();
+
+// ------------------------------------------------------------------ mail
+
+let mail = null, mailEdit = null;
+const MAILHELP = {
+  gmail: 'Gmail normal şifreyle IMAP girişine izin vermez: Google Hesabı › Güvenlik › 2 Adımlı Doğrulama açıkken <a href="https://myaccount.google.com/apppasswords" target="_blank">myaccount.google.com/apppasswords</a> adresinden bir "uygulama şifresi" oluştur ve buraya yapıştır.',
+  outlook: "Microsoft, Outlook.com / Hotmail hesaplarında şifreyle IMAP girişini kapatıyor; giriş reddedilirse bu hesap için kurumsal IMAP ayarını ya da başka bir yolu kullan. Kurumsal hesaplarda yöneticinin IMAP'i açmış olması gerekir.",
+  yandex: 'Yandex Mail › Ayarlar › Posta programları bölümünde IMAP\'i aç ve <a href="https://id.yandex.com/security/app-passwords" target="_blank">uygulama şifresi</a> oluştur.',
+  custom: "Sunucunun IMAP adresini ve TLS portunu (genelde 993) yaz. Bağlantı her zaman şifreli (TLS) kurulur.",
+};
+
+async function mailLoad() {
+  try { mail = await api("/api/mail"); } catch { return; }
+  mailDraw();
+}
+
+function mailDraw() {
+  const st = {};
+  for (const a of mail.status.accounts) st[a.id] = a;
+  $("mlList").innerHTML = mail.accounts.length ? mail.accounts.map((a) => {
+    const s = st[a.id] || {};
+    const info = !a.hasPass ? "şifre yok" : s.err ? s.err : s.wait ? "kontrol bekleniyor" : `${s.unread} okunmamış${s.star ? ` · ${s.star} önemli` : ""}`;
+    return `<div class="mlrow" data-id="${esc(a.id)}"><span class="dot" style="background:${esc(a.color)}"></span>
+      <div><b>${esc(a.name)}</b> <span class="muted">${esc(a.user)} · ${esc(info)}</span></div>
+      <button class="btn ghost mltest">Bağlantıyı Dene</button><button class="btn ghost mledit">Düzenle</button><button class="btn ghost mldel">Sil</button></div>`;
+  }).join("") : `<p class="muted">Henüz hesap yok.</p>`;
+  document.querySelectorAll(".mlrow").forEach((r) => {
+    const a = mail.accounts.find((x) => x.id === r.dataset.id);
+    r.querySelector(".mledit").onclick = () => mailForm(a);
+    r.querySelector(".mldel").onclick = () => { if (confirm(a.name + " hesabı silinsin mi? Şifresi de silinir.")) api("/api/mail/account?id=" + encodeURIComponent(a.id), { method: "DELETE" }).then(mailLoad); };
+    r.querySelector(".mltest").onclick = async (e) => {
+      e.target.disabled = true; e.target.textContent = "Deneniyor…";
+      try {
+        const res = await api("/api/mail/test", { method: "POST", body: { id: a.id } });
+        toast(res.ok ? `${a.name}: bağlantı tamam, ${res.unread} okunmamış` : `${a.name}: ${res.error}`);
+      } catch { toast("Denenemedi"); }
+      mailLoad();
+    };
+  });
+  $("mlImp").value = mail.important.join("\n");
+  $("mlQFrom").value = mail.quietFrom;
+  $("mlQTo").value = mail.quietTo;
+  $("mlMin").value = String(mail.minutes);
+}
+
+function mailForm(a) {
+  mailEdit = a || null;
+  $("mlForm").hidden = false;
+  $("mlName").value = a ? a.name : "";
+  $("mlKind").value = a ? a.kind : "gmail";
+  $("mlColor").value = a ? a.color.toLowerCase() : ["#4f8cff", "#b36bff", "#3dd6a3", "#ffb020"][mail.accounts.length % 4];
+  $("mlUser").value = a ? a.user : "";
+  $("mlPass").value = "";
+  $("mlPass").placeholder = a && a.hasPass ? "Şifre kayıtlı (değiştirmek için yaz)" : "Uygulama şifresi";
+  $("mlHost").value = a ? a.host : "";
+  $("mlPort").value = a ? a.port : 993;
+  $("mlWeb").value = a ? a.web : "";
+  mailKind();
+}
+
+function mailKind() {
+  $("mlCustom").hidden = $("mlKind").value !== "custom";
+  $("mlHelp").innerHTML = MAILHELP[$("mlKind").value];
+}
+
+$("mlKind").onchange = mailKind;
+$("mlAdd").onclick = () => mailForm(null);
+$("mlCancel").onclick = () => { $("mlForm").hidden = true; };
+$("mlSave").onclick = async () => {
+  const account = { id: mailEdit ? mailEdit.id : "", name: $("mlName").value, kind: $("mlKind").value, user: $("mlUser").value, host: $("mlHost").value, port: +$("mlPort").value || 993, color: $("mlColor").value, web: $("mlWeb").value };
+  try {
+    await api("/api/mail/account", { method: "PUT", body: { account, password: $("mlPass").value } });
+    $("mlPass").value = "";
+    $("mlForm").hidden = true;
+    toast("Hesap kaydedildi, kontrol ediliyor…");
+    setTimeout(mailLoad, 300);
+    setTimeout(mailLoad, 6000);
+  } catch { toast("Kaydedilemedi: ad ve e-posta gerekli"); }
+};
+$("mlSaveOpts").onclick = () => api("/api/mail", { method: "PUT", body: { important: $("mlImp").value.split(/[\n,;]/).map((x) => x.trim()).filter(Boolean), quietFrom: $("mlQFrom").value, quietTo: $("mlQTo").value, minutes: +$("mlMin").value } })
+  .then(() => { toast("Kaydedildi"); mailLoad(); });
+document.querySelector('#stabs button[data-s="mail"]').addEventListener("click", mailLoad);
+if (!document.querySelector('.spane[data-pane="mail"]').hidden) mailLoad();

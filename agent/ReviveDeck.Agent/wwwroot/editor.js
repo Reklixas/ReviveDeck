@@ -36,6 +36,7 @@ const WTYPES = {
   water: { name: "Su Hatırlatıcı", mi: "water_drop", group: "Bilgi", size: [2, 2] },
   market: { name: "Piyasa", mi: "finance", group: "Bilgi", size: [3, 3] },
   screen: { name: "Ekran Süresi", mi: "desktop_windows", group: "Bilgi", size: [3, 2] },
+  mail: { name: "Posta Kutusu", mi: "mail", group: "Bilgi", size: [3, 2] },
   usage: { name: "Uygulama Kullanımı", mi: "donut_large", group: "Bilgi", size: [3, 2] },
   todo: { name: "Yapılacaklar", mi: "checklist", group: "Bilgi", size: [3, 3] },
   photo: { name: "Fotoğraf Çerçevesi", mi: "photo_library", group: "Bilgi", size: [3, 3] },
@@ -130,6 +131,10 @@ const WOPTS = {
     { key: "break", label: "Mola (dakika)", type: "number", placeholder: "5" },
   ],
   worldclock: [{ key: "zones", label: "Saat dilimleri (virgülle)", type: "text", placeholder: "Europe/London, America/New_York, Asia/Tokyo" }],
+  mail: [
+    { key: "accounts", label: "Görünen hesaplar (adlarıyla, virgülle)", type: "text", placeholder: "Boş: hepsi", help: "Hesaplar Ayarlar › Posta'da eklenir. Örnek: Kişisel, İş" },
+    { key: "sender", label: "Önemli göndericinin adını göster", type: "check", def: false, help: "Kapalıyken yalnız yıldız çıkar; açıkken PC sadece o mesajın gönderen satırını okur (konu ve içerik asla okunmaz)." },
+  ],
   notify: [
     { key: "text", label: "Bildirim metni", type: "check", def: true, help: "Kapalıyken listede yalnız başlık görünür. Hangi uygulamaların geleceği Ayarlar › Bildirimler'de seçilir." },
   ],

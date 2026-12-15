@@ -36,6 +36,7 @@ public sealed class DeckSettings
     /// <summary>The market card's portfolio and alarms (kept on this PC only).</summary>
     public MarketConfig Market { get; set; } = new();
     public NotifyConfig Notify { get; set; } = new();
+    public MailConfig Mail { get; set; } = new();
     /// <summary>The app usage report: off until turned on (nothing is recorded while off).</summary>
     public UsageConfig Usage { get; set; } = new();
     public WorkModeConfig WorkMode { get; set; } = new();

@@ -549,3 +549,9 @@ p.ok { display: flex; align-items: center; gap: 6px; }
 /* notifications */
 .napps { display: grid; gap: 6px; margin-bottom: 8px; }
 .napp { display: grid; grid-template-columns: 1fr 190px auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+
+/* mail */
+.mllist { display: grid; gap: 6px; margin-bottom: 8px; }
+.mlrow { display: grid; grid-template-columns: 12px 1fr auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.mlrow .dot { width: 12px; height: 12px; border-radius: 50%; }
+.mlform { display: grid; gap: 8px; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }

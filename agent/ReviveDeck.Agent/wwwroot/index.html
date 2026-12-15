@@ -216,6 +216,7 @@
       <button data-s="look"><span class="vi" data-icon="palette"></span>Görünüm</button>
       <button data-s="tablet"><span class="vi" data-icon="tablet_android"></span>Tablet</button>
       <button data-s="work"><span class="vi" data-icon="work"></span>Çalışma Modu</button>
+      <button data-s="mail"><span class="vi" data-icon="mail"></span>Posta</button>
       <button data-s="notify"><span class="vi" data-icon="notifications"></span>Bildirimler</button>
       <button data-s="usage"><span class="vi" data-icon="hourglass_top"></span>Kullanım</button>
       <button data-s="backup"><span class="vi" data-icon="save"></span>Yedekleme</button>
@@ -386,6 +387,34 @@
         <div class="sblock wide">
           <h3>Kısayol Paketleri</h3>
           <div id="wmPacks" class="wmpacks"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="mail" hidden>
+      <div class="sgrid">
+        <div class="sblock wide">
+          <h3>Posta Hesapları</h3>
+          <p class="muted">Yalnız okunmamış sayısı sorulur; konu, içerik ve ekler hiç indirilmez. Şifreler Windows hesabının anahtarıyla şifrelenip ayrı bir dosyada saklanır; config.json'a yazılmaz, tablete gitmez.</p>
+          <div id="mlList" class="mllist"></div>
+          <button class="btn" id="mlAdd"><span class="vi" data-icon="add"></span>Hesap Ekle</button>
+          <div id="mlForm" class="mlform" hidden>
+            <div class="row"><input id="mlName" placeholder="Hesap adı (ör. Kişisel)" maxlength="30" style="flex:1">
+              <select id="mlKind"><option value="gmail">Gmail</option><option value="outlook">Outlook / Hotmail</option><option value="yandex">Yandex</option><option value="custom">Özel Sunucu</option></select>
+              <input type="color" id="mlColor" value="#4f8cff"></div>
+            <div class="row"><input id="mlUser" placeholder="E-posta adresi" style="flex:1"><input id="mlPass" type="password" placeholder="Uygulama şifresi" autocomplete="new-password" style="flex:1"></div>
+            <div class="row" id="mlCustom" hidden><input id="mlHost" placeholder="IMAP sunucusu (ör. imap.alanadi.com)" style="flex:2"><input id="mlPort" type="number" value="993" style="flex:1"></div>
+            <input id="mlWeb" placeholder="Dokununca açılacak sayfa (boş: sağlayıcının web postası)">
+            <p class="muted" id="mlHelp"></p>
+            <div class="row"><button class="btn accent" id="mlSave">Kaydet</button><button class="btn ghost" id="mlCancel">Vazgeç</button></div>
+          </div>
+        </div>
+        <div class="sblock wide">
+          <h3>Önemli Göndericiler ve Sessiz Saatler</h3>
+          <label>Önemli göndericiler (her satıra bir e-posta adresi)<textarea id="mlImp" rows="4" placeholder="patron@sirket.com"></textarea></label>
+          <div class="row"><span>Sessiz saatler (parlama ve titreşim yok):</span><input type="time" id="mlQFrom"><span>–</span><input type="time" id="mlQTo"></div>
+          <div class="row"><span>Kontrol aralığı:</span><select id="mlMin"><option value="2">2 dakika</option><option value="3">3 dakika</option><option value="4">4 dakika</option><option value="5">5 dakika</option></select></div>
+          <button class="btn accent" id="mlSaveOpts">Kaydet</button>
         </div>
       </div>
     </div>

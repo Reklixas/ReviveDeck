@@ -164,6 +164,11 @@ final class NotifyWidget extends Widgets.Widget {
             }
             p.setStyle(Paint.Style.FILL);
             if (data != null && !data.optBoolean("on")) {
+                if (small()) {
+                    p.setColor(Ui.alpha(muted, 0.6f));
+                    if (Icons.has("notifications_off")) Icons.draw(c, "notifications_off", w / 2, h / 2, Math.min(w, h) * 0.5f, p);
+                    return;
+                }
                 center(c, w, h, "Bildirim Merkezi Kapalı", "PC ayarlarından aç: Ayarlar › Bildirimler");
                 return;
             }
