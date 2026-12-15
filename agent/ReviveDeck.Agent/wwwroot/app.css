@@ -489,3 +489,4 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .ed-portrait .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* an upright tablet: the canvas turns tall, centred beside the widget list */
 .ed-canvas.portrait { aspect-ratio: 600 / 1024; width: auto; justify-self: center; height: min(76vh, 820px); max-width: 100%; margin: 0 auto; }
+.seg.off { opacity: .5; pointer-events: none; }

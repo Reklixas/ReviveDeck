@@ -58,6 +58,12 @@ public sealed partial class LookService
             NightLevel = Math.Clamp(l.NightLevel, 5, 100),
             NightFrom = Time(l.NightFrom, "23:00"),
             NightTo = Time(l.NightTo, "07:00"),
+            Shift = l.Shift,
+            ShiftMinutes = Math.Clamp(l.ShiftMinutes, 1, 30),
+            AutoBright = Pick(l.AutoBright, "off", "off", "time", "sensor"),
+            Refresh = l.Refresh,
+            RefreshAt = Time(l.RefreshAt, "03:00"),
+            NightDark = l.NightDark,
         };
     }
 

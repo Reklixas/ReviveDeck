@@ -2,6 +2,20 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.25] - 2026-12-15
+
+### Added
+- **Screen care** (Ayarlar › Tablet › Ekran Koruma), for a tablet that stays on day and night:
+  - Pixel shift (on by default): every 1/3/5/10 minutes everything on the screen glides 1.5 dp over one second,
+    along a 9-position loop around the centre, so nothing stays on the same pixels. Only the views' translation
+    changes; nothing is redrawn. The wallpaper stays still.
+  - Automatic brightness: Saate Göre (full by day, easing down to 30 % after sunset and back up after sunrise,
+    using the weather place's sun times, 07:00/19:00 without them) or Işık Sensörü (the tablet's light sensor,
+    smoothed). With the night dimming, the darker of the two wins.
+  - Night refresh (off by default): at the chosen time (03:00), a 30-second slow colour cycle (black, red, green,
+    blue, white, black) once a night. A touch ends it at once.
+  - Night dark mode: the light theme turns dark during the night dimming hours.
+
 ## [0.9.24] - 2026-12-15
 
 ### Added
