@@ -367,6 +367,15 @@ function drawLook() {
   $("tNightLevel").value = c.nightLevel; $("tNightV").textContent = `%${c.nightLevel}`;
   for (const id of ["tNightFrom", "tNightTo", "tNightLevel"]) $(id).disabled = !c.nightDim;
   $("tNightDark").checked = c.nightDark;
+  // Masa Başı
+  $("dOn").checked = c.deskOn;
+  seg($("dDim"), [["1", "1 dk"], ["2", "2 dk"], ["5", "5 dk"], ["10", "10 dk"]], String(c.deskDim), (v) => setLook("deskDim", Number(v)));
+  seg($("dClock"), [["3", "3 dk"], ["5", "5 dk"], ["10", "10 dk"], ["30", "30 dk"]], String(c.deskClock), (v) => setLook("deskClock", Number(v)));
+  $("dLevel").value = c.deskLevel; $("dLevelV").textContent = `%${c.deskLevel}`;
+  for (const id of ["dDim", "dClock"]) $(id).classList.toggle("off", !c.deskOn);
+  for (const id of ["dLevel", "dFull", "dWelcome"]) $(id).disabled = !c.deskOn;
+  $("dFull").checked = c.deskFullscreen;
+  $("dWelcome").checked = c.deskWelcome;
   // Ekran Koruma
   $("tShift").checked = c.shift;
   seg($("tShiftMin"), [["1", "1 dk"], ["3", "3 dk"], ["5", "5 dk"], ["10", "10 dk"]], String(c.shiftMinutes || 3), (v) => setLook("shiftMinutes", Number(v)));
@@ -399,6 +408,10 @@ bindTime("tNightTo", "nightTo");
 bindRange("tNightLevel", "nightLevel", "tNightV", (v) => `%${v}`);
 bindCheck("tNightDark", "nightDark");
 bindCheck("tShift", "shift");
+bindCheck("dOn", "deskOn");
+bindCheck("dFull", "deskFullscreen");
+bindCheck("dWelcome", "deskWelcome");
+bindRange("dLevel", "deskLevel", "dLevelV", (v) => `%${v}`);
 bindCheck("tRefresh", "refresh");
 bindTime("tRefreshAt", "refreshAt");
 
@@ -439,7 +452,8 @@ $("bResetLook").onclick = async () => {
   look.cfg = { style: "classic", cards: "rounded", menu: "left", theme: "dark", auto: "time", lightFrom: "07:00", darkFrom: "19:00", background: "", wallpaper: look.cfg.wallpaper, dim: 35, blur: 4,
     wallpaperAccent: false, cardOpacity: 88, font: "", haptics: true, swipe: true, cycle: 0, gap: "", tabs: "both", showName: true, showLatency: true,
     showBattery: true, showVersion: true, nightDim: false, nightLevel: 20, nightFrom: "23:00", nightTo: "07:00",
-    shift: true, shiftMinutes: 3, autoBright: "off", refresh: false, refreshAt: "03:00", nightDark: false };
+    shift: true, shiftMinutes: 3, autoBright: "off", refresh: false, refreshAt: "03:00", nightDark: false,
+    deskOn: true, deskDim: 2, deskClock: 5, deskLevel: 15, deskFullscreen: true, deskWelcome: true };
   drawLook();
   saveLook(true);
 };

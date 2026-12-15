@@ -1,0 +1,116 @@
+package app.revivedeck;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+
+import java.util.List;
+
+/** Away from the desk: the night clock the tablet shows, and the "Sen Yokken" card when the user is back. */
+final class Desk {
+    private Desk() {}
+
+    /**
+     * Black screen, a big dim clock, the date and the temperature. Drawn once a second; every two minutes it moves a
+     * few pixels along the screen care loop, so no pixel burns in.
+     */
+    static final class NightClock extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final long start = SystemClock.uptimeMillis();
+        String temp = ""; // "12°" or ""
+
+        NightClock(Context c) {
+            super(c);
+            setClickable(true); // a touch goes to the activity's dispatch (it closes this), not to the page under it
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            c.drawColor(0xFF000000);
+            int step = (int) ((SystemClock.uptimeMillis() - start) / 120_000) % ScreenCare.LOOP.length;
+            float dx = ScreenCare.LOOP[step][0] * Ui.dp(6), dy = ScreenCare.LOOP[step][1] * Ui.dp(6);
+            java.util.Calendar now = java.util.Calendar.getInstance();
+            String time = String.format(java.util.Locale.ROOT, "%02d:%02d", now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE));
+            String date = new java.text.SimpleDateFormat("d MMMM EEEE", new java.util.Locale("tr")).format(now.getTime());
+            if (temp.length() > 0) date += "  ·  " + temp;
+
+            p.setTypeface(Ui.bold);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(0xFF9AA0A8); // dim grey: readable in a dark room, gentle on the panel
+            float size = Math.min(h * 0.34f, w * 0.30f);
+            p.setTextSize(size);
+            float tw = p.measureText(time);
+            if (tw > w * 0.8f) { size *= w * 0.8f / tw; p.setTextSize(size); }
+            Paint.FontMetrics fm = p.getFontMetrics();
+            float cy = h / 2 + dy - Ui.dp(14);
+            c.drawText(time, w / 2 + dx, cy - (fm.ascent + fm.descent) / 2, p);
+            p.setTypeface(Ui.regular);
+            p.setColor(0xFF5E646C);
+            p.setTextSize(Math.max(Ui.dp(16), size * 0.16f));
+            c.drawText(date, w / 2 + dx, cy + size * 0.42f + p.getTextSize(), p);
+            // the next frame just after the minute may have turned; seconds are not shown, so once a second is plenty
+            postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000 + 20);
+        }
+    }
+
+    /** A short card at the top: what happened while the user was away. A tap, or eight seconds, closes it. */
+    static final class Welcome extends View {
+        private static final long SHOW_MS = 8000, FADE_MS = 300;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF card = new RectF();
+        private final List<String> lines;
+        private final Runnable close;
+        private final long start = SystemClock.uptimeMillis();
+
+        Welcome(Context c, List<String> lines, Runnable close) {
+            super(c);
+            this.lines = lines;
+            this.close = close;
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (!card.contains(e.getX(), e.getY())) return false; // the page under it stays usable
+            if (e.getAction() == MotionEvent.ACTION_UP) close.run();
+            return true;
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            long t = SystemClock.uptimeMillis() - start;
+            if (t >= SHOW_MS) { close.run(); return; }
+            float a = Math.min(ConnectUi.ease(t / (float) FADE_MS), ConnectUi.ease((SHOW_MS - t) / (float) FADE_MS));
+            float w = getWidth();
+            int accent = Ui.hue();
+            float lh = Ui.dp(26), cw = Math.min(w - Ui.dp(32), Ui.dp(440)), ch = Ui.dp(58) + lines.size() * lh;
+            float top = Ui.dp(14) - (1 - a) * Ui.dp(16);
+            card.set((w - cw) / 2, top, (w + cw) / 2, top + ch);
+            int save = c.saveLayerAlpha(card.left - 1, card.top - 1, card.right + 1, card.bottom + 1, Math.round(a * 255), Canvas.ALL_SAVE_FLAG);
+            ConnectUi.panel(c, p, card, Ui.flat() ? 0 : Ui.dp(20), accent);
+            p.setStyle(Paint.Style.FILL);
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setTypeface(Ui.bold);
+            p.setTextSize(Ui.dp(17));
+            p.setColor(Ui.TEXT);
+            float x = card.left + Ui.dp(22), y = card.top + Ui.dp(34);
+            c.drawText("Sen Yokken", x, y, p);
+            p.setTypeface(Ui.regular);
+            p.setTextSize(Ui.dp(15));
+            for (String line : lines) {
+                y += lh;
+                p.setColor(accent);
+                c.drawCircle(x + Ui.dp(4), y - Ui.dp(5), Ui.dp(3.5f), p);
+                p.setColor(Ui.TEXT);
+                c.drawText(line, x + Ui.dp(16), y, p);
+            }
+            // a thin bar that runs out with the time left
+            p.setColor(Ui.alpha(accent, 0.7f));
+            float bw = (card.width() - Ui.dp(44)) * (1 - t / (float) SHOW_MS);
+            c.drawRect(x, card.bottom - Ui.dp(10), x + bw, card.bottom - Ui.dp(8), p);
+            c.restoreToCount(save);
+            postInvalidateDelayed(33);
+        }
+    }
+}
