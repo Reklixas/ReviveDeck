@@ -316,6 +316,18 @@
             <label>Bitiş <input type="time" id="tNightTo"></label>
           </div>
           <label>Parlaklık <span class="muted" id="tNightV"></span><input type="range" id="tNightLevel" min="5" max="100" step="5"></label>
+          <label class="check"><input type="checkbox" id="tNightDark"> Bu saatlerde açık temayı koyu moda geçir</label>
+        </div>
+        <div class="sblock">
+          <h3>Ekran Koruma</h3>
+          <label class="check"><input type="checkbox" id="tShift"> Piksel Kaydırma</label>
+          <div class="fld"><span>Kaydırma Aralığı</span><div class="seg" id="tShiftMin"></div></div>
+          <p class="muted">Panelin tamamı birkaç dakikada bir 1-2 piksel yumuşakça kayar ve dokuz konumluk bir döngüde ortaya döner; sabit görüntü ekranda iz bırakmaz.</p>
+          <div class="fld"><span>Otomatik Parlaklık</span><div class="seg" id="tBright"></div></div>
+          <p class="muted">Saate Göre: gündüz parlak, gün batımından sonra kademeli kısık (hava durumundaki konumun gün doğumu ve batımı). Işık Sensörü: tabletin sensörü varsa ortamın ışığına göre. Gece Karartma ile birlikte hangisi daha karanlıksa o geçerli.</p>
+          <label class="check"><input type="checkbox" id="tRefresh"> Gece Ekran Tazeleme</label>
+          <div class="row"><label>Saat <input type="time" id="tRefreshAt"></label></div>
+          <p class="muted">Her gece bu saatte 30 saniyelik yumuşak bir renk döngüsü (siyah, kırmızı, yeşil, mavi, beyaz). Dokununca hemen panele döner.</p>
         </div>
       </div>
     </div>

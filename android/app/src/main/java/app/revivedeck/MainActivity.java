@@ -109,6 +109,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     }
 
     @Override protected void onDestroy() {
+        if (sensors != null) sensors.unregisterListener(light);
         try { unregisterReceiver(network); } catch (Exception ignored) { }
         try { unregisterReceiver(power); } catch (Exception ignored) { }
         if (client != null) client.stop();
@@ -392,6 +393,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         buildPage();
         updateHeader();
         hideSystemBars();
+        moveContent(false);
     }
 
     private Ui.Badge pageToast;
@@ -459,6 +461,13 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     /** Light or dark now? Auto follows the times set on the PC, or the weather place's sunrise and sunset. */
     private boolean wantLight() {
         String theme = look.optString("theme", "dark");
+        JSONObject care = look.optJSONObject("care"), night = look.optJSONObject("night");
+        if (care != null && care.optBoolean("nightDark") && night != null) {
+            // Ekran Koruma: no bright white page during the night hours
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            int mm = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE);
+            if (inRange(mm, hhmm(night.optString("from", "23:00")), hhmm(night.optString("to", "07:00")))) return false;
+        }
         if ("light".equals(theme)) return true;
         if (!"auto".equals(theme)) return false;
         java.util.Calendar now = java.util.Calendar.getInstance();
@@ -498,6 +507,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 + "|" + m.optString("tabs") + "|" + m.optBoolean("swipe", true) + "|" + String.valueOf(m.optJSONObject("header"));
         if (!m.optString("font").equals(fontFamily)) { fontFamily = m.optString("font"); loadFont(); key += "|f"; }
         applyNight();
+        applyCare();
         if (key.equals(lookKey)) return;
         lookKey = key;
         themeLight = light;
@@ -523,18 +533,106 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         return new java.io.File(getFilesDir(), "font-" + family.replaceAll("[^A-Za-z0-9]", "") + "-" + weight + ".ttf");
     }
 
-    /** Dims the screen in the night hours set on the PC (this window only; the system setting stays). */
+    /**
+     * The window's brightness (the system setting stays): the night dimming in the night hours, and Ekran Koruma's
+     * automatic brightness (by the time of day or the light sensor). When both want something, the darker wins.
+     */
     private void applyNight() {
-        JSONObject n = look.optJSONObject("night");
+        JSONObject n = look.optJSONObject("night"), care = look.optJSONObject("care");
         WindowManager.LayoutParams lp = getWindow().getAttributes();
-        float want = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-        if (n != null && n.optBoolean("on")) {
-            java.util.Calendar now = java.util.Calendar.getInstance();
-            int m = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
-            if (inRange(m, hhmm(n.optString("from", "23:00")), hhmm(n.optString("to", "07:00"))))
-                want = Math.max(0.02f, n.optInt("level", 20) / 100f);
+        float want = 2; // 2: nothing asks
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int m = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+        if (n != null && n.optBoolean("on") && inRange(m, hhmm(n.optString("from", "23:00")), hhmm(n.optString("to", "07:00"))))
+            want = Math.max(0.02f, n.optInt("level", 20) / 100f);
+        String auto = care == null ? "off" : care.optString("bright", "off");
+        if ("time".equals(auto)) {
+            int rise = look.optLong("sunrise") > 0 ? minutesOf(look.optLong("sunrise")) : 7 * 60;
+            int set = look.optLong("sunset") > 0 ? minutesOf(look.optLong("sunset")) : 19 * 60;
+            want = Math.min(want, ScreenCare.byTime(m, rise, set));
+        } else if ("sensor".equals(auto) && sensorBright >= 0) {
+            want = Math.min(want, sensorBright);
         }
-        if (lp.screenBrightness != want) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
+        if (want > 1) want = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (Math.abs(lp.screenBrightness - want) > 0.004f) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
+    }
+
+    // ---------------------------------------------------------------- Ekran Koruma
+
+    private int shiftIdx;
+    private float sensorBright = -1;
+    private android.hardware.SensorManager sensors;
+    private ScreenCare.Refresh refreshView;
+    private int refreshedDay = -1;
+
+    private final android.hardware.SensorEventListener light = new android.hardware.SensorEventListener() {
+        @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+            float b = ScreenCare.byLux(e.values[0]);
+            // follow slowly (no flicker when a hand passes over the sensor), apply only clear changes
+            sensorBright = sensorBright < 0 ? b : sensorBright * 0.8f + b * 0.2f;
+            float cur = getWindow().getAttributes().screenBrightness;
+            if (cur < 0 || Math.abs(cur - sensorBright) > 0.04f) applyNight();
+        }
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+    };
+
+    /** Starts or stops what the screen care settings ask for: the pixel shift and the light sensor. */
+    private void applyCare() {
+        JSONObject care = look.optJSONObject("care");
+        main.removeCallbacks(shiftTick);
+        if (care == null || care.optBoolean("shift", true)) main.postDelayed(shiftTick, shiftEvery());
+        else { shiftIdx = 0; moveContent(false); }
+        if (sensors == null) sensors = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+        android.hardware.Sensor s = sensors == null ? null : sensors.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT);
+        if (sensors != null) sensors.unregisterListener(light);
+        if (s != null && care != null && "sensor".equals(care.optString("bright"))) sensors.registerListener(light, s, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        else sensorBright = -1;
+    }
+
+    private long shiftEvery() {
+        JSONObject care = look.optJSONObject("care");
+        return Math.max(1, care == null ? 3 : care.optInt("shiftMin", 3)) * 60_000L;
+    }
+
+    private final Runnable shiftTick = new Runnable() {
+        @Override public void run() {
+            shiftIdx = (shiftIdx + 1) % ScreenCare.LOOP.length;
+            moveContent(true);
+            main.postDelayed(this, shiftEvery());
+        }
+    };
+
+    /** Puts everything on the screen (but the wallpaper) at the loop's current position, gliding over 1 s. */
+    private void moveContent(boolean glide) {
+        if (root == null) return;
+        float step = Ui.dp(1.5f);
+        float dx = ScreenCare.LOOP[shiftIdx][0] * step, dy = ScreenCare.LOOP[shiftIdx][1] * step;
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View v = root.getChildAt(i);
+            if (v == wallView || v == refreshView) continue;
+            if (glide) v.animate().translationX(dx).translationY(dy).setDuration(1000).start();
+            else { v.setTranslationX(dx); v.setTranslationY(dy); }
+        }
+    }
+
+    /** Once a minute: the night refresh starts at its time (once a day, only on the dashboard). */
+    private void checkRefresh() {
+        JSONObject care = look.optJSONObject("care");
+        if (care == null || !care.optBoolean("refresh") || refreshView != null || pageView == null) return;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int m = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+        int day = now.get(java.util.Calendar.DAY_OF_YEAR);
+        int at = hhmm(care.optString("refreshAt", "03:00"));
+        if (day == refreshedDay || m < at || m > at + 2) return; // a 3-minute window: the minute tick may drift past one
+        refreshedDay = day;
+        refreshView = new ScreenCare.Refresh(this, new Runnable() { @Override public void run() { endRefresh(); } });
+        root.addView(refreshView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void endRefresh() {
+        final View v = refreshView;
+        refreshView = null;
+        if (v != null) main.post(new Runnable() { @Override public void run() { root.removeView(v); } });
     }
 
     /** Once a minute: the auto theme and the night dimming follow the clock. */
@@ -543,6 +641,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             if (pageView != null) {
                 updateGreeting();
                 applyNight();
+                checkRefresh();
                 if (wantLight() != themeLight) { lookKey = ""; applyLook(look); }
             }
             main.postDelayed(this, 60_000);
@@ -1020,6 +1119,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
 
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         lastTouch = android.os.SystemClock.uptimeMillis();
+        if (refreshView != null) { endRefresh(); return true; } // a touch ends the night refresh at once
         return super.dispatchTouchEvent(e);
     }
 

@@ -442,6 +442,7 @@ public sealed class DeckHub
             haptics = l.Haptics, swipe = l.Swipe, cycle = l.Cycle, gap = l.Gap, tabs = l.Tabs,
             header = new { name = l.ShowName, latency = l.ShowLatency, battery = l.ShowBattery, version = l.ShowVersion },
             night = new { on = l.NightDim, level = l.NightLevel, from = l.NightFrom, to = l.NightTo },
+            care = new { shift = l.Shift, shiftMin = l.ShiftMinutes, bright = l.AutoBright, refresh = l.Refresh, refreshAt = l.RefreshAt, nightDark = l.NightDark },
         });
     }
 

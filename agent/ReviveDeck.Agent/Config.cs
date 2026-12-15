@@ -99,6 +99,17 @@ public sealed class LookConfig
     public int NightLevel { get; set; } = 20;
     public string NightFrom { get; set; } = "23:00";
     public string NightTo { get; set; } = "07:00";
+    // Screen care (the tablet is on day and night)
+    /// <summary>Move the whole panel by a pixel or two every few minutes, so nothing stays in one place.</summary>
+    public bool Shift { get; set; } = true;
+    public int ShiftMinutes { get; set; } = 3;
+    /// <summary>Brightness by itself: "off", "time" (bright by day, lower in the evening) or "sensor" (the light sensor).</summary>
+    public string AutoBright { get; set; } = "off";
+    /// <summary>A 30-second colour cycle once a night, at RefreshAt.</summary>
+    public bool Refresh { get; set; }
+    public string RefreshAt { get; set; } = "03:00";
+    /// <summary>The light theme turns dark during the night hours (NightFrom–NightTo).</summary>
+    public bool NightDark { get; set; }
 }
 
 public sealed class DeviceLayout

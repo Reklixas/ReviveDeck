@@ -366,6 +366,15 @@ function drawLook() {
   if (document.activeElement !== $("tNightTo")) $("tNightTo").value = c.nightTo;
   $("tNightLevel").value = c.nightLevel; $("tNightV").textContent = `%${c.nightLevel}`;
   for (const id of ["tNightFrom", "tNightTo", "tNightLevel"]) $(id).disabled = !c.nightDim;
+  $("tNightDark").checked = c.nightDark;
+  // Ekran Koruma
+  $("tShift").checked = c.shift;
+  seg($("tShiftMin"), [["1", "1 dk"], ["3", "3 dk"], ["5", "5 dk"], ["10", "10 dk"]], String(c.shiftMinutes || 3), (v) => setLook("shiftMinutes", Number(v)));
+  $("tShiftMin").classList.toggle("off", !c.shift);
+  seg($("tBright"), [["off", "Kapalı"], ["time", "Saate Göre"], ["sensor", "Işık Sensörü"]], c.autoBright || "off", (v) => setLook("autoBright", v));
+  $("tRefresh").checked = c.refresh;
+  if (document.activeElement !== $("tRefreshAt")) $("tRefreshAt").value = c.refreshAt;
+  $("tRefreshAt").disabled = !c.refresh;
 }
 
 const bindCheck = (id, key) => ($(id).onchange = () => setLook(key, $(id).checked, true));
@@ -388,6 +397,10 @@ bindCheck("tNight", "nightDim");
 bindTime("tNightFrom", "nightFrom");
 bindTime("tNightTo", "nightTo");
 bindRange("tNightLevel", "nightLevel", "tNightV", (v) => `%${v}`);
+bindCheck("tNightDark", "nightDark");
+bindCheck("tShift", "shift");
+bindCheck("tRefresh", "refresh");
+bindTime("tRefreshAt", "refreshAt");
 
 $("lWallFile").onchange = async () => {
   const f = $("lWallFile").files[0];
@@ -425,7 +438,8 @@ $("bResetLook").onclick = async () => {
   if (!(await uiConfirm("Görünüm sıfırlansın mı?", "Tema, renkler, duvar kağıdı ve yazı tipi ilk hâline döner.", { ok: "Sıfırla", danger: true, icon: "restart_alt" }))) return;
   look.cfg = { style: "classic", cards: "rounded", menu: "left", theme: "dark", auto: "time", lightFrom: "07:00", darkFrom: "19:00", background: "", wallpaper: look.cfg.wallpaper, dim: 35, blur: 4,
     wallpaperAccent: false, cardOpacity: 88, font: "", haptics: true, swipe: true, cycle: 0, gap: "", tabs: "both", showName: true, showLatency: true,
-    showBattery: true, showVersion: true, nightDim: false, nightLevel: 20, nightFrom: "23:00", nightTo: "07:00" };
+    showBattery: true, showVersion: true, nightDim: false, nightLevel: 20, nightFrom: "23:00", nightTo: "07:00",
+    shift: true, shiftMinutes: 3, autoBright: "off", refresh: false, refreshAt: "03:00", nightDark: false };
   drawLook();
   saveLook(true);
 };
