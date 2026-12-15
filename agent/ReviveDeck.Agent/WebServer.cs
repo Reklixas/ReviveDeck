@@ -1,0 +1,617 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Security.Authentication;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace ReviveDeck;
+
+/// <summary>
+/// Two listeners: 127.0.0.1:47800 for the settings page (this PC only) and 0.0.0.0:47801 (TLS) for tablets.
+/// </summary>
+public sealed class WebServer
+{
+    private readonly AgentCore _core;
+    private WebApplication? _app;
+
+    public WebServer(AgentCore core) => _core = core;
+
+    public void Start()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
+        builder.Logging.ClearProviders();
+        builder.Logging.AddProvider(new LogSinkProvider());
+        builder.WebHost.ConfigureKestrel(k =>
+        {
+            k.AddServerHeader = false;
+            k.Listen(IPAddress.Loopback, Program.LocalPort);
+            k.Listen(IPAddress.Any, Program.DeckPort, l => l.UseHttps(https =>
+            {
+                https.ServerCertificate = _core.Certs.Certificate;
+                https.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
+            }));
+        });
+
+        var app = builder.Build();
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
+        app.Use(GateAsync);
+        MapDeck(app);
+        MapLocal(app);
+        app.StartAsync().GetAwaiter().GetResult();
+        _app = app;
+        Log.Info($"listening: settings http://localhost:{Program.LocalPort}, tablets https://*:{Program.DeckPort}");
+    }
+
+    public async Task StopAsync()
+    {
+        if (_app is null) return;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        await _app.StopAsync(timeout.Token);
+    }
+
+    /// <summary>
+    /// The settings port answers only to this PC's browser: the Host header must be localhost (stops DNS rebinding),
+    /// and every change needs the X-RD header, which other web sites cannot send without asking first (CSRF).
+    /// The tablet port only has the three tablet paths.
+    /// </summary>
+    private static async Task GateAsync(HttpContext ctx, Func<Task> next)
+    {
+        var port = ctx.Connection.LocalPort;
+        var path = ctx.Request.Path.Value ?? "";
+        if (port == Program.LocalPort)
+        {
+            var host = ctx.Request.Host.Host;
+            if (host is not ("localhost" or "127.0.0.1")) { ctx.Response.StatusCode = 403; return; }
+            if (!HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers["X-RD"] != "1") { ctx.Response.StatusCode = 403; return; }
+            await next();
+            return;
+        }
+        if (port == Program.DeckPort && path is "/api/hello" or "/api/pair" or "/ws" or "/update.apk") { await next(); return; }
+        ctx.Response.StatusCode = 404;
+    }
+
+    // ------------------------------------------------------------------ tablet port
+
+    private void MapDeck(WebApplication app)
+    {
+        app.MapGet("/api/hello", () => Results.Json(new
+        {
+            rd = 1, id = _core.Config.Current.AgentId, name = _core.Config.Current.DisplayName, ver = Program.Version,
+        }));
+
+        app.MapPost("/api/pair", async (HttpRequest req) =>
+        {
+            if (req.HttpContext.Connection.LocalPort != Program.DeckPort) return Results.NotFound();
+            PairRequest? body;
+            try { body = await req.ReadFromJsonAsync<PairRequest>(Json.Options); }
+            catch { return Results.BadRequest(); }
+            var result = _core.Pairing.Claim(body?.Nonce, body?.Device, body?.Proof);
+            return result.Ok ? Results.Json(result.Body) : Results.Json(new { error = result.Error }, statusCode: 403);
+        });
+
+        app.MapGet("/update.apk", (HttpContext ctx) => ApkFor(ctx));
+
+        app.Map("/ws", async (HttpContext ctx) =>
+        {
+            if (ctx.Connection.LocalPort != Program.DeckPort) { ctx.Response.StatusCode = 404; return; }
+            var auth = ctx.Request.Headers.Authorization.ToString();
+            var device = auth.StartsWith("Bearer ", StringComparison.Ordinal) ? _core.Config.FindDeviceByToken(auth[7..]) : null;
+            if (device is null) { ctx.Response.StatusCode = 401; return; }
+            if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
+            await _core.Hub.HandleAsync(ctx, device);
+        });
+    }
+
+    /// <summary>The tablet app update, only for paired tablets (same token as their connection).</summary>
+    private IResult ApkFor(HttpContext ctx)
+    {
+        if (ctx.Connection.LocalPort != Program.DeckPort) return Results.NotFound();
+        var auth = ctx.Request.Headers.Authorization.ToString();
+        if (!auth.StartsWith("Bearer ", StringComparison.Ordinal) || _core.Config.FindDeviceByToken(auth[7..]) is null) return Results.Unauthorized();
+        if (_core.Updates.ApkPath is not { } p || !File.Exists(p)) return Results.NotFound();
+        Log.Info($"update: tablet app v{_core.Updates.ApkVersion} sent to {ctx.Connection.RemoteIpAddress}");
+        return Results.File(p, "application/vnd.android.package-archive", $"ReviveDeck-v{_core.Updates.ApkVersion}.apk");
+    }
+
+    private sealed record PairRequest(string? Nonce, string? Device, string? Proof);
+    private sealed record PagesBody(PageGrid? Grid, List<Page>? Pages);
+
+    // ------------------------------------------------------------------ settings page (local only)
+
+    private void MapLocal(WebApplication app)
+    {
+        app.MapGet("/", () => Embedded("index.html"));
+        app.MapGet("/theme.css", () => Embedded("theme-" + _core.Config.Current.Look.Style + ".css"));
+        app.MapGet("/icons.json", (HttpContext ctx) =>
+        {
+            ctx.Response.Headers.ContentEncoding = "gzip";
+            ctx.Response.Headers.CacheControl = "max-age=86400";
+            return Results.Bytes(IconSet.Gzipped, "application/json");
+        });
+        app.MapGet("/{file}", (string file) => Embedded(file));
+
+        app.MapGet("/api/status", () =>
+        {
+            var cfg = _core.Config.Current;
+            var code = _core.Pairing.Active;
+            var connected = _core.Hub.Connected;
+            return Results.Json(new
+            {
+                ver = Program.Version,
+                name = cfg.DisplayName,
+                customName = cfg.Name,
+                accent = cfg.Accent,
+                addresses = LanAddresses(),
+                port = Program.DeckPort,
+                fingerprint = _core.Certs.Fingerprint,
+                pairing = code is { } c ? new { code = c.Code, secondsLeft = (int)Math.Max(0, (c.Expires - DateTimeOffset.Now).TotalSeconds) } : null,
+                lastPaired = _core.Pairing.LastPaired,
+                devices = cfg.Devices.Select(d => new
+                {
+                    d.Id, d.Name, d.PairedAt, d.LastSeen,
+                    online = connected.Any(x => x.DeviceId == d.Id),
+                    rtt = connected.FirstOrDefault(x => x.DeviceId == d.Id)?.Rtt,
+                    address = connected.FirstOrDefault(x => x.DeviceId == d.Id)?.Address,
+                }),
+                sys = _core.Sys.Last,
+                media = _core.Media.State,
+                autostart = Autostart.Enabled,
+                allowPower = cfg.AllowPower,
+                allowKill = cfg.AllowKill,
+                claude = new { enabled = cfg.ClaudeUsage, state = _core.Claude.State, credentials = File.Exists(ClaudeQuota.CredentialsPath) },
+                weather = new { city = cfg.Weather.City, found = cfg.Weather.DisplayName, state = _core.Weather.State, error = _core.Weather.Error },
+                discord = new { cfg.Discord.Enabled, cfg.Discord.ClientId, hasSecret = cfg.Discord.ClientSecret.Length > 0, state = _core.Discord.State },
+                steam = new { enabled = cfg.SteamGames, found = _core.Steam.SteamPath is not null, games = _core.Steam.Games.Count, others = _core.StoreGames.Games.Count },
+                obs = new { cfg.Obs.Enabled, cfg.Obs.Host, cfg.Obs.Port, hasPassword = cfg.Obs.Password.Length > 0, state = _core.Obs.State },
+                update = _core.Updates.State,
+                running = _core.RunningNow,
+                repo = Updater.Configured ? Updater.Repo : null,
+            }, Json.Options);
+        });
+
+        app.MapPost("/api/update/check", async (CancellationToken ct) => { await _core.Updates.CheckAsync(ct); return Results.Json(_core.Updates.State, Json.Options); });
+        app.MapPost("/api/update/install", () =>
+        {
+            if (!_core.Updates.State.Available) return Results.Json(new { ok = false });
+            _ = _core.Updates.InstallAsync(_core.ExitApp);
+            return Results.Json(new { ok = true });
+        });
+
+        app.MapPost("/api/pair/start", () =>
+        {
+            var (code, expires) = _core.Pairing.Start();
+            return Results.Json(new { code, secondsLeft = (int)(expires - DateTimeOffset.Now).TotalSeconds });
+        });
+        app.MapPost("/api/pair/cancel", () => { _core.Pairing.Cancel(); return Results.Ok(); });
+
+        app.MapDelete("/api/devices/{id}", (string id) =>
+        {
+            _core.Config.Update(c => { c.Devices.RemoveAll(d => d.Id == id); c.DeviceLayouts.Remove(id); }, notifyTablets: false);
+            _core.Hub.Disconnect(id);
+            return Results.Ok();
+        });
+
+        app.MapGet("/api/shortcuts", () => Results.Json(_core.Config.Current.Shortcuts, Json.Options));
+
+        app.MapPut("/api/shortcuts", async (HttpRequest req) =>
+        {
+            List<Shortcut>? list;
+            try { list = await req.ReadFromJsonAsync<List<Shortcut>>(Json.Options); }
+            catch { return Results.BadRequest(new { error = "bad json" }); }
+            if (list is null || list.Count > 200) return Results.BadRequest(new { error = "bad list" });
+            foreach (var s in list)
+            {
+                if (string.IsNullOrWhiteSpace(s.Id)) s.Id = SettingsStore.NewId();
+                s.Label = (s.Label ?? "").Trim();
+                s.Kind = s.Kind is "app" or "url" or "keys" or "text" ? s.Kind : "app";
+                s.Target ??= ""; s.Args ??= ""; s.Color = ValidColor(s.Color) ?? "#1E2633";
+                s.Icon = Layouts.IconName(s.Icon);
+            }
+            _core.Config.Update(c => c.Shortcuts = list);
+            return Results.Json(list, Json.Options);
+        });
+
+        app.MapPost("/api/shortcuts/test", async (HttpRequest req) =>
+        {
+            Shortcut? s;
+            try { s = await req.ReadFromJsonAsync<Shortcut>(Json.Options); }
+            catch { return Results.BadRequest(); }
+            if (s is null) return Results.BadRequest();
+            var err = ShortcutRunner.Run(s);
+            return Results.Json(new { ok = err is null, err });
+        });
+
+        app.MapPut("/api/settings", async (HttpRequest req) =>
+        {
+            JsonElement body;
+            try { body = await req.ReadFromJsonAsync<JsonElement>(Json.Options); }
+            catch { return Results.BadRequest(); }
+            _core.Config.Update(c =>
+            {
+                if (body.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String) c.Name = (n.GetString() ?? "").Trim();
+                if (body.TryGetProperty("accent", out var a) && a.ValueKind == JsonValueKind.String && ValidColor(a.GetString()) is { } color) c.Accent = color;
+            });
+            if (body.TryGetProperty("autostart", out var auto) && auto.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                Autostart.Set(auto.GetBoolean());
+
+            if (body.TryGetProperty("claudeUsage", out var cu) && cu.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                var on = cu.GetBoolean();
+                _core.Config.Update(c => c.ClaudeUsage = on, notifyTablets: false);
+                if (on) _core.Claude.Start(); else _core.Claude.Stop();
+                _core.Hub.BroadcastInfo("quota");
+            }
+            if (body.TryGetProperty("discord", out var dj) && dj.ValueKind == JsonValueKind.Object)
+            {
+                _core.Config.Update(c =>
+                {
+                    if (dj.TryGetProperty("enabled", out var en) && en.ValueKind is JsonValueKind.True or JsonValueKind.False) c.Discord.Enabled = en.GetBoolean();
+                    if (dj.TryGetProperty("clientId", out var id) && id.ValueKind == JsonValueKind.String)
+                    {
+                        var v = (id.GetString() ?? "").Trim();
+                        if (v != c.Discord.ClientId) { c.Discord.ClientId = v; c.Discord.AccessToken = ""; c.Discord.RefreshToken = ""; }
+                    }
+                    if (dj.TryGetProperty("clientSecret", out var sec) && sec.ValueKind == JsonValueKind.String && (sec.GetString() ?? "").Trim().Length > 0)
+                    {
+                        c.Discord.ClientSecret = sec.GetString()!.Trim();
+                        c.Discord.AccessToken = ""; c.Discord.RefreshToken = "";
+                    }
+                }, notifyTablets: false);
+                _core.Discord.Restart();
+                _core.Hub.BroadcastInfo("discord");
+            }
+            if (body.TryGetProperty("allowPower", out var ap) && ap.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                var on = ap.GetBoolean();
+                _core.Config.Update(c => c.AllowPower = on, notifyTablets: false);
+            }
+            if (body.TryGetProperty("allowKill", out var ak) && ak.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                var on = ak.GetBoolean();
+                _core.Config.Update(c => c.AllowKill = on, notifyTablets: false);
+            }
+            if (body.TryGetProperty("steamGames", out var sg) && sg.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                var on = sg.GetBoolean();
+                _core.Config.Update(c => c.SteamGames = on, notifyTablets: false);
+                _core.Hub.BroadcastGames();
+            }
+            if (body.TryGetProperty("place", out var place) && place.ValueKind == JsonValueKind.Object
+                && place.TryGetProperty("lat", out var pla) && pla.TryGetDouble(out var plat)
+                && place.TryGetProperty("lon", out var plo) && plo.TryGetDouble(out var plon))
+            {
+                // a place picked from the search list: its own coordinates, no lookup by name
+                var label = place.TryGetProperty("label", out var pl) ? (pl.GetString() ?? "").Trim() : "";
+                if (label.Length > 60) label = label[..60];
+                _core.Config.Update(c =>
+                {
+                    c.Weather.City = label; c.Weather.Lat = plat; c.Weather.Lon = plon;
+                    c.Weather.ResolvedFor = label; c.Weather.DisplayName = label;
+                }, notifyTablets: false);
+                _core.Weather.Refresh();
+            }
+            else if (body.TryGetProperty("city", out var city) && city.ValueKind == JsonValueKind.String)
+            {
+                var text = (city.GetString() ?? "").Trim();
+                _core.Config.Update(c => c.Weather.City = text, notifyTablets: false);
+                _core.Weather.Refresh();
+            }
+            if (body.TryGetProperty("obs", out var obs) && obs.ValueKind == JsonValueKind.Object)
+            {
+                _core.Config.Update(c =>
+                {
+                    if (obs.TryGetProperty("enabled", out var en) && en.ValueKind is JsonValueKind.True or JsonValueKind.False) c.Obs.Enabled = en.GetBoolean();
+                    if (obs.TryGetProperty("host", out var h) && h.ValueKind == JsonValueKind.String && (h.GetString() ?? "").Trim().Length > 0) c.Obs.Host = h.GetString()!.Trim();
+                    if (obs.TryGetProperty("port", out var pt) && pt.ValueKind == JsonValueKind.Number && pt.TryGetInt32(out var port) && port is > 0 and < 65536) c.Obs.Port = port;
+                    if (obs.TryGetProperty("password", out var pw) && pw.ValueKind == JsonValueKind.String) c.Obs.Password = pw.GetString() ?? "";
+                }, notifyTablets: false);
+                _core.Obs.Restart();
+                _core.Hub.BroadcastInfo("obs");
+            }
+            return Results.Ok();
+        });
+
+        // layouts: the shared one, or a device's own (?device=id)
+        // the tablet's pages: sideways (default) or upright (orient=portrait), shared or of one device
+        app.MapGet("/api/pages", (string? device, string? orient) =>
+        {
+            var cfg = _core.Config.Current;
+            var own = device is not null && cfg.DeviceLayouts.ContainsKey(device);
+            var key = own ? device : null;
+            var (grid, pages) = cfg.LayoutFor(key);
+            var upright = cfg.PortraitFor(key);
+            var portrait = orient == "portrait";
+            // upright without a layout yet: a preview made from the sideways one (saved once changed or turned on)
+            if (portrait) (grid, pages) = upright ?? Layouts.ToPortrait(grid, pages);
+            return Results.Json(new
+            {
+                grid,
+                pages,
+                own,
+                orient = portrait ? "portrait" : "landscape",
+                portraitOn = upright is not null,
+                devices = cfg.Devices.Select(d => new { id = d.Id, name = d.Name, own = cfg.DeviceLayouts.ContainsKey(d.Id) }),
+                types = Layouts.Types.Select(t => new { type = t.Key, minW = t.Value.W, minH = t.Value.H }),
+            }, Json.Options);
+        });
+
+        app.MapPut("/api/pages", async (HttpRequest req, string? device, string? orient) =>
+        {
+            PagesBody? body;
+            try { body = await req.ReadFromJsonAsync<PagesBody>(Json.Options); }
+            catch { return Results.BadRequest(new { error = "bad json" }); }
+            var (grid, pages) = Layouts.Clean(body?.Grid, body?.Pages);
+            var portrait = orient == "portrait";
+            _core.Config.Update(c =>
+            {
+                var mine = device is not null && c.DeviceLayouts.TryGetValue(device, out var d) ? d : null;
+                if (portrait)
+                {
+                    if (mine is not null) { mine.PortraitGrid = grid; mine.PortraitPages = pages; }
+                    else { c.PortraitGrid = grid; c.PortraitPages = pages; }
+                }
+                else if (mine is not null) { mine.Grid = grid; mine.Pages = pages; }
+                else { c.Grid = grid; c.Pages = pages; }
+            });
+            return Results.Json(new { grid, pages }, Json.Options);
+        });
+
+        // the upright layout on (made from the sideways one) or off (the tablet stays sideways again)
+        app.MapPost("/api/pages/portrait", (string? device, bool on) =>
+        {
+            _core.Config.Update(c =>
+            {
+                var mine = device is not null && c.DeviceLayouts.TryGetValue(device, out var d) ? d : null;
+                var (grid, pages) = mine is not null ? (mine.Grid, mine.Pages) : (c.Grid, c.Pages);
+                var (pg, pp) = on ? Layouts.ToPortrait(grid, pages) : (null as PageGrid, null as List<Page>);
+                if (mine is not null) { mine.PortraitGrid = pg; mine.PortraitPages = pp; }
+                else { c.PortraitGrid = pg; c.PortraitPages = pp; }
+            });
+            return Results.Ok();
+        });
+
+        // give a device a layout of its own (a copy of the shared one to start from), or send it back to the shared one
+        app.MapPost("/api/pages/own", (string device, bool on) =>
+        {
+            _core.Config.Update(c =>
+            {
+                if (c.Devices.All(d => d.Id != device)) return;
+                if (!on) { c.DeviceLayouts.Remove(device); return; }
+                if (c.DeviceLayouts.ContainsKey(device)) return;
+                List<Page>? Copy(List<Page>? p) => p is null ? null : JsonSerializer.Deserialize<List<Page>>(JsonSerializer.Serialize(p, Json.Options), Json.Options);
+                c.DeviceLayouts[device] = new DeviceLayout
+                {
+                    Grid = new PageGrid { Cols = c.Grid.Cols, Rows = c.Grid.Rows }, Pages = Copy(c.Pages) ?? [],
+                    PortraitGrid = c.PortraitGrid is null ? null : new PageGrid { Cols = c.PortraitGrid.Cols, Rows = c.PortraitGrid.Rows },
+                    PortraitPages = Copy(c.PortraitPages),
+                };
+            });
+            return Results.Ok();
+        });
+
+        app.MapPost("/api/pages/reset", (string? device, string? orient) =>
+        {
+            _core.Config.Update(c =>
+            {
+                var mine = device is not null && c.DeviceLayouts.TryGetValue(device, out var d) ? d : null;
+                if (orient == "portrait")
+                {
+                    // the upright layout made again from the sideways one
+                    var (pg, pp) = mine is not null ? Layouts.ToPortrait(mine.Grid, mine.Pages) : Layouts.ToPortrait(c.Grid, c.Pages);
+                    if (mine is not null) { mine.PortraitGrid = pg; mine.PortraitPages = pp; }
+                    else { c.PortraitGrid = pg; c.PortraitPages = pp; }
+                }
+                else if (mine is not null) { mine.Grid = new PageGrid(); mine.Pages = Layouts.Defaults(); }
+                else { c.Grid = new PageGrid(); c.Pages = Layouts.Defaults(); }
+            });
+            return Results.Ok();
+        });
+
+        // the to-do list
+        app.MapGet("/api/todos", () => Results.Json(_core.Config.Current.Todos, Json.Options));
+        app.MapPut("/api/todos", async (HttpRequest req) =>
+        {
+            List<TodoItem>? list;
+            try { list = await req.ReadFromJsonAsync<List<TodoItem>>(Json.Options); }
+            catch { return Results.BadRequest(new { error = "bad json" }); }
+            if (list is null || list.Count > 300) return Results.BadRequest(new { error = "bad list" });
+            foreach (var t in list)
+            {
+                if (string.IsNullOrWhiteSpace(t.Id)) t.Id = SettingsStore.NewId();
+                t.Text = (t.Text ?? "").Trim();
+                if (t.Text.Length > 200) t.Text = t.Text[..200];
+            }
+            list.RemoveAll(t => t.Text.Length == 0);
+            _core.Config.Update(c => c.Todos = list, notifyTablets: false);
+            _core.Hub.BroadcastInfo("todo");
+            return Results.Json(list, Json.Options);
+        });
+
+        // the photo frame's folder browser (the settings page runs on this PC)
+        app.MapGet("/api/fs", (string? path, bool? images) => Results.Json(PhotoFrame.Browse(path, images == true), Json.Options));
+        app.MapGet("/api/thumb", (string path) => PhotoFrame.Thumb(path) is { } jpg ? Results.Bytes(jpg, "image/jpeg") : Results.NotFound());
+
+        app.MapGet("/api/apps", () => Results.Json(Icons.StartMenuApps(), Json.Options));
+
+        app.MapGet("/api/icon", (string path) =>
+        {
+            var b64 = Icons.ForShortcut(new Shortcut { Kind = "app", Target = path });
+            return b64 is null ? Results.NotFound() : Results.Bytes(Convert.FromBase64String(b64), "image/png");
+        });
+
+        // ---- the look (settings page → Ayarlar → Görünüm / Tablet)
+        app.MapGet("/api/look", () =>
+        {
+            var view = _core.Look.View();
+            return Results.Json(new { look = _core.Config.Current.Look, fonts = LookService.Fonts, wallpaperId = view?.Id }, Json.Options);
+        });
+        app.MapPut("/api/look", async (HttpRequest req) =>
+        {
+            LookConfig? body;
+            try { body = await req.ReadFromJsonAsync<LookConfig>(Json.Options); }
+            catch { return Results.BadRequest(); }
+            var clean = LookService.Clean(body);
+            var before = _core.Config.Current;
+            clean.Wallpaper = before.Look.Wallpaper; // only uploading or removing changes this
+            var accent = clean.WallpaperAccent && !before.Look.WallpaperAccent ? _core.Look.WallpaperAccent() : null;
+            _core.Config.Update(c => { c.Look = clean; if (accent is not null) c.Accent = accent; }, notifyTablets: false);
+            if (accent is not null) _core.Hub.BroadcastLayout(); // the hello message carries the accent
+            _core.Hub.BroadcastLook();
+            return Results.Json(new { look = _core.Config.Current.Look, accent = _core.Config.Current.Accent }, Json.Options);
+        });
+        app.MapPost("/api/wallpaper", async (HttpRequest req) =>
+        {
+            using var ms = new MemoryStream();
+            await req.Body.CopyToAsync(ms);
+            if (ms.Length == 0 || ms.Length > 30_000_000) return Results.BadRequest();
+            var accentBefore = _core.Config.Current.Accent;
+            var err = _core.Look.SetWallpaper(ms.ToArray());
+            if (err is not null) return Results.Json(new { ok = false, err });
+            if (_core.Config.Current.Accent != accentBefore) _core.Hub.BroadcastLayout();
+            _core.Hub.BroadcastLook();
+            return Results.Json(new { ok = true, accent = _core.Config.Current.Accent });
+        });
+        app.MapDelete("/api/wallpaper", () => { _core.Look.RemoveWallpaper(); _core.Hub.BroadcastLook(); return Results.Json(new { ok = true }); });
+        app.MapGet("/api/wallpaper", () => _core.Look.View() is { } v ? Results.Bytes(v.Jpeg, "image/jpeg") : Results.NotFound());
+
+        // ---- backup: everything but the paired tablets and the passwords
+        app.MapGet("/api/export", (HttpContext ctx) =>
+        {
+            var c = _core.Config.Current;
+            var data = new
+            {
+                app = "Revive Deck", version = Program.Version, exported = DateTimeOffset.Now,
+                c.Name, c.Accent, c.Shortcuts, c.Grid, c.Pages, c.Look, c.ClaudeUsage, c.SteamGames, c.AllowPower, c.AllowKill,
+                weather = new { c.Weather.City, c.Weather.Lat, c.Weather.Lon },
+                obs = new { c.Obs.Enabled, c.Obs.Host, c.Obs.Port },
+            };
+            ctx.Response.Headers.ContentDisposition = $"attachment; filename=\"ReviveDeck-ayarlar-{DateTime.Now:yyyy-MM-dd}.json\"";
+            return Results.Json(data, Json.Pretty);
+        });
+        app.MapPost("/api/import", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(Json.Options); }
+            catch { return Results.Json(new { ok = false, err = "bad-file" }); }
+            if (b.ValueKind != JsonValueKind.Object || !b.TryGetProperty("pages", out _) && !b.TryGetProperty("shortcuts", out _))
+                return Results.Json(new { ok = false, err = "bad-file" });
+            T? Read<T>(string name) where T : class
+            {
+                try { return b.TryGetProperty(name, out var v) ? v.Deserialize<T>(Json.Options) : null; } catch { return null; }
+            }
+            var shortcuts = Read<List<Shortcut>>("shortcuts");
+            var pages = Read<List<Page>>("pages");
+            var grid = Read<PageGrid>("grid");
+            var look = Read<LookConfig>("look");
+            bool? Flag(string name) => b.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
+            string? Text(string name) => b.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            _core.Config.Update(c =>
+            {
+                if (Text("name") is { } n) c.Name = n.Trim();
+                if (ValidColor(Text("accent")) is { } a) c.Accent = a;
+                if (shortcuts is not null)
+                {
+                    foreach (var s in shortcuts) { s.Id = string.IsNullOrWhiteSpace(s.Id) ? SettingsStore.NewId() : s.Id; s.Color = ValidColor(s.Color) ?? "#1E2633"; s.Icon = Layouts.IconName(s.Icon); }
+                    c.Shortcuts = shortcuts.Take(64).ToList();
+                }
+                if (pages is not null) { var (g, p) = Layouts.Clean(grid ?? c.Grid, pages); c.Grid = g; c.Pages = p; }
+                if (look is not null) { var l = LookService.Clean(look); l.Wallpaper = c.Look.Wallpaper; c.Look = l; }
+                if (Flag("claudeUsage") is { } cu) c.ClaudeUsage = cu;
+                if (Flag("steamGames") is { } sg) c.SteamGames = sg;
+                if (Flag("allowPower") is { } ap) c.AllowPower = ap;
+                if (Flag("allowKill") is { } ak) c.AllowKill = ak;
+                if (b.TryGetProperty("weather", out var w) && w.ValueKind == JsonValueKind.Object)
+                {
+                    if (w.TryGetProperty("city", out var wc) && wc.ValueKind == JsonValueKind.String) c.Weather.City = wc.GetString() ?? "";
+                    c.Weather.Lat = w.TryGetProperty("lat", out var la) && la.TryGetDouble(out var lat) ? lat : null;
+                    c.Weather.Lon = w.TryGetProperty("lon", out var lo) && lo.TryGetDouble(out var lon) ? lon : null;
+                    c.Weather.ResolvedFor = c.Weather.Lat is null ? null : c.Weather.City;
+                    c.Weather.DisplayName = c.Weather.City;
+                }
+                if (b.TryGetProperty("obs", out var o) && o.ValueKind == JsonValueKind.Object)
+                {
+                    if (o.TryGetProperty("enabled", out var oe) && oe.ValueKind is JsonValueKind.True or JsonValueKind.False) c.Obs.Enabled = oe.GetBoolean();
+                    if (o.TryGetProperty("host", out var oh) && oh.ValueKind == JsonValueKind.String) c.Obs.Host = oh.GetString() ?? c.Obs.Host;
+                    if (o.TryGetProperty("port", out var op) && op.TryGetInt32(out var port)) c.Obs.Port = port;
+                }
+            });
+            _core.Weather.Refresh();
+            _core.Hub.BroadcastLook();
+            return Results.Json(new { ok = true });
+        });
+
+        app.MapGet("/api/football/leagues", (string? sport) => Results.Json(FootballService.Leagues.Where(l => l.Sport == (sport ?? "soccer")), Json.Options));
+        app.MapGet("/api/f1", () => Results.Json(_core.F1.State, Json.Options));
+        app.MapGet("/api/football/teams", async (string? league, CancellationToken ct) => Results.Json(await _core.Football.TeamsAsync(league ?? "", ct), Json.Options));
+        app.MapGet("/api/places", async (string? q, CancellationToken ct) => Results.Json(await WeatherService.SearchAsync(q ?? "", ct), Json.Options));
+
+        app.MapPost("/api/firewall", () => Results.Json(new { ok = Firewall.AddRule() }));
+    }
+
+    private static string? ValidColor(string? c) =>
+        c is { Length: 7 } && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit) ? c.ToUpperInvariant() : null;
+
+    private static IResult Embedded(string file)
+    {
+        if (file.Contains("..") || file.Contains('/') || file.Contains('\\')) return Results.NotFound();
+        var asm = Assembly.GetExecutingAssembly();
+        var stream = asm.GetManifestResourceStream("www/" + file);
+        if (stream is null) return Results.NotFound();
+        var type = Path.GetExtension(file).ToLowerInvariant() switch
+        {
+            ".html" => "text/html; charset=utf-8",
+            ".css" => "text/css; charset=utf-8",
+            ".js" => "text/javascript; charset=utf-8",
+            ".svg" => "image/svg+xml",
+            ".png" => "image/png",
+            ".ico" => "image/x-icon",
+            _ => "application/octet-stream",
+        };
+        return Results.Stream(stream, type);
+    }
+
+    /// <summary>The addresses a tablet on the same network can use, best first (adapters with a gateway).</summary>
+    public static List<string> LanAddresses()
+    {
+        var list = new List<(string Ip, bool Gateway)>();
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                var props = nic.GetIPProperties();
+                var gw = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+                foreach (var a in props.UnicastAddresses)
+                    if (a.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
+                        list.Add((a.Address.ToString(), gw));
+            }
+        }
+        catch { }
+        return list.OrderByDescending(x => x.Gateway).Select(x => x.Ip).Distinct().ToList();
+    }
+}
+
+/// <summary>ASP.NET Core's own messages go to the agent log (warnings and errors only).</summary>
+internal sealed class LogSinkProvider : ILoggerProvider
+{
+    public ILogger CreateLogger(string categoryName) => new LogSink(categoryName);
+    public void Dispose() { }
+
+    private sealed class LogSink(string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (!IsEnabled(logLevel)) return;
+            var msg = $"[{category}] {formatter(state, exception)}";
+            if (logLevel >= LogLevel.Error) ReviveDeck.Log.Error(msg, exception);
+            else ReviveDeck.Log.Warn(msg);
+        }
+    }
+}

@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+# Android / Gradle
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+# The app's signing key: keep a backup, never publish it
+android/signing/
+*.keystore
+*.jks
+# Output of the build scripts
+dist/
+# Local helper scripts (build, install, publish); not part of the repository
+/*.bat

@@ -1,0 +1,102 @@
+/* Revive Deck · Art Deco style (Ayarlar → Görünüm → Tema stili): Altın çizgiler ve zümrüt.
+   Generated from the Aurora sheet by gen_themes2.py. Only looks: every control stays the same. */
+
+:root {
+  --accent: #d4af37 !important; /* the style's own colour: the picked accent is used only in Classic */
+  --bg: #06120f;
+  --panel: rgba(227, 203, 125, .06);
+  --panel2: rgba(227, 203, 125, .08);
+  --line: rgba(227, 203, 125, .16);
+  --text: #fbf6e6;
+  --muted: #b8ae8c;
+  --radius: 18px;
+  --au-blue: #d4af37;
+  --au-cyan: #14b8a6;
+  --au-teal: #f0d77a;
+  --au-violet: #059669;
+  --au-orange: #0f766e;
+  --au-pink: #ec4899;
+}
+
+body {
+  background:
+    radial-gradient(900px 500px at 15% -10%, rgba(212, 175, 55, .28), transparent 60%),
+    radial-gradient(800px 500px at 95% 10%, rgba(15, 118, 110, .22), transparent 60%),
+    radial-gradient(900px 600px at 50% 110%, rgba(240, 215, 122, .16), transparent 60%),
+    linear-gradient(180deg, #232815 0%, #06120f 55%, #030a08 100%);
+  background-attachment: fixed;
+}
+
+/* ---------------------------------------------------------------- sidebar colours */
+@media (min-width: 1100px) {
+  header.top { background: linear-gradient(180deg, rgba(20, 29, 18, .92), rgba(6, 18, 15, .96)); }
+  /* a quiet landscape at the bottom of the sidebar */
+  header.top::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 180px; pointer-events: none; z-index: -1;
+    background:
+      radial-gradient(120px 60px at 70% 30%, rgba(20, 184, 166, .25), transparent 70%),
+      linear-gradient(170deg, transparent 55%, rgba(240, 215, 122, .18) 56%, transparent 80%),
+      linear-gradient(195deg, transparent 50%, rgba(212, 175, 55, .2) 51%, transparent 85%);
+  }
+}
+
+.logo rect { fill: rgba(212, 175, 55, .18); stroke: rgba(255, 255, 255, .18); }
+h1 { font-size: 24px; background: linear-gradient(90deg, #fff, #ecdba5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.vtab.on {
+  background: linear-gradient(135deg, var(--au-blue), #ae902d 60%, #0c5e58);
+  color: #fff; box-shadow: 0 8px 24px rgba(212, 175, 55, .45);
+}
+.vtab.on .mi { color: #fff; }
+
+/* ---------------------------------------------------------------- glass cards */
+.card, .sblock, details.svc, .pc, .views {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .03));
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.card h2 { color: #f4e9c6; letter-spacing: 1px; text-transform: none; font-size: 17px; }
+.card h2::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: middle;
+  background: var(--au-cyan); box-shadow: 0 0 12px var(--au-cyan);
+}
+
+/* ---------------------------------------------------------------- colourful stat cards (Live) */
+.meter { position: relative; overflow: hidden; border-radius: 16px; padding: 16px; border: 1px solid rgba(255, 255, 255, .14); }
+.meter::after {
+  content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%;
+  background: rgba(255, 255, 255, .12); filter: blur(4px);
+}
+.meter:nth-child(1) { background: linear-gradient(140deg, rgba(212, 175, 55, .55), rgba(116, 96, 30, .35)); }
+.meter:nth-child(2) { background: linear-gradient(140deg, rgba(240, 215, 122, .55), rgba(132, 118, 67, .35)); }
+.meter:nth-child(3) { background: linear-gradient(140deg, rgba(5, 150, 105, .55), rgba(2, 82, 57, .35)); }
+.meter:nth-child(4) { background: linear-gradient(140deg, rgba(15, 118, 110, .55), rgba(8, 64, 60, .35)); }
+.meter .k { color: rgba(255, 255, 255, .85); }
+.meter i { background: rgba(0, 0, 0, .25); }
+.meter u { background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, .6); }
+.meter small { color: rgba(255, 255, 255, .75); }
+
+/* ---------------------------------------------------------------- controls */
+.btn { background: rgba(227, 203, 125, .08); border-color: var(--line); }
+.btn:hover { background: rgba(255, 255, 255, .12); }
+.btn.accent { background: linear-gradient(135deg, var(--au-blue), #0f766e); color: #fff; box-shadow: 0 6px 18px rgba(212, 175, 55, .4); }
+.btn.pill.on { background: linear-gradient(135deg, var(--au-blue), #0f766e); color: #fff; }
+.seg { background: rgba(0, 0, 0, .25); }
+.seg button.on { background: linear-gradient(135deg, var(--au-blue), #0f766e); color: #fff; }
+.stabs button.on { border-color: var(--au-blue); box-shadow: 0 0 0 1px var(--au-blue) inset, 0 6px 18px rgba(212, 175, 55, .25); }
+.stabs button.on .mi, .btn.pal .mi, .wd-icon .mi, .ed-inspector h3 .mi { color: var(--au-cyan); }
+input:not([type=checkbox]):not([type=range]), select, textarea { background: rgba(0, 0, 0, .28) !important; border-color: var(--line) !important; color: var(--text); }
+
+.tile { border-color: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.tile:hover { box-shadow: 0 12px 30px rgba(212, 175, 55, .25); }
+
+.ed-canvas { background: rgba(0, 0, 0, .3); border-color: var(--line); }
+.wd-in { background: linear-gradient(145deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04)); border-color: rgba(255, 255, 255, .14); }
+.drop { border-color: var(--au-cyan); background: rgba(20, 184, 166, .08); }
+.fontprev, .wallprev, .ip-grid button { background: rgba(0, 0, 0, .3); }
+.pal-group { color: #e5cf87; }
+footer, footer a { color: #837f66; }
+
+/* a light style colour: dark text on it */
+.vtab.on, .vtab.on .mi, .btn.accent, .seg button.on { color: #10131a !important; }

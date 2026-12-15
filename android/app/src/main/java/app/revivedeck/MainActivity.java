@@ -1,0 +1,1230 @@
+package app.revivedeck;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.util.Base64;
+import android.util.TypedValue;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class MainActivity extends Activity implements DeckClient.Listener, Widgets.Host, AppUpdate.Listener, UpdateUi.Actions {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private FrameLayout root;
+    private Net.Pairing pairing;
+    private DeckClient client;
+    // updates: the popup while it is open, the header pill while an update waits
+    private UpdateUi.Popup updatePopup;
+    private UpdateUi.Pill updatePill;
+    private LinearLayout headerRow;
+    private String updateVer, updateMine;
+    private long updateSize;
+
+    // dashboard (null while the pairing screen shows)
+    private TextView pcName, status, versionText;
+    private String agentVersion = "";
+    private String repo = "";
+    private boolean blinkOn;
+    /** Fixed colours, whatever accent the user picks: the dot must always mean the same thing. */
+    private static final int DOT_ONLINE = 0xFF2ECC71, DOT_CONNECTING = 0xFFFF9F1C, DOT_OFFLINE = 0xFFE74C3C;
+    private View statusDot;
+    private Ui.Battery battery;
+    private LinearLayout tabs;
+    private Ui.PageView pageView;
+    private final List<Widgets.Widget> widgets = new ArrayList<>();
+
+    // what the PC sent last, by message type: a page built later starts from it at once
+    private final Map<String, JSONObject> last = new HashMap<>();
+    private JSONArray pages = new JSONArray();
+    private int cols = 8, rows = 5;
+    private int page;
+    private String pagesKey = "";
+    private String pcLabel = "";
+    private int rtt = -1;
+    // ---- the look from the PC (settings page → Ayarlar)
+    private JSONObject look = new JSONObject();
+    private String lookKey = "";
+    private Bitmap wallpaper;
+    private boolean themeLight;
+    private ImageView wallView;
+    private TextView greeting, today; // Aurora's header
+    private final Map<Integer, Ui.Tile> pending = new HashMap<>();
+    private final Map<String, Bitmap> covers = new HashMap<>();
+    private final Map<String, Bitmap> arts = new LinkedHashMap<String, Bitmap>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 4; }
+    };
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        Ui.density = getResources().getDisplayMetrics().density;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.BG);
+        setContentView(root);
+        AppUpdate.announce(this);
+        registerReceiver(network, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+        registerReceiver(power, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        page = getSharedPreferences("deck", MODE_PRIVATE).getInt("page", 0);
+
+        pairing = Net.Pairing.load(this);
+        if (pairing.valid()) startDeck(); else showPairing();
+    }
+
+    @Override protected void onDestroy() {
+        try { unregisterReceiver(network); } catch (Exception ignored) { }
+        try { unregisterReceiver(power); } catch (Exception ignored) { }
+        if (client != null) client.stop();
+        main.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    // ---------------------------------------------------------------- the tablet's battery (top right)
+
+    private int batteryLevel = -1;
+    private boolean batteryCharging;
+
+    private final BroadcastReceiver power = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            int level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            int st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+            batteryLevel = level < 0 || scale <= 0 ? -1 : Math.round(100f * level / scale);
+            batteryCharging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL;
+            if (battery != null) battery.set(batteryLevel, batteryCharging);
+        }
+    };
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        // turned: the upright or sideways pages, then everything laid out again
+        JSONObject layout = last.get("layout");
+        if (layout != null) selectLayout(layout);
+        if (client != null && !lostToPairing) buildDashboard();
+    }
+
+    @Override public void onBackPressed() {
+        // A wall panel: Back does nothing (the menu is a long press on the PC name).
+    }
+
+    private void hideSystemBars() {
+        View d = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 19) {
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        } else {
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LOW_PROFILE);
+        }
+    }
+
+    private final BroadcastReceiver network = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            NetworkInfo n = cm == null ? null : cm.getActiveNetworkInfo();
+            if (n != null && n.isConnected() && client != null) client.reconnectNow();
+        }
+    };
+
+    // ================================================================== Widgets.Host
+
+    @Override public Context ctx() { return this; }
+
+    @Override public int send(String type, Object... keyValues) {
+        return client == null ? -1 : client.send(type, keyValues);
+    }
+
+    /** Remembers which tile sent command n, so its ack can flash it; offline taps flash red at once. */
+    @Override public void track(Ui.Tile tile, int n) {
+        if (n < 0) { tile.flash(false); return; }
+        pending.put(n, tile);
+        if (pending.size() > 50) pending.clear();
+    }
+
+    @Override public Bitmap art(String id) { return arts.get(id); }
+
+    @Override public Bitmap cover(String id) { return covers.get(id); }
+
+    // ================================================================== deck
+
+    private void startDeck() {
+        if (client != null) client.stop();
+        client = new DeckClient(this, pairing, this);
+        pcLabel = pairing.name != null ? pairing.name : pairing.host;
+        lostToPairing = false;
+        giveUpArmed = false;
+        main.removeCallbacks(giveUp);
+        buildDashboard();
+        client.start();
+        showDeckClock();
+    }
+
+    /** Clock and once-a-minute refresh of the dashboard. */
+    private void showDeckClock() {
+        main.removeCallbacks(tickClock);
+        tickClock.run();
+        main.removeCallbacks(minute);
+        main.postDelayed(minute, 60_000);
+    }
+
+    /** Header (page tabs, PC name, round trip) and the current page below it. */
+    /** Where the page menu is (Ayarlar → Tablet): top, left, right, bottom, or hidden (swipe only). */
+    private String menu() {
+        String m = look.optString("menu", "left");
+        m = m.equals("top") || m.equals("right") || m.equals("bottom") || m.equals("hidden") ? m : "left";
+        // held upright, a side menu would take a third of the narrow screen: the pages go to the top instead
+        boolean tall = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        if (tall && (m.equals("left") || m.equals("right"))) return "top";
+        return m;
+    }
+
+    private boolean vertical() { String m = menu(); return m.equals("left") || m.equals("right"); }
+
+    /** The page menu where the user put it, the greeting and PC status, and the current page. */
+    private void buildDashboard() {
+        root.removeAllViews();
+        about = null;
+        if (updatePopup != null) root.post(new Runnable() { @Override public void run() {
+            if (updatePopup != null && updatePopup.getParent() == null) root.addView(updatePopup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }});
+        applyBackground();
+        String where = menu();
+        boolean hidden = where.equals("hidden"), side = vertical();
+        versionText = null; // made again with the menu's logo row
+        boolean flat = "flat".equals(Ui.cards);
+        int pad = hidden ? Ui.dp(8) : Ui.dp(12);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(pad, hidden ? pad : Ui.dp(8), pad, pad);
+        LinearLayout sidebar = null;
+        tabs = new LinearLayout(this);
+        greeting = null;
+        today = null;
+
+        if (side) {
+            // a sidebar on the left or right with the pages; greeting and status above the page
+            LinearLayout shell = new LinearLayout(this);
+            shell.setOrientation(LinearLayout.HORIZONTAL);
+            sidebar = new LinearLayout(this);
+            sidebar.setOrientation(LinearLayout.VERTICAL);
+            sidebar.setPadding(Ui.dp(12), Ui.dp(16), Ui.dp(12), Ui.dp(14));
+            if (Ui.skin != null && !Ui.light)
+                sidebar.setBackgroundDrawable(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        Ui.skin.side));
+            else sidebar.setBackgroundColor(Ui.cardAlpha < 255 ? Ui.alpha(Ui.PANEL, Ui.cardAlpha / 255f) : Ui.PANEL);
+            // "only icons": a narrow bar with the logo and the pages' icons
+            boolean slim = "icon".equals(look.optString("tabs"));
+            LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(Ui.dp(slim ? 76 : 188), ViewGroup.LayoutParams.MATCH_PARENT);
+            LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            // a soft hairline between the menu and the page: in the style's colour, faint, fading out at both ends
+            View edge = new View(this);
+            int line = Ui.alpha(Ui.mix(Ui.LINE | 0xFF000000, Ui.hue(), 0.35f), Ui.light ? 0.55f : 0.40f);
+            edge.setBackgroundDrawable(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {line & 0x00FFFFFF, line, line, line & 0x00FFFFFF}));
+            LinearLayout.LayoutParams edgeLp = new LinearLayout.LayoutParams(Math.max(1, Ui.dp(1)), ViewGroup.LayoutParams.MATCH_PARENT);
+            if (where.equals("right")) { shell.addView(col, colLp); shell.addView(edge, edgeLp); shell.addView(sidebar, sideLp); }
+            else { shell.addView(sidebar, sideLp); shell.addView(edge, edgeLp); shell.addView(col, colLp); }
+            root.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            LinearLayout brand = brandRow(true, slim);
+            brand.setPadding(slim ? 0 : Ui.dp(4), 0, 0, Ui.dp(18));
+            sidebar.addView(brand);
+            ScrollView list = new ScrollView(this);
+            list.setVerticalScrollBarEnabled(false);
+            tabs.setOrientation(LinearLayout.VERTICAL);
+            list.addView(tabs);
+            sidebar.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        } else {
+            root.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        boolean bottom = where.equals("bottom");
+        header.setPadding(0, bottom ? Ui.dp(8) : 0, Ui.dp(4), bottom ? 0 : Ui.dp(8));
+        if (side) {
+            // the greeting where the tabs would be
+            LinearLayout hello = new LinearLayout(this);
+            hello.setOrientation(LinearLayout.VERTICAL);
+            greeting = text(20, Ui.TEXT, true);
+            today = text(13, Ui.MUTED, false);
+            hello.addView(greeting);
+            hello.addView(today);
+            header.addView(hello, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            updateGreeting();
+        } else {
+            // top / bottom: the logo, the name and the version first, then the tabs
+            if (!hidden) {
+                LinearLayout brand = brandRow(false, false);
+                brand.setPadding(0, 0, Ui.dp(14), 0);
+                header.addView(brand);
+            }
+            HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+            tabScroll.setHorizontalScrollBarEnabled(false);
+            tabs.setOrientation(LinearLayout.HORIZONTAL);
+            tabScroll.addView(tabs);
+            header.addView(tabScroll, new LinearLayout.LayoutParams(0, Ui.dp(40), 1f));
+        }
+        headerRow = header;
+        updatePill = null;
+        if (AppUpdate.pending() != null && updateVer != null) addUpdatePill();
+        statusDot = new View(this);
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Ui.dp(10), Ui.dp(10));
+        dotLp.leftMargin = Ui.dp(12);
+        header.addView(statusDot, dotLp);
+        pcName = text(16, Ui.TEXT, true);
+        pcName.setPadding(Ui.dp(8), 0, Ui.dp(10), 0);
+        header.addView(pcName);
+        status = text(13, Ui.MUTED, false);
+        header.addView(status);
+        if (versionText == null || hidden) versionText = text(10, Ui.MUTED, false); // hidden menu: not shown
+        battery = new Ui.Battery(this);
+        battery.set(batteryLevel, batteryCharging);
+        LinearLayout.LayoutParams batLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(20));
+        batLp.leftMargin = Ui.dp(14);
+        header.addView(battery, batLp);
+        View.OnLongClickListener longMenu = new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { showMenu(); return true; }
+        };
+        pcName.setOnLongClickListener(longMenu);
+        status.setOnLongClickListener(longMenu);
+        statusDot.setOnLongClickListener(longMenu);
+
+        pageView = new Ui.PageView(this);
+        pageView.swipe = new Ui.PageView.Swipe() {
+            @Override public void onSwipe(int direction) {
+                int n = pages.length();
+                if (n <= 1) { pageView.animate().translationX(0).setDuration(150).start(); return; }
+                showPage((page + direction + n) % n, direction);
+            }
+        };
+        LinearLayout.LayoutParams pageLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        if (hidden) {
+            // full screen: no menu, no header; swipe between pages, hold an empty spot for the menu
+            col.addView(pageView, pageLp);
+            pageView.longPress = new Runnable() { @Override public void run() { showMenu(); } };
+        } else if (bottom) {
+            col.addView(pageView, pageLp);
+            col.addView(header);
+        } else {
+            col.addView(header);
+            col.addView(pageView, pageLp);
+        }
+
+        JSONObject hd = look.optJSONObject("header");
+        if (hd != null) {
+            pcName.setVisibility(hd.optBoolean("name", true) ? View.VISIBLE : View.GONE);
+            status.setVisibility(hd.optBoolean("latency", true) ? View.VISIBLE : View.GONE);
+            battery.setVisibility(hd.optBoolean("battery", true) ? View.VISIBLE : View.GONE);
+            versionText.setVisibility(hd.optBoolean("version", true) ? View.VISIBLE : View.GONE);
+        }
+        String gap = look.optString("gap");
+        pageView.gapDp = flat ? 0 : "s".equals(gap) ? 6 : "l".equals(gap) ? 18 : 12;
+        if (flat) {
+            // flat: the cards touch; a line at the page's top and left closes the grid their right/bottom lines draw
+            android.graphics.drawable.GradientDrawable frame = new android.graphics.drawable.GradientDrawable();
+            frame.setColor(0);
+            frame.setStroke(Math.max(1, Ui.dp(1)), Ui.LINE);
+            pageView.setBackgroundDrawable(frame);
+        }
+        if (!look.optBoolean("swipe", true) && !hidden) pageView.swipe = null;
+
+        // the page's name, shown for a moment at the bottom when the menu is hidden
+        pageToast = new Ui.Badge(this);
+        pageToast.setAlpha(0f);
+        FrameLayout.LayoutParams toastLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        toastLp.bottomMargin = Ui.dp(20);
+        root.addView(pageToast, toastLp);
+
+        drawTabs();
+        buildPage();
+        updateHeader();
+        hideSystemBars();
+    }
+
+    private Ui.Badge pageToast;
+    private final Runnable hideToast = new Runnable() {
+        @Override public void run() { if (pageToast != null) pageToast.animate().alpha(0f).setDuration(300).start(); }
+    };
+
+    /** "Ana", "Oyun"…: the page just opened, for 1.6 s, when there is no menu to show it. */
+    private void toastPage() {
+        if (pageToast == null || !menu().equals("hidden")) return;
+        JSONObject p = pages.optJSONObject(page);
+        String name = p == null ? "" : p.optString("name");
+        if (name.length() == 0) return;
+        pageToast.set(name, p.optString("icon", null), Ui.hue());
+        pageToast.setTranslationY(Ui.dp(10));
+        pageToast.animate().alpha(1f).translationY(0).setDuration(180).start();
+        main.removeCallbacks(hideToast);
+        main.postDelayed(hideToast, 1600);
+    }
+
+    /** "Günaydın" and the date, by the clock (sidebar layouts). */
+    private void updateGreeting() {
+        if (greeting == null) return;
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        greeting.setText(h >= 5 && h < 12 ? R.string.greet_morning : h < 18 && h >= 12 ? R.string.greet_day : h >= 18 && h < 22 ? R.string.greet_evening : R.string.greet_night);
+        String d = new java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(new java.util.Date());
+        today.setText(d.length() > 0 ? Character.toUpperCase(d.charAt(0)) + d.substring(1) : d);
+    }
+
+    // ---------------------------------------------------------------- look: theme, background, wallpaper, font
+
+    /** The wallpaper (already blurred and darkened by the PC) or the background colour behind everything. */
+    private void applyBackground() {
+        int bg = Ui.parseColor(look.optString("bg"), Ui.BG);
+        if (Ui.skin != null && !Ui.light && look.optString("bg").length() == 0) {
+            // the style's background: a gradient with two soft lights (Aurora: blue and violet, Nature: leaf green
+            // and sunlight, Fire: an ember glow rising from the bottom and red at the top)
+            Ui.Skin k = Ui.skin;
+            android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, k.back);
+            android.graphics.drawable.GradientDrawable one = new android.graphics.drawable.GradientDrawable();
+            one.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+            one.setColors(new int[] {k.glow1, k.glow1 & 0x00FFFFFF});
+            one.setGradientCenter(k.g1x, k.g1y);
+            one.setGradientRadius(Ui.dp(520));
+            android.graphics.drawable.GradientDrawable two = new android.graphics.drawable.GradientDrawable();
+            two.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+            two.setColors(new int[] {k.glow2, k.glow2 & 0x00FFFFFF});
+            two.setGradientCenter(k.g2x, k.g2y);
+            two.setGradientRadius(Ui.dp(440));
+            root.setBackgroundDrawable(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {base, one, two}));
+        } else root.setBackgroundColor(bg);
+        if (wallpaper != null && !look.isNull("wallpaper") && look.optString("wallpaper").length() > 0) {
+            wallView = new ImageView(this);
+            wallView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            wallView.setImageBitmap(wallpaper);
+            root.addView(wallView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            Ui.cardAlpha = Math.round(look.optInt("card", 88) * 2.55f);
+        } else {
+            wallView = null;
+            Ui.cardAlpha = 255;
+        }
+    }
+
+    /** Light or dark now? Auto follows the times set on the PC, or the weather place's sunrise and sunset. */
+    private boolean wantLight() {
+        String theme = look.optString("theme", "dark");
+        if ("light".equals(theme)) return true;
+        if (!"auto".equals(theme)) return false;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int m = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+        if ("sun".equals(look.optString("auto")) && look.optLong("sunrise") > 0 && look.optLong("sunset") > 0) {
+            int rise = minutesOf(look.optLong("sunrise")), set = minutesOf(look.optLong("sunset"));
+            return m >= rise && m < set;
+        }
+        return inRange(m, hhmm(look.optString("lightFrom", "07:00")), hhmm(look.optString("darkFrom", "19:00")));
+    }
+
+    private static int minutesOf(long ms) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(ms);
+        return c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE);
+    }
+
+    private static int hhmm(String s) {
+        try { return Integer.parseInt(s.substring(0, 2)) * 60 + Integer.parseInt(s.substring(3, 5)); }
+        catch (Exception e) { return 0; }
+    }
+
+    /** from ≤ m < to, across midnight when to < from. */
+    private static boolean inRange(int m, int from, int to) {
+        return from <= to ? m >= from && m < to : m >= from || m < to;
+    }
+
+    /** New settings from the PC: rebuild only when something visible changed. */
+    private void applyLook(JSONObject m) {
+        look = m;
+        Ui.haptics = m.optBoolean("haptics", true);
+        Ui.style(m.optString("style"));
+        Ui.cards = m.optString("cards", "rounded");
+        boolean light = wantLight();
+        // the parts that change the screen (sunrise/sunset alone does not)
+        String key = light + "|" + m.optString("style") + "|" + m.optString("cards") + "|" + m.optString("menu") + "|" + m.optString("bg") + "|" + m.optString("wallpaper") + "|" + m.optInt("card") + "|" + m.optString("gap")
+                + "|" + m.optString("tabs") + "|" + m.optBoolean("swipe", true) + "|" + String.valueOf(m.optJSONObject("header"));
+        if (!m.optString("font").equals(fontFamily)) { fontFamily = m.optString("font"); loadFont(); key += "|f"; }
+        applyNight();
+        if (key.equals(lookKey)) return;
+        lookKey = key;
+        themeLight = light;
+        Ui.theme(light);
+        buildDashboard();
+    }
+
+    private String fontFamily = "";
+
+    /** The PC's font, if this tablet has its files; otherwise the tablet's own until they arrive. */
+    private void loadFont() {
+        Typeface reg = Typeface.DEFAULT, bld = Typeface.DEFAULT_BOLD;
+        if (fontFamily.length() > 0) {
+            java.io.File r = fontFile(fontFamily, "400"), b = fontFile(fontFamily, "700");
+            try { if (r.exists()) reg = Typeface.createFromFile(r); } catch (Exception ignored) { }
+            try { if (b.exists()) bld = Typeface.createFromFile(b); else if (r.exists()) bld = Typeface.create(reg, Typeface.BOLD); } catch (Exception ignored) { }
+        }
+        Ui.regular = reg;
+        Ui.bold = bld;
+    }
+
+    private java.io.File fontFile(String family, String weight) {
+        return new java.io.File(getFilesDir(), "font-" + family.replaceAll("[^A-Za-z0-9]", "") + "-" + weight + ".ttf");
+    }
+
+    /** Dims the screen in the night hours set on the PC (this window only; the system setting stays). */
+    private void applyNight() {
+        JSONObject n = look.optJSONObject("night");
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        float want = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (n != null && n.optBoolean("on")) {
+            java.util.Calendar now = java.util.Calendar.getInstance();
+            int m = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+            if (inRange(m, hhmm(n.optString("from", "23:00")), hhmm(n.optString("to", "07:00"))))
+                want = Math.max(0.02f, n.optInt("level", 20) / 100f);
+        }
+        if (lp.screenBrightness != want) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
+    }
+
+    /** Once a minute: the auto theme and the night dimming follow the clock. */
+    private final Runnable minute = new Runnable() {
+        @Override public void run() {
+            if (pageView != null) {
+                updateGreeting();
+                applyNight();
+                if (wantLight() != themeLight) { lookKey = ""; applyLook(look); }
+            }
+            main.postDelayed(this, 60_000);
+        }
+    };
+
+    private boolean tabsWaiting;
+
+    private void drawTabs() {
+        if (tabs == null) return;
+        tabs.removeAllViews();
+        int n = pages.length();
+        boolean side = vertical();
+        if (menu().equals("hidden") || (n <= 1 && !side)) return; // a sidebar always shows its page
+        boolean iconOnly = "icon".equals(look.optString("tabs"));
+        if (!side && !iconOnly) {
+            // icon and name, but the row is full: icons only, so every page stays in reach without scrolling
+            final View row = (View) tabs.getParent();
+            int room = row == null ? 0 : row.getWidth();
+            if (room == 0 && row != null && !tabsWaiting) {
+                tabsWaiting = true;
+                row.post(new Runnable() { @Override public void run() { tabsWaiting = false; if (row.getWidth() > 0) drawTabs(); } });
+            } else if (room > 0 && n * Ui.dp(144) > room) iconOnly = true;
+        }
+        for (int i = 0; i < n; i++) {
+            JSONObject p = pages.optJSONObject(i);
+            Ui.Tile t = new Ui.Tile(this);
+            t.label = p == null ? "" : p.optString("name");
+            t.iconName = p == null ? null : p.optString("icon", null);
+            t.inline = true;
+            if (iconOnly) { t.label = ""; t.inline = false; }
+            boolean on = i == page;
+            if (Ui.skin != null && !Ui.light) {
+                // styled looks: the open page in the style's gradient
+                t.color = on ? Ui.skin.tabFrom : side ? 0x00000000 : Ui.PANEL2;
+                t.gradientTo = on ? Ui.skin.tabTo : 0;
+                t.ink = on ? 0xFFFFFFFF : side ? Ui.MUTED : Ui.TEXT;
+            } else {
+                // the open page in a dark shade of the accent colour, its icon in the accent itself
+                t.color = on ? Ui.mix(Ui.PANEL2 | 0xFF000000, Ui.accent, 0.28f) : side ? 0x00000000 : Ui.PANEL2;
+                t.ink = on ? Ui.mix(Ui.TEXT, Ui.accent, 0.35f) : side ? Ui.MUTED : Ui.TEXT;
+            }
+            final int index = i;
+            t.onPress(new Ui.Press() {
+                @Override public void onPress(Ui.Tile tile) { showPage(index, index > page ? 1 : -1); }
+            });
+            if (side) {
+                t.alignLeft = !iconOnly;
+                t.radiusDp = 14;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(iconOnly ? 54 : 50));
+                lp.bottomMargin = Ui.dp(6);
+                tabs.addView(t, lp);
+            } else {
+                t.radiusDp = 20;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(iconOnly ? 56 : 136), ViewGroup.LayoutParams.MATCH_PARENT);
+                lp.rightMargin = Ui.dp(8);
+                tabs.addView(t, lp);
+            }
+        }
+    }
+
+    /** Opens a page; the old one slides out and the new one in from the side of the swipe (1 = from the right). */
+    private void showPage(final int index, final int direction) {
+        if (index == page || pageView == null) { if (pageView != null) pageView.animate().translationX(0).setDuration(150).start(); return; }
+        page = index;
+        getSharedPreferences("deck", MODE_PRIVATE).edit().putInt("page", page).apply();
+        drawTabs();
+        toastPage();
+        final float w = Math.max(1, pageView.getWidth());
+        pageView.animate().translationX(-direction * w * 0.5f).alpha(0f).setDuration(110).withLayer().setListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                pageView.animate().setListener(null);
+                buildPage();
+                pageView.setTranslationX(direction * w * 0.5f);
+                pageView.animate().translationX(0).alpha(1f).setDuration(160).withLayer().start();
+            }
+        }).start();
+    }
+
+    /** Builds only the visible page (old tablets have little memory), then fills it from the last messages. */
+    private void buildPage() {
+        if (pageView == null) return;
+        pageView.removeAllViews();
+        widgets.clear();
+        pageView.cols = cols;
+        pageView.rows = rows;
+        if (pages.length() == 0) return;
+        if (page >= pages.length()) page = 0;
+        JSONObject p = pages.optJSONObject(page);
+        JSONArray list = p == null ? null : p.optJSONArray("widgets");
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject spec = list.optJSONObject(i);
+            if (spec == null) continue;
+            Widgets.Widget w = Widgets.create(this, spec);
+            pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
+            widgets.add(w);
+        }
+        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen"}) {
+            JSONObject m = last.get(type);
+            if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
+        }
+    }
+
+    // ---------------------------------------------------------------- messages from the PC
+
+    @Override public void onMessage(String type, JSONObject m) {
+        if (pageView == null) return;
+        switch (type) {
+            case "hello":
+                AppUpdate.reconnected();
+                pcLabel = m.optString("name", pcLabel);
+                agentVersion = m.optString("ver", "");
+                repo = m.optString("repo", repo);
+                if (!pcLabel.equals(pairing.name)) { pairing.name = pcLabel; pairing.save(this); }
+                followPcClock(m);
+                int accent = Ui.parseColor(m.optString("accent"), Ui.userAccent);
+                if (accent != Ui.userAccent) {
+                    Ui.userAccent = accent;
+                    Ui.style(Ui.skin == null ? "classic" : Ui.skin.name); // the accent counts only in Classic
+                    Ui.theme(Ui.light);
+                    buildDashboard();
+                }
+                updateHeader();
+                return;
+            case "apk":
+                AppUpdate.offer(this, m.optString("ver", ""), m.optLong("size", 0));
+                return;
+            case "look":
+                applyLook(m);
+                return;
+            case "wallpaper":
+                try {
+                    byte[] wb = Base64.decode(m.optString("data"), Base64.DEFAULT);
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inPreferredConfig = Bitmap.Config.RGB_565; // half the memory, no visible difference on a blurred picture
+                    Bitmap b = BitmapFactory.decodeByteArray(wb, 0, wb.length, o);
+                    if (b != null) { wallpaper = b; lookKey = ""; applyLook(look); }
+                } catch (Throwable ignored) { }
+                return;
+            case "font":
+                try {
+                    String fam = m.optString("family");
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(fontFile(fam, "400"));
+                    out.write(Base64.decode(m.optString("regular"), Base64.DEFAULT));
+                    out.close();
+                    out = new java.io.FileOutputStream(fontFile(fam, "700"));
+                    out.write(Base64.decode(m.optString("bold"), Base64.DEFAULT));
+                    out.close();
+                    if (fam.equals(fontFamily)) { loadFont(); lookKey = ""; applyLook(look); }
+                } catch (Throwable ignored) { }
+                return;
+            case "ack":
+                Ui.Tile t = pending.remove(m.optInt("n"));
+                if (t != null) t.flash(m.optBoolean("ok"));
+                return;
+            case "art":
+                try {
+                    byte[] bytes = Base64.decode(m.optString("data"), Base64.DEFAULT);
+                    Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (b != null) arts.put(m.optString("id"), b);
+                } catch (Exception ignored) { }
+                JSONObject media = last.get("media");
+                if (media != null) for (Widgets.Widget w : widgets) w.update("media", media);
+                return;
+            case "updcheck":
+                if (about != null) {
+                    String err = m.optString("error", "");
+                    if (m.optBoolean("available")) about.status("Yeni sürüm hazır: v" + m.optString("latest") + " · PC'de Güncelle'ye bas", false);
+                    else if (err.length() > 0 && !"null".equals(err)) about.status("Denetlenemedi: " + err, false);
+                    else about.status("Revive Deck güncel", false);
+                }
+                return;
+            case "photo":
+                // a picture for one photo frame: handed over, never kept here (it can be a few hundred KB)
+                for (Widgets.Widget w : widgets) w.update("photo", m);
+                return;
+            case "viz":
+                // the music's bands, ~20 times a second: straight to the music cards
+                MediaWidget.bands(m.optString("b"));
+                for (Widgets.Widget w : widgets) if (w instanceof MediaWidget) ((MediaWidget) w).onBands();
+                return;
+            case "flogo":
+                FootballWidget.putLogo(m);
+                for (Widgets.Widget w : widgets) w.update("flogo", m);
+                return;
+            case "cover":
+                try {
+                    byte[] bytes = Base64.decode(m.optString("data"), Base64.DEFAULT);
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inPreferredConfig = Bitmap.Config.RGB_565; // half the memory; old tablets have little
+                    Bitmap cover = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
+                    if (cover != null) covers.put(m.optString("id"), cover);
+                } catch (Exception ignored) { }
+                for (Widgets.Widget w : widgets) w.update("cover", m);
+                return;
+            case "layout":
+                JSONObject icons = m.optJSONObject("icons");
+                if (icons != null) {
+                    java.util.Iterator<String> names = icons.keys();
+                    while (names.hasNext()) { String name = names.next(); Icons.put(name, icons.optString(name)); }
+                }
+                last.put("layout", m);
+                applyPages(m);
+                break;
+            default:
+                last.put(type, m);
+                if ("sys".equals(type)) MoreWidgets.History.add(m);
+                break;
+        }
+        for (Widgets.Widget w : widgets) w.update(type, m);
+    }
+
+    /** New pages or grid from the PC: rebuild; a change to the shortcut list alone only refreshes the widgets. */
+    private void applyPages(JSONObject m) {
+        if (!selectLayout(m)) return;
+        drawTabs();
+        buildPage();
+    }
+
+    /**
+     * Picks the sideways or the upright pages for how the tablet is held. With an upright layout the tablet may turn
+     * freely; without one it stays sideways, as before. True when the pages to show changed.
+     */
+    private boolean selectLayout(JSONObject m) {
+        JSONObject upright = m.optJSONObject("portrait");
+        int want = upright != null
+                ? (Build.VERSION.SDK_INT >= 18 ? 13 /* FULL_USER: turns, but obeys the rotation lock */ : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR)
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        if (getRequestedOrientation() != want) setRequestedOrientation(want);
+        boolean tall = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        JSONObject src = upright != null && tall ? upright : m;
+        JSONArray p = src.optJSONArray("pages");
+        JSONObject g = src.optJSONObject("grid");
+        String key = (src == upright ? "P" : "L") + (p == null ? "" : p.toString()) + "|" + (g == null ? "" : g.toString());
+        if (key.equals(pagesKey)) return false;
+        boolean turned = pagesKey.length() > 0 && pagesKey.charAt(0) != key.charAt(0);
+        pagesKey = key;
+        pages = p == null ? new JSONArray() : p;
+        if (g != null) { cols = Math.max(1, g.optInt("cols", 8)); rows = Math.max(1, g.optInt("rows", 5)); }
+        if (turned) page = Math.min(page, Math.max(0, pages.length() - 1)); // same page number after a turn, if there is one
+        if (page >= pages.length()) page = 0;
+        return true;
+    }
+
+    // ---------------------------------------------------------------- connection
+
+    /** How long the PC may stay unreachable before the pairing screen opens, so another PC can be chosen. */
+    private static final long GIVE_UP_MS = 35_000;
+    private boolean giveUpArmed;
+    // the pairing screen shows because the PC was unreachable; the old pairing is kept and still retried behind it
+    private boolean lostToPairing;
+
+    private final Runnable giveUp = new Runnable() {
+        @Override public void run() {
+            giveUpArmed = false;
+            if (client == null || client.state() == DeckClient.ONLINE || pageView == null) return;
+            lostToPairing = true;
+            showPairing();
+        }
+    };
+
+    @Override public void onState(int state) {
+        if (state == DeckClient.ONLINE) {
+            main.removeCallbacks(giveUp);
+            giveUpArmed = false;
+            if (lostToPairing) {
+                // the old PC is back while the pairing screen shows: return to its dashboard
+                lostToPairing = false;
+                buildDashboard();
+                showDeckClock();
+            }
+        } else if (!giveUpArmed && !lostToPairing) {
+            giveUpArmed = true;
+            main.postDelayed(giveUp, GIVE_UP_MS);
+        }
+        updateHeader();
+    }
+
+    @Override public void onRtt(int ms) { rtt = ms; updateHeader(); }
+
+    @Override public void onAddressChanged(Net.Pairing p) { p.save(this); }
+
+    @Override public void onUnauthorized() {
+        // The PC removed this tablet: pair again.
+        Net.Pairing.clear(this);
+        client = null;
+        lostToPairing = false;
+        showPairing();
+    }
+
+    private void updateHeader() {
+        if (pcName == null || client == null || pageView == null) return;
+        int s = client.state();
+        if (s == DeckClient.OFFLINE) {
+            pcName.setText(R.string.no_pc);
+            pcName.setTextColor(DOT_OFFLINE);
+        } else {
+            pcName.setText(pcLabel);
+            pcName.setTextColor(Ui.TEXT);
+        }
+        main.removeCallbacks(blink);
+        if (s == DeckClient.CONNECTING) { blinkOn = true; blink.run(); }
+        else statusDot.setBackgroundDrawable(Ui.round(s == DeckClient.ONLINE ? DOT_ONLINE : DOT_OFFLINE, 5));
+        if (s == DeckClient.ONLINE) status.setText(rtt >= 0 ? rtt + " ms" : getString(R.string.state_online));
+        else status.setText(s == DeckClient.CONNECTING ? getString(R.string.state_connecting) : "");
+        // small and quiet: this app's version, and the PC's when they differ
+        String mine = appVersion();
+        boolean differs = agentVersion.length() > 0 && !agentVersion.equals(mine);
+        versionText.setText(differs ? "v" + mine + " · PC v" + agentVersion : "v" + mine);
+        versionText.setTextColor(differs ? Ui.WARN : Ui.MUTED);
+    }
+
+    private UpdateUi.About about;
+
+    /** About Revive Deck: the name, the versions, "check for updates" and the GitHub page. */
+    private void showAbout() {
+        if (about != null && about.getParent() != null) return;
+        if (Ui.haptics) root.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        about = new UpdateUi.About(this, appVersion(), agentVersion, repo.contains("/"), new UpdateUi.AboutActions() {
+            @Override public void checkUpdates() {
+                if (client == null || client.state() != DeckClient.ONLINE) { about.status("Bilgisayara bağlı değil", false); return; }
+                about.status("GitHub'a soruluyor…", true);
+                send("updcheck");
+            }
+            @Override public void openGitHub() {
+                try {
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/" + repo)));
+                } catch (Exception e) { about.status("Tarayıcı açılamadı", false); }
+            }
+            @Override public void closeAbout() {
+                if (about != null && about.getParent() != null) root.removeView(about);
+                about = null;
+            }
+        });
+        root.addView(about, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** [logo]: the logo in the accent colour, as on the PC's settings page; the name and version are in About. */
+    private LinearLayout brandRow(boolean sidebar, boolean logoOnly) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(logoOnly ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
+        Ui.Logo logo = new Ui.Logo(this);
+        int size = Ui.dp(sidebar ? 34 : 30);
+        r.addView(logo, new LinearLayout.LayoutParams(size, size));
+        versionText = text(10, Ui.MUTED, false); // the version is never shown here: it is in About
+        // the name beside the logo where there is room: a side menu with icons and names, or a top / bottom bar with
+        // icons only; a narrow icon bar and a top bar full of page names keep the logo alone
+        boolean iconTabs = "icon".equals(look.optString("tabs"));
+        boolean named = !logoOnly && (sidebar ? !iconTabs : iconTabs);
+        if (named) {
+            TextView name = text(sidebar ? 16 : 15, Ui.TEXT, true);
+            name.setText(R.string.app_name);
+            name.setSingleLine(true);
+            name.setPadding(Ui.dp(10), 0, 0, 0);
+            r.addView(name);
+        }
+        // one tap on the logo (or the name): About, with the version and the update check
+        r.setClickable(true);
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showAbout(); }
+        });
+        return r;
+    }
+
+
+    /**
+     * The PC's time zone and clock. Old Android versions carry old time-zone rules (Turkey has been UTC+3 all year
+     * since 2016, Android 4 still thinks UTC+2 in winter), and an old tablet's clock may run wrong: the app shows the
+     * PC's local time instead, by using a fixed zone with the PC's offset (plus the clock difference, if over a minute).
+     */
+    private void followPcClock(JSONObject m) {
+        if (!m.has("tz")) return;
+        long offset = m.optInt("tz") * 60000L;
+        long skew = m.optLong("now") - System.currentTimeMillis();
+        if (m.optLong("now") > 0 && Math.abs(skew) > 60000) offset += Math.round(skew / 60000.0) * 60000L;
+        java.util.TimeZone current = java.util.TimeZone.getDefault();
+        if (current.getOffset(System.currentTimeMillis()) == offset) return;
+        int min = (int) (offset / 60000);
+        String id = String.format(java.util.Locale.US, "GMT%s%02d:%02d", min < 0 ? "-" : "+", Math.abs(min) / 60, Math.abs(min) % 60);
+        java.util.TimeZone.setDefault(new java.util.SimpleTimeZone((int) offset, id));
+        updateGreeting();
+    }
+
+    /** Orange, on and off twice a second, while (re)connecting. */
+    private final Runnable blink = new Runnable() {
+        @Override public void run() {
+            if (statusDot == null) return;
+            statusDot.setBackgroundDrawable(Ui.round(blinkOn ? DOT_CONNECTING : 0x33FF9F1C, 5));
+            blinkOn = !blinkOn;
+            main.postDelayed(this, 500);
+        }
+    };
+
+    private String appVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "?"; }
+    }
+
+    private long lastTouch, lastTurn;
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        lastTouch = android.os.SystemClock.uptimeMillis();
+        return super.dispatchTouchEvent(e);
+    }
+
+    /**
+     * Automatic page turning (Görünüm › Otomatik Sayfa Geçişi): the next page every N seconds, never under 15.
+     * A touch postpones it by a whole period, and nothing turns while a popup is open.
+     */
+    private void autoTurn() {
+        int every = look == null ? 0 : look.optInt("cycle", 0);
+        if (every <= 0 || pages.length() < 2 || pageView == null) return;
+        every = Math.max(15, every);
+        if (about != null || (updatePopup != null && updatePopup.getParent() != null)) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (lastTurn == 0) lastTurn = now;
+        if (now - Math.max(lastTurn, lastTouch) < every * 1000L) return;
+        lastTurn = now;
+        showPage((page + 1) % pages.length(), 1);
+    }
+
+    private final Runnable tickClock = new Runnable() {
+        @Override public void run() {
+            for (Widgets.Widget w : widgets) w.tick();
+            autoTurn();
+            long now = System.currentTimeMillis();
+            main.postDelayed(this, 1000 - (now % 1000) + 5);
+        }
+    };
+
+    // ================================================================== updates
+
+    @Override public void updateAvailable(String ver, String mine, long size, boolean popup) {
+        updateVer = ver;
+        updateMine = mine;
+        updateSize = size;
+        if (updatePill == null) addUpdatePill();
+        if (popup) showUpdatePopup();
+    }
+
+    private void addUpdatePill() {
+        if (headerRow == null || updatePill != null) return;
+        updatePill = new UpdateUi.Pill(this, this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = Ui.dp(10);
+        int at = statusDot != null ? headerRow.indexOfChild(statusDot) : -1;
+        headerRow.addView(updatePill, at < 0 ? headerRow.getChildCount() : at, lp);
+    }
+
+    private void showUpdatePopup() {
+        if (updatePopup != null || updateVer == null) return;
+        updatePopup = new UpdateUi.Popup(this, updateVer, updateMine, updateSize, this);
+        root.addView(updatePopup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    @Override public void updateNow() {
+        showUpdatePopup(); // the popup shows the download's progress
+        AppUpdate.start(this, pairing);
+    }
+
+    @Override public void updateClose() {
+        AppUpdate.closed(this);
+        if (updatePopup != null) { root.removeView(updatePopup); updatePopup = null; }
+        if (updatePill == null) addUpdatePill();
+    }
+
+    @Override public void updateProgress(int percent) { if (updatePopup != null) updatePopup.progress(percent); }
+
+    @Override public void updateFailed(String error) {
+        showUpdatePopup();
+        updatePopup.failed(error);
+    }
+
+    private void showMenu() {
+        new AlertDialog.Builder(this, AlertDialog.THEME_HOLO_DARK)
+                .setTitle(pcLabel)
+                .setItems(new CharSequence[] {getString(R.string.menu_unpair), getString(R.string.menu_close)}, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which == 0) confirmUnpair();
+                    }
+                })
+                .show();
+    }
+
+    private void confirmUnpair() {
+        new AlertDialog.Builder(this, AlertDialog.THEME_HOLO_DARK)
+                .setMessage(R.string.menu_unpair_confirm)
+                .setPositiveButton(R.string.yes, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (client != null) client.stop();
+                        client = null;
+                        pageView = null;
+                        Net.Pairing.clear(MainActivity.this);
+                        lostToPairing = false;
+                        showPairing();
+                    }
+                })
+                .setNegativeButton(R.string.no, null)
+                .show();
+    }
+
+    // ================================================================== pairing screen
+
+    private String chosenHost;
+    private int chosenPort = Net.DECK_PORT;
+    private final List<View> foundRows = new ArrayList<>();
+
+    private void showPairing() {
+        main.removeCallbacks(tickClock);
+        pageView = null;
+        widgets.clear();
+        root.removeAllViews();
+        about = null;
+        chosenHost = null;
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(28);
+        col.setPadding(pad, pad, pad, pad);
+        scroll.addView(col);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.min(Ui.dp(560), getResources().getDisplayMetrics().widthPixels), ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(scroll, lp);
+
+        TextView title = text(28, Ui.TEXT, true);
+        title.setText(R.string.pair_title);
+        col.addView(title);
+        TextView sub = text(15, Ui.MUTED, false);
+        sub.setText(lostToPairing ? getString(R.string.pair_lost, pcLabel) + "\n\n" + getString(R.string.pair_sub) : getString(R.string.pair_sub));
+        sub.setPadding(0, Ui.dp(6), 0, Ui.dp(18));
+        col.addView(sub);
+
+        final LinearLayout found = new LinearLayout(this);
+        found.setOrientation(LinearLayout.VERTICAL);
+        col.addView(found);
+        final TextView searchInfo = text(14, Ui.MUTED, false);
+        col.addView(searchInfo);
+
+        final Ui.Tile again = new Ui.Tile(this);
+        again.label = getString(R.string.pair_search);
+        again.color = Ui.PANEL2;
+        again.radiusDp = 12;
+        LinearLayout.LayoutParams againLp = new LinearLayout.LayoutParams(Ui.dp(180), Ui.dp(48));
+        againLp.topMargin = Ui.dp(8);
+        col.addView(again, againLp);
+
+        final EditText manual = input(getString(R.string.pair_manual_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mLp.topMargin = Ui.dp(18);
+        col.addView(manual, mLp);
+
+        final EditText code = input(getString(R.string.pair_code_hint), InputType.TYPE_CLASS_NUMBER);
+        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
+        code.setGravity(Gravity.CENTER);
+        code.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(6)});
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cLp.topMargin = Ui.dp(12);
+        col.addView(code, cLp);
+
+        final Ui.Tile go = new Ui.Tile(this);
+        go.label = getString(R.string.pair_button);
+        go.color = 0xFF0F5132;
+        go.radiusDp = 14;
+        LinearLayout.LayoutParams goLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(60));
+        goLp.topMargin = Ui.dp(14);
+        col.addView(go, goLp);
+
+        final TextView result = text(15, Ui.TEXT, false);
+        result.setPadding(0, Ui.dp(12), 0, 0);
+        col.addView(result);
+        TextView ver = text(11, 0xFF5D6878, false);
+        ver.setText("Revive Deck v" + appVersion());
+        ver.setPadding(0, Ui.dp(24), 0, 0);
+        col.addView(ver);
+
+        final Runnable search = new Runnable() {
+            @Override public void run() {
+                searchInfo.setText(R.string.pair_searching);
+                found.removeAllViews();
+                foundRows.clear();
+                new Thread(new Runnable() { @Override public void run() {
+                    final List<Net.Found> list = Net.discover(MainActivity.this);
+                    main.post(new Runnable() { @Override public void run() {
+                        searchInfo.setText(list.isEmpty() ? getString(R.string.pair_none) : "");
+                        for (final Net.Found f : list) {
+                            final Ui.Tile row = new Ui.Tile(MainActivity.this);
+                            row.label = f.name + "   " + f.host;
+                            row.color = Ui.PANEL2;
+                            row.radiusDp = 12;
+                            row.onPress(new Ui.Press() {
+                                @Override public void onPress(Ui.Tile t) {
+                                    chosenHost = f.host;
+                                    chosenPort = f.port;
+                                    manual.setText("");
+                                    for (View v : foundRows) { ((Ui.Tile) v).color = Ui.PANEL2; v.invalidate(); }
+                                    row.color = 0xFF1B3B2C;
+                                    row.invalidate();
+                                    code.requestFocus();
+                                }
+                            });
+                            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(56));
+                            rLp.bottomMargin = Ui.dp(8);
+                            found.addView(row, rLp);
+                            foundRows.add(row);
+                        }
+                        if (list.size() == 1) { chosenHost = list.get(0).host; chosenPort = list.get(0).port; ((Ui.Tile) foundRows.get(0)).color = 0xFF1B3B2C; }
+                    }});
+                }}).start();
+            }
+        };
+        again.onPress(new Ui.Press() { @Override public void onPress(Ui.Tile t) { search.run(); } });
+
+        final Runnable doPair = new Runnable() {
+            @Override public void run() {
+                String host = manual.getText().toString().trim();
+                int port = Net.DECK_PORT;
+                if (host.length() == 0) { host = chosenHost; port = chosenPort; }
+                else if (host.contains(":")) {
+                    try { port = Integer.parseInt(host.substring(host.indexOf(':') + 1)); } catch (Exception ignored) { }
+                    host = host.substring(0, host.indexOf(':'));
+                }
+                final String c = code.getText().toString().trim();
+                if (host == null || host.length() == 0) { result.setText(R.string.pair_pick_pc); return; }
+                if (c.length() != 6) { code.requestFocus(); return; }
+                result.setText(R.string.pair_working);
+                final String fHost = host;
+                final int fPort = port;
+                new Thread(new Runnable() { @Override public void run() {
+                    try {
+                        final Net.Pairing p = Net.pair(fHost, fPort, c);
+                        p.save(MainActivity.this);
+                        main.post(new Runnable() { @Override public void run() { pairing = p; startDeck(); }});
+                    } catch (final Net.PairException e) {
+                        main.post(new Runnable() { @Override public void run() {
+                            int msg = "wrong-code".equals(e.reason) ? R.string.pair_wrong_code
+                                    : "no-code".equals(e.reason) ? R.string.pair_no_code
+                                    : "bad-proof".equals(e.reason) ? R.string.pair_bad_proof : R.string.pair_unreachable;
+                            result.setText(msg);
+                            go.flash(false);
+                        }});
+                    }
+                }}).start();
+            }
+        };
+        go.onPress(new Ui.Press() { @Override public void onPress(Ui.Tile t) { doPair.run(); } });
+        code.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent event) { doPair.run(); return true; }
+        });
+        code.setImeOptions(EditorInfo.IME_ACTION_GO);
+        search.run();
+    }
+
+    // ================================================================== small helpers
+
+    private LinearLayout cardLayout(int orientation) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(orientation);
+        l.setBackgroundDrawable(Ui.card());
+        int p = Ui.dp(16);
+        l.setPadding(p, p, p, p);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams block(boolean fill) {
+        LinearLayout.LayoutParams lp = fill
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(12);
+        return lp;
+    }
+
+    private TextView text(float sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        t.setTypeface(bold ? Ui.bold : Ui.regular);
+        return t;
+    }
+
+    private EditText input(String hint, int type) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setInputType(type);
+        e.setSingleLine(true);
+        e.setTextColor(Ui.TEXT);
+        e.setHintTextColor(Ui.MUTED);
+        e.setBackgroundDrawable(Ui.round(Ui.PANEL2, 12));
+        int p = Ui.dp(14);
+        e.setPadding(p, p, p, p);
+        return e;
+    }
+
+
+}
