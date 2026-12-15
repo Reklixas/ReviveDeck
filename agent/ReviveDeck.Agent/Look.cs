@@ -64,6 +64,12 @@ public sealed partial class LookService
             Refresh = l.Refresh,
             RefreshAt = Time(l.RefreshAt, "03:00"),
             NightDark = l.NightDark,
+            DeskOn = l.DeskOn,
+            DeskDim = Math.Clamp(l.DeskDim, 1, 60),
+            DeskClock = Math.Clamp(l.DeskClock, 1, 120),
+            DeskLevel = Math.Clamp(l.DeskLevel, 5, 80),
+            DeskFullscreen = l.DeskFullscreen,
+            DeskWelcome = l.DeskWelcome,
         };
     }
 

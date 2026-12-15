@@ -228,6 +228,8 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     private void buildDashboard() {
         root.removeAllViews();
         about = null;
+        nightClock = null;
+        welcomeView = null;
         if (updatePopup != null) root.post(new Runnable() { @Override public void run() {
             if (updatePopup != null && updatePopup.getParent() == null) root.addView(updatePopup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }});
@@ -394,6 +396,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         updateHeader();
         hideSystemBars();
         moveContent(false);
+        deskCheck();
     }
 
     private Ui.Badge pageToast;
@@ -508,6 +511,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         if (!m.optString("font").equals(fontFamily)) { fontFamily = m.optString("font"); loadFont(); key += "|f"; }
         applyNight();
         applyCare();
+        deskCheck();
         if (key.equals(lookKey)) return;
         lookKey = key;
         themeLight = light;
@@ -553,8 +557,61 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         } else if ("sensor".equals(auto) && sensorBright >= 0) {
             want = Math.min(want, sensorBright);
         }
+        JSONObject desk = look.optJSONObject("desk");
+        if (deskDimmed && desk != null) want = Math.min(want, Math.max(0.02f, desk.optInt("level", 15) / 100f));
         if (want > 1) want = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         if (Math.abs(lp.screenBrightness - want) > 0.004f) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
+    }
+
+    // ---------------------------------------------------------------- Masa Başı (at the desk or away)
+
+    private String deskState = "present";
+    private long deskAwayAt;
+    private boolean deskDimmed;
+    private Desk.NightClock nightClock;
+    private Desk.Welcome welcomeView;
+
+    private final Runnable deskTick = new Runnable() {
+        @Override public void run() { deskCheck(); }
+    };
+
+    /**
+     * Away from the PC: dim after the set minutes, then the night clock (at once when the PC is locked). Back at the
+     * PC, or a touch on the tablet, brings the panel back; after a touch the minutes count again from it.
+     */
+    private void deskCheck() {
+        main.removeCallbacks(deskTick);
+        JSONObject d = look == null ? null : look.optJSONObject("desk");
+        boolean on = d != null && d.optBoolean("on") && pageView != null && client != null && client.state() == DeckClient.ONLINE;
+        boolean away = on && !"present".equals(deskState);
+        long now = android.os.SystemClock.uptimeMillis(), from = Math.max(deskAwayAt, lastTouch), gone = now - from;
+        long dimMs = Math.max(1, d == null ? 2 : d.optInt("dim", 2)) * 60_000L, clockMs = Math.max(1, d == null ? 5 : d.optInt("clock", 5)) * 60_000L;
+        boolean clock = away && (gone >= clockMs || ("locked".equals(deskState) && lastTouch < deskAwayAt));
+        boolean dim = away && (clock || gone >= dimMs);
+        if (dim != deskDimmed) { deskDimmed = dim; applyNight(); }
+        if (clock && nightClock == null) {
+            nightClock = new Desk.NightClock(this);
+            JSONObject w = last.get("weather");
+            if (w != null && w.optBoolean("on") && w.has("temp")) nightClock.temp = Math.round(w.optDouble("temp")) + "°";
+            root.addView(nightClock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else if (!clock && nightClock != null) {
+            root.removeView(nightClock);
+            nightClock = null;
+        }
+        if (away && !clock) main.postDelayed(deskTick, Math.max(1000, (gone < dimMs ? dimMs : clockMs) - gone + 200));
+    }
+
+    private void showWelcome(JSONArray lines) {
+        if (lines == null || lines.length() == 0 || pageView == null) return;
+        java.util.List<String> list = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.length(); i++) list.add(lines.optString(i));
+        if (welcomeView != null) root.removeView(welcomeView);
+        welcomeView = new Desk.Welcome(this, list, new Runnable() { @Override public void run() {
+            final View v = welcomeView;
+            welcomeView = null;
+            if (v != null) main.post(new Runnable() { @Override public void run() { root.removeView(v); } });
+        }});
+        root.addView(welcomeView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     // ---------------------------------------------------------------- Ekran Koruma
@@ -609,7 +666,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         float dx = ScreenCare.LOOP[shiftIdx][0] * step, dy = ScreenCare.LOOP[shiftIdx][1] * step;
         for (int i = 0; i < root.getChildCount(); i++) {
             View v = root.getChildAt(i);
-            if (v == wallView || v == refreshView) continue;
+            if (v == wallView || v == refreshView || v == nightClock) continue;
             if (glide) v.animate().translationX(dx).translationY(dy).setDuration(1000).start();
             else { v.setTranslationX(dx); v.setTranslationY(dy); }
         }
@@ -846,6 +903,14 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 last.put("layout", m);
                 applyPages(m);
                 break;
+            case "presence":
+                deskState = m.optString("state", "present");
+                deskAwayAt = android.os.SystemClock.uptimeMillis() - m.optLong("ago");
+                deskCheck();
+                return;
+            case "welcome":
+                showWelcome(m.optJSONArray("lines"));
+                return;
             default:
                 last.put(type, m);
                 if ("sys".equals(type)) MoreWidgets.History.add(m);
@@ -990,6 +1055,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             main.postDelayed(giveUp, GIVE_UP_MS);
             main.postDelayed(showOverlay, 1500);
         }
+        deskCheck();
         updateHeader();
     }
 
@@ -1120,6 +1186,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         lastTouch = android.os.SystemClock.uptimeMillis();
         if (refreshView != null) { endRefresh(); return true; } // a touch ends the night refresh at once
+        if (nightClock != null || deskDimmed) { deskCheck(); if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && nightClock == null) return true; }
         return super.dispatchTouchEvent(e);
     }
 
@@ -1232,6 +1299,10 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         overlay = null;
         confirm = null;
         plugBtn = null;
+        nightClock = null;
+        welcomeView = null;
+        deskDimmed = false;
+        main.removeCallbacks(deskTick);
         pageView = null;
         widgets.clear();
         root.removeAllViews();

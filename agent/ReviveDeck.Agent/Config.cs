@@ -110,6 +110,17 @@ public sealed class LookConfig
     public string RefreshAt { get; set; } = "03:00";
     /// <summary>The light theme turns dark during the night hours (NightFrom–NightTo).</summary>
     public bool NightDark { get; set; }
+    // At the desk or away (the PC's keyboard, mouse and lock)
+    public bool DeskOn { get; set; } = true;
+    /// <summary>Minutes away before the tablet dims, and before it shows the night clock.</summary>
+    public int DeskDim { get; set; } = 2;
+    public int DeskClock { get; set; } = 5;
+    /// <summary>The dimmed brightness, 5–80 %.</summary>
+    public int DeskLevel { get; set; } = 15;
+    /// <summary>A full-screen app (film, game) in front does not count as away.</summary>
+    public bool DeskFullscreen { get; set; } = true;
+    /// <summary>The "Sen yokken" card when the user is back.</summary>
+    public bool DeskWelcome { get; set; } = true;
 }
 
 public sealed class DeviceLayout

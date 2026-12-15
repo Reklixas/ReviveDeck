@@ -71,6 +71,7 @@ public sealed class AgentCore
     public TaskWatch Procs { get; } = new();
     public Updater Updates { get; } = new();
     public ScreenTime ScreenTime { get; } = new();
+    public Presence Presence { get; private set; } = null!;
     /// <summary>Closes the app (set by the tray, which owns the message loop); the updater uses it to hand over.</summary>
     public Action ExitApp { get; set; } = () => Application.Exit();
     public OnAirState OnAirNow { get; private set; } = new(false, false, [], []);
@@ -116,6 +117,9 @@ public sealed class AgentCore
         Mixer.IconsChanged += () => Hub.BroadcastInfo("mixicons");
         _ = Task.Run(Airplane.RefreshAsync);
         Mixer.MicChanged += () => Hub.BroadcastInfo("mic");
+        Presence = new Presence(Config, Obs);
+        Presence.Changed += () => Hub.BroadcastInfo("presence");
+        Presence.Welcome += () => Hub.BroadcastInfo("welcome");
         Sys.Start();
         _ = Media.StartAsync();
         Discovery.Start();
@@ -154,6 +158,7 @@ public sealed class AgentCore
         Steam.Stop();
         StoreGames.Stop();
         Discord.Stop();
+        Presence?.Dispose();
         _live?.Cancel();
         if (_web is not null) await _web.StopAsync();
     }
@@ -178,6 +183,7 @@ public sealed class AgentCore
                 if (tick % 2 == 0) Mixer.Refresh();
                 if (tick % 3 == 0) { Procs.Sample(); Hub.BroadcastInfo("procs"); }
                 if (ScreenTime.Tick()) Hub.BroadcastInfo("screen");
+                Presence.Tick();
                 if (tick % 3 == 1)
                 {
                     var ids = RunningApps.Ids(Config.Current.Shortcuts);

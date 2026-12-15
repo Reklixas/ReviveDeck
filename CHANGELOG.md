@@ -2,6 +2,19 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.26] - 2026-12-15
+
+### Added
+- **At the desk or away** (Ayarlar › Tablet › Masa Başı, on by default): the PC reports "present", "idle" (no
+  keyboard or mouse for a minute) or "locked" (locked or asleep). After 2 minutes away the tablet dims (15 %),
+  after 5 minutes, or at once when the PC is locked, it shows a night clock: black, a big dim clock, the date and
+  the temperature, drawn once a second and moving a few pixels every two minutes. Back at the PC, or a touch on the
+  tablet, brings the panel back at once. A full-screen app (film, game) does not count as away (can be turned off).
+  With the night dimming, the darker of the two wins.
+- **Sen Yokken card**: back after at least 2 minutes, the tablet shows for 8 seconds what happened meanwhile:
+  Claude/Codex sessions that worked and then stopped, OBS recordings that ended, files that landed in Downloads.
+  Nothing happened, no card. A tap closes it.
+
 ## [0.9.25] - 2026-12-15
 
 ### Added
