@@ -74,6 +74,7 @@ public static class Layouts
         ["f1"] = (2, 2),
         ["quote"] = (2, 1),
         ["netq"] = (1, 1),
+        ["market"] = (1, 1),
     };
 
     /// <summary>A Material Symbols name ("home", "home-fill"): lower-case letters, digits, "_" and "-" only ("" when anything else).</summary>

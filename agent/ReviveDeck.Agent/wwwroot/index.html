@@ -143,6 +143,20 @@
           <p class="muted" id="dStatus"></p>
         </div>
       </details>
+      <details class="svc" data-widgets="market">
+        <summary><span>Piyasa: Portföy ve Alarmlar</span><span class="pill" id="mPill"></span></summary>
+        <div class="svc-body">
+          <label>Portföy (her satıra bir varlık)
+            <textarea id="mPortfolio" rows="4" placeholder="3 gram altın&#10;2 çeyrek&#10;500 USD&#10;0,01 BTC"></textarea>
+          </label>
+          <p class="muted">Sadece bu bilgisayarda saklanır; tablete yalnızca toplam değer ve günlük değişim gider.</p>
+          <label>Alarmlar (her satıra bir kural)
+            <textarea id="mAlarms" rows="3" placeholder="USD > 52&#10;BTC < 2.500.000&#10;gram altın > 6.500"></textarea>
+          </label>
+          <p class="muted">Fiyat çizgiyi geçince kart parlar ve tablet bir kez titreşir. Fiyat %0,5 geri dönmeden aynı alarm tekrar çalmaz.</p>
+          <div class="row end"><button class="btn" id="mSave">Kaydet</button></div>
+        </div>
+      </details>
       <details class="svc" data-widgets="obs obs-replay obs-sources obs-mixer onair">
         <summary><span>OBS Studio</span><span class="pill" id="oPill"></span></summary>
         <div class="svc-body">

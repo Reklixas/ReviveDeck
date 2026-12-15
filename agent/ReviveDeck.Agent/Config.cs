@@ -33,6 +33,8 @@ public sealed class DeckSettings
     public Dictionary<string, DeviceLayout> DeviceLayouts { get; set; } = new();
     /// <summary>The to-do list (settings page "Yapılacaklar", ticked off on the tablet).</summary>
     public List<TodoItem> Todos { get; set; } = [];
+    /// <summary>The market card's portfolio and alarms (kept on this PC only).</summary>
+    public MarketConfig Market { get; set; } = new();
 
     /// <summary>The grid and pages a device shows: its own when it has them, otherwise the shared ones.</summary>
     public (PageGrid Grid, List<Page> Pages) LayoutFor(string? deviceId) =>
@@ -172,6 +174,14 @@ public sealed class WeatherConfig
     /// <summary>The city text Lat/Lon were looked up for; another text means a new lookup.</summary>
     public string? ResolvedFor { get; set; }
     public string? DisplayName { get; set; }
+}
+
+public sealed class MarketConfig
+{
+    /// <summary>One holding per line: "3 gram altın", "500 USD", "0,01 BTC". Only its total goes to the tablet.</summary>
+    public string Portfolio { get; set; } = "";
+    /// <summary>One rule per line: "USD > 36", "BTC < 2.500.000".</summary>
+    public string Alarms { get; set; } = "";
 }
 
 public sealed class ObsConfig
