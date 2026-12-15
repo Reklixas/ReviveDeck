@@ -426,6 +426,71 @@ public sealed class WebServer
             return Results.Ok();
         });
 
+        // Çalışma Modu
+        app.MapGet("/api/workmode", () =>
+        {
+            var w = _core.Config.Current.WorkMode;
+            return Results.Json(new
+            {
+                w.Enabled, w.Bar, w.Never,
+                packs = _core.Work.Packs().Select(p => new
+                {
+                    p.Id, p.Name, p.Group, p.Procs, p.Keys, on = _core.Work.IsOn(p), builtin = p.Builtin,
+                    changed = p.Builtin && w.Packs.Any(u => u.Id == p.Id),
+                }),
+            }, Json.Options);
+        });
+        app.MapGet("/api/workmode/windows", () => Results.Json(_core.Work.Windows(), Json.Options));
+        app.MapPut("/api/workmode", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(Json.Options); } catch { return Results.BadRequest(); }
+            if (b.TryGetProperty("enabled", out var en) && en.ValueKind is JsonValueKind.True or JsonValueKind.False) _core.Work.SetEnabled(en.GetBoolean());
+            _core.Config.Update(c =>
+            {
+                if (b.TryGetProperty("bar", out var bar) && bar.ValueKind is JsonValueKind.True or JsonValueKind.False) c.WorkMode.Bar = bar.GetBoolean();
+                if (b.TryGetProperty("packOn", out var po) && po.ValueKind == JsonValueKind.Object && po.TryGetProperty("id", out var pid) && po.TryGetProperty("on", out var pon))
+                {
+                    var id = pid.GetString() ?? "";
+                    var pack = _core.Work.Packs().FirstOrDefault(p => p.Id == id);
+                    if (pack is not null)
+                    {
+                        c.WorkMode.Toggled.Remove(id);
+                        if (pon.GetBoolean() == pack.Off) c.WorkMode.Toggled.Add(id); // differs from its usual state
+                    }
+                }
+                if (b.TryGetProperty("never", out var nv) && nv.ValueKind == JsonValueKind.Array)
+                    c.WorkMode.Never = nv.EnumerateArray().Select(x => (x.GetString() ?? "").ToLowerInvariant()).Where(x => x.Length > 0).Distinct().Take(100).ToList();
+            }, notifyTablets: false);
+            _core.Work.OnForegroundNow();
+            _core.Hub.BroadcastInfo("workmode");
+            return Results.Ok();
+        });
+        // a changed built-in pack or a new one (the whole pack)
+        app.MapPut("/api/workmode/pack", async (HttpRequest req) =>
+        {
+            WorkPack? p;
+            try { p = await req.ReadFromJsonAsync<WorkPack>(Json.Options); } catch { return Results.BadRequest(); }
+            if (p is null || p.Name.Trim().Length == 0 || p.Procs.Count == 0) return Results.BadRequest(new { error = "name and program needed" });
+            p.Id = string.IsNullOrWhiteSpace(p.Id) ? "u-" + SettingsStore.NewId() : p.Id.Trim();
+            p.Name = p.Name.Trim()[..Math.Min(40, p.Name.Trim().Length)];
+            p.Procs = p.Procs.Select(x => x.Trim().ToLowerInvariant().Replace(".exe", "")).Where(x => x.Length is > 0 and < 80).Distinct().Take(20).ToList();
+            p.Keys = p.Keys.Where(k => k.Name.Trim().Length > 0 && k.Combo.Trim().Length > 0).Take(32)
+                .Select(k => k with { Name = k.Name.Trim()[..Math.Min(30, k.Name.Trim().Length)], Combo = k.Combo.Trim().ToLowerInvariant(), Icon = k.Icon.Length > 0 ? k.Icon : "keyboard" }).ToList();
+            _core.Config.Update(c => { c.WorkMode.Packs.RemoveAll(x => x.Id == p.Id); c.WorkMode.Packs.Add(p); }, notifyTablets: false);
+            _core.Work.OnForegroundNow();
+            _core.Hub.BroadcastInfo("workmode");
+            return Results.Json(new { id = p.Id });
+        });
+        // back to the built-in pack, or a new pack removed
+        app.MapDelete("/api/workmode/pack", (string id) =>
+        {
+            _core.Config.Update(c => { c.WorkMode.Packs.RemoveAll(x => x.Id == id); c.WorkMode.Toggled.Remove(id); }, notifyTablets: false);
+            _core.Work.OnForegroundNow();
+            _core.Hub.BroadcastInfo("workmode");
+            return Results.Ok();
+        });
+
         // the to-do list
         app.MapGet("/api/usage", () => Results.Json(_core.Usage.Overview(), Json.Options));
         app.MapPut("/api/usage", async (HttpRequest req) =>

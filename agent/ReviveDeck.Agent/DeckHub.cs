@@ -54,7 +54,7 @@ public sealed class DeckHub
             client.Enqueue(await LayoutAsync(client.Device.Id));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
-            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage" }) client.Enqueue(InfoBytes(kind));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode" }) client.Enqueue(InfoBytes(kind));
             foreach (var (lid, ldata) in _core.Football.Logos)
                 if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
             client.Enqueue(InfoBytes("football"));
@@ -110,6 +110,25 @@ public sealed class DeckHub
             case "ping":
                 if (msg.TryGetProperty("rtt", out var rttEl) && rttEl.ValueKind == JsonValueKind.Number && rttEl.TryGetInt32(out var rtt)) client.Rtt = rtt;
                 client.Enqueue(Json.Bytes(new { t = "pong", n }));
+                break;
+
+            case "work":
+                var wa = Str(msg, "a") ?? "";
+                var wapp = Str(msg, "app") ?? "";
+                var wi = Int(msg, "i") ?? -1;
+                _ = Task.Run(() =>
+                {
+                    string? err = null;
+                    try
+                    {
+                        if (wa == "toggle") _core.Work.SetEnabled(!_core.Config.Current.WorkMode.Enabled);
+                        else if (wa == "never") _core.Work.Never(wapp);
+                        else err = _core.Work.Press(wapp, wi);
+                    }
+                    catch (Exception ex) { err = ex.Message; }
+                    client.Enqueue(Ack(n, err));
+                    if (err is not null) client.Enqueue(Json.Bytes(new { t = "workerr", text = err }));
+                });
                 break;
 
             case "run":
@@ -417,6 +436,8 @@ public sealed class DeckHub
                 return Json.Bytes(new { t = "lyrics", key = _core.Lyrics.Key, lines = _core.Lyrics.Lines });
             case "netq":
                 return Json.Bytes(_core.Net.Message());
+            case "workmode":
+                return Json.Bytes(_core.Work.Message());
             case "usage":
                 return Json.Bytes(_core.Usage.Message());
             case "usageicons":

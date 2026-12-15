@@ -108,8 +108,8 @@ public sealed class UsageService
         var key = "";
         if (idle < TimeSpan.FromSeconds(60) || Presence.FullScreenApp())
         {
-            GetWindowThreadProcessId(GetForegroundWindow(), out var pid);
-            key = pid == 0 ? "" : KeyOf((int)pid);
+            var pid = Foreground.Pid; // asked once a second by the live loop, shared with the work mode
+            key = pid == 0 ? "" : KeyOf(pid);
         }
         lock (_gate)
         {

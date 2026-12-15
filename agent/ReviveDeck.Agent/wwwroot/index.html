@@ -215,6 +215,7 @@
       <button data-s="devices"><span class="vi" data-icon="devices"></span>Cihazlar</button>
       <button data-s="look"><span class="vi" data-icon="palette"></span>Görünüm</button>
       <button data-s="tablet"><span class="vi" data-icon="tablet_android"></span>Tablet</button>
+      <button data-s="work"><span class="vi" data-icon="work"></span>Çalışma Modu</button>
       <button data-s="usage"><span class="vi" data-icon="hourglass_top"></span>Kullanım</button>
       <button data-s="backup"><span class="vi" data-icon="save"></span>Yedekleme</button>
     </div>
@@ -360,6 +361,23 @@
           <label class="check"><input type="checkbox" id="tRefresh"> Gece Ekran Tazeleme</label>
           <div class="row"><label>Saat <input type="time" id="tRefreshAt"></label></div>
           <p class="muted">Her gece bu saatte 30 saniyelik yumuşak bir renk döngüsü (siyah, kırmızı, yeşil, mavi, beyaz). Dokununca hemen panele döner.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="work" hidden>
+      <div class="sgrid">
+        <div class="sblock wide">
+          <h3>Çalışma Modu</h3>
+          <label class="check"><input type="checkbox" id="wmOn"> Açık: öne gelen programın kısayol paneli tablette açılır</label>
+          <label class="check"><input type="checkbox" id="wmBar"> Tabletin üst çubuğunda Çalışma Modu anahtarı</label>
+          <p class="muted">Tuşlar yalnızca panelin ait olduğu programa gider: program önde değilse önce öne getirilir, getirilemezse hiçbir şey gönderilmez. Yönetici olarak çalışan programlara tuş gönderilemez (tablette uyarı çıkar). Tarayıcı ya da bu ayar sayfası öne gelince panel değişmez.</p>
+          <div class="row"><input id="wmNewName" placeholder="Yeni paket adı" maxlength="40" style="flex:1"><select id="wmNewProc" style="flex:1"><option value="">Açık programlardan seç…</option></select><button class="btn" id="wmNew"><span class="vi" data-icon="add"></span>Paket Oluştur</button></div>
+          <div id="wmNever" class="wmnever"></div>
+        </div>
+        <div class="sblock wide">
+          <h3>Kısayol Paketleri</h3>
+          <div id="wmPacks" class="wmpacks"></div>
         </div>
       </div>
     </div>

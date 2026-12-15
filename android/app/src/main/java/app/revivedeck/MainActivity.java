@@ -22,6 +22,7 @@ import android.util.Base64;
 import android.util.TypedValue;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.widget.Toast;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -230,6 +231,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         about = null;
         nightClock = null;
         welcomeView = null;
+        workPanel = null;
         if (updatePopup != null) root.post(new Runnable() { @Override public void run() {
             if (updatePopup != null && updatePopup.getParent() == null) root.addView(updatePopup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }});
@@ -314,6 +316,18 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         headerRow = header;
         updatePill = null;
         if (AppUpdate.pending() != null && updateVer != null) addUpdatePill();
+        // Çalışma Modu's switch (once the mode was turned on from the PC)
+        workSwitch = new WorkPanel.Switch(this);
+        workSwitch.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Ui.haptics) v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                send("work", "a", "toggle");
+            }
+        });
+        LinearLayout.LayoutParams wsLp = new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30));
+        wsLp.leftMargin = Ui.dp(10);
+        header.addView(workSwitch, wsLp);
+        workShow(last.get("workmode"));
         statusDot = new View(this);
         LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Ui.dp(10), Ui.dp(10));
         dotLp.leftMargin = Ui.dp(12);
@@ -614,6 +628,76 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         if (away && !clock) main.postDelayed(deskTick, Math.max(1000, (gone < dimMs ? dimMs : clockMs) - gone + 200));
     }
 
+    // ---------------------------------------------------------------- Çalışma Modu
+
+    private WorkPanel.Switch workSwitch;
+    private WorkPanel workPanel;
+    /** The program whose panel was closed with the ×: it stays closed while that program stays in front. */
+    private String workClosed = "";
+    private final Runnable workHide = new Runnable() { @Override public void run() { workPanelOut(); } };
+
+    private void workShow(JSONObject m) {
+        if (workSwitch != null) {
+            workSwitch.setVisibility(m != null && m.optBoolean("bar") ? View.VISIBLE : View.GONE);
+            workSwitch.on = m != null && m.optBoolean("on");
+            workSwitch.invalidate();
+        }
+        if (m == null || pageView == null) return;
+        JSONObject icons = m.optJSONObject("icons");
+        if (icons != null) {
+            java.util.Iterator<String> names = icons.keys();
+            while (names.hasNext()) { String name = names.next(); Icons.put(name, icons.optString(name)); }
+        }
+        String app = m.isNull("app") ? "" : m.optString("app");
+        if (!m.optBoolean("on")) { main.removeCallbacks(workHide); workPanelOut(); return; }
+        if (app.length() == 0) {
+            // the program went to the back: the panel waits a moment, so quick window changes do not make it flicker
+            main.removeCallbacks(workHide);
+            main.postDelayed(workHide, 2500);
+            workClosed = "";
+            return;
+        }
+        main.removeCallbacks(workHide);
+        if (app.equals(workClosed)) return;
+        workClosed = "";
+        boolean fresh = workPanel == null;
+        if (fresh) {
+            workPanel = new WorkPanel(this, this, new WorkPanel.Actions() {
+                @Override public void close(boolean never) {
+                    final String a = workPanel == null ? "" : workPanel.app;
+                    workClosed = a;
+                    workPanelOut();
+                    if (!never) return;
+                    confirm = new ConnectUi.Confirm(MainActivity.this, "Bir Daha Gösterilmesin Mi?", "Bu program öne gelince kısayol paneli açılmaz. PC'deki ayarlardan geri açabilirsin.",
+                            "Vazgeç", "Gösterme", new ConnectUi.Answer() {
+                        @Override public void yes() { closeConfirm(); send("work", "a", "never", "app", a); }
+                        @Override public void no() { closeConfirm(); }
+                    });
+                    root.addView(confirm, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+            });
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+            int side = Ui.dp(12);
+            lp.setMargins(side, Ui.dp(60), side, side);
+            root.addView(workPanel, lp);
+        }
+        if (fresh || !app.equals(workPanel.app)) workPanel.set(m);
+        if (fresh) {
+            // slides up from the bottom edge over the page
+            workPanel.setTranslationY(root.getHeight() > 0 ? root.getHeight() : Ui.dp(600));
+            workPanel.animate().translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
+    private void workPanelOut() {
+        final WorkPanel v = workPanel;
+        workPanel = null;
+        if (v == null) return;
+        v.animate().translationY(v.getHeight() + Ui.dp(24)).setDuration(220).withEndAction(new Runnable() {
+            @Override public void run() { root.removeView(v); }
+        }).start();
+    }
+
     private void showWelcome(String title, boolean hold, JSONArray lines) {
         if (lines == null || lines.length() == 0 || pageView == null) return;
         java.util.List<String> list = new java.util.ArrayList<>();
@@ -813,6 +897,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             JSONObject m = last.get(type);
             if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
         }
+        workShow(last.get("workmode")); // the panel comes back over a rebuilt page
     }
 
     // ---------------------------------------------------------------- messages from the PC
@@ -916,6 +1001,14 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 deskState = m.optString("state", "present");
                 deskAwayAt = android.os.SystemClock.uptimeMillis() - m.optLong("ago");
                 deskCheck();
+                return;
+            case "workmode":
+                last.put("workmode", m);
+                workShow(m);
+                return;
+            case "workerr":
+                if (workPanel != null) workPanel.error(m.optString("text"));
+                else Toast.makeText(this, m.optString("text"), Toast.LENGTH_LONG).show();
                 return;
             case "welcome":
                 showWelcome(m.optString("title", "Sen Yokken"), m.optBoolean("hold"), m.optJSONArray("lines"));
@@ -1310,6 +1403,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         plugBtn = null;
         nightClock = null;
         welcomeView = null;
+        workPanel = null;
         deskDimmed = false;
         main.removeCallbacks(deskTick);
         pageView = null;
