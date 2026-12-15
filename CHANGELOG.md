@@ -2,6 +2,23 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.27] - 2026-12-15
+
+### Added
+- **Bağlantı Kalitesi** widget (Bilgisayar group): the ping in big digits, green under 60 ms, yellow up to 120 ms,
+  red above (both limits per card), loss over the last 50 pings, jitter, and the history (up to an hour) as a line.
+  The target is 1.1.1.1 or any address of the card's. While a game is open (Steam library or a store game), the
+  PC finds the server it keeps its TCP connections to and pings that too; the card then shows the game's name and
+  its server ("Sunucu ping'e kapalı" when the server ignores ping; UDP-only games fall back to the internet ping).
+  When a ping gets no answer the whole card blinks red. The tablet's own Wi-Fi signal (bars, dBm, link speed) is at
+  the bottom. 1×1: the number only; one row: number, title, loss and jitter; taller: everything.
+  Measured every 3 seconds in the background, only while a tablet is connected and some layout has the card.
+- Performans widget: optional ping (1.1.1.1) after the upload speed on the network tile.
+
+### Fixed
+- The tablet could crash on reconnect with a Google font chosen: the PC sends the font again on every connect and
+  the tablet wrote over the font file in use. The same file is now left alone; a new one replaces it safely.
+
 ## [0.9.26] - 2026-12-15
 
 ### Added

@@ -54,7 +54,7 @@ public sealed class DeckHub
             client.Enqueue(await LayoutAsync(client.Device.Id));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
-            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence" }) client.Enqueue(InfoBytes(kind));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq" }) client.Enqueue(InfoBytes(kind));
             foreach (var (lid, ldata) in _core.Football.Logos)
                 if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
             client.Enqueue(InfoBytes("football"));
@@ -395,6 +395,8 @@ public sealed class DeckHub
                 return Json.Bytes(_core.ScreenTime.Message());
             case "presence":
                 return Json.Bytes(_core.Presence.Message());
+            case "netq":
+                return Json.Bytes(_core.Net.Message());
             case "welcome":
                 return Json.Bytes(new { t = "welcome", lines = _core.Presence.WelcomeLines });
             case "mic":

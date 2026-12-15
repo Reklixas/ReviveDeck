@@ -72,6 +72,7 @@ public sealed class AgentCore
     public Updater Updates { get; } = new();
     public ScreenTime ScreenTime { get; } = new();
     public Presence Presence { get; private set; } = null!;
+    public NetQuality Net { get; private set; } = null!;
     /// <summary>Closes the app (set by the tray, which owns the message loop); the updater uses it to hand over.</summary>
     public Action ExitApp { get; set; } = () => Application.Exit();
     public OnAirState OnAirNow { get; private set; } = new(false, false, [], []);
@@ -120,6 +121,8 @@ public sealed class AgentCore
         Presence = new Presence(Config, Obs);
         Presence.Changed += () => Hub.BroadcastInfo("presence");
         Presence.Welcome += () => Hub.BroadcastInfo("welcome");
+        Net = new NetQuality(this);
+        Net.Changed += () => Hub.BroadcastInfo("netq");
         Sys.Start();
         _ = Media.StartAsync();
         Discovery.Start();
@@ -139,6 +142,7 @@ public sealed class AgentCore
         Discord.Start();
         _live = new CancellationTokenSource();
         _ = Task.Run(() => LiveLoopAsync(_live.Token));
+        _ = Task.Run(() => Net.RunAsync(_live.Token));
         _web = new WebServer(this);
         _web.Start();
     }

@@ -37,6 +37,7 @@ final class MoreWidgets {
     static Widgets.Widget create(Widgets.Host h, JSONObject spec) {
         switch (spec.optString("type")) {
             case "touchpad": return new Touchpad(h, spec);
+            case "netq": return new NetQWidget(h, spec);
             case "keyboard": return new KeyboardWidget(h, spec);
             case "mixer": return new MixerWidget(h, spec);
             case "mic": return new Mic(h, spec);
