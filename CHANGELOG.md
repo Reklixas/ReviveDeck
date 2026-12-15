@@ -2,6 +2,26 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.34] - 2026-12-15
+
+### Added
+- **Posta Kutusu card** (group Bilgi): one row per mail account in its own colour with its unread count; 1×1 shows the
+  total in a big badge. A tap opens the account's web mail on the PC. Errors (wrong password, server unreachable,
+  secure connection failed) are shown in the row.
+- **Important senders**: unread mail from a listed address makes the card glow softly for 30 seconds, buzz once and
+  show a star on that account's row; the sender's name only when the card's "show the sender" option is on (off by
+  default). No glow or buzz in the quiet hours (default 23:00–07:00); the counts still update.
+- **Ayarlar › Posta**: add, edit and remove accounts (Gmail, Outlook / Hotmail, Yandex, custom IMAP server) with
+  help for app passwords, "Bağlantıyı Dene", important senders, quiet hours and a 2–5 minute check interval.
+- Mail content is never read: only the unread count (IMAP STATUS UNSEEN) is asked; important senders are found by the
+  server (SEARCH UNSEEN FROM) in a read-only session, and the From line is fetched only for the name option. Our own
+  small IMAP client, TLS only, no extra library (the exe stays the same size).
+- Passwords are encrypted with the Windows account's key (DPAPI) in mail.dat; never in config.json or the export,
+  never sent to a tablet.
+
+### Fixed
+- The 1×1 Bildirimler card shows a faded bell when the notification centre is off instead of cut-off text.
+
 ## [0.9.33] - 2026-12-15
 
 ### Added

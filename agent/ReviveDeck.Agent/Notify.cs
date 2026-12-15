@@ -151,7 +151,7 @@ public sealed class NotifyService
                 on = cfg.Enabled,
                 toast = cfg.Toast,
                 quiet = Quiet(cfg),
-                icons = IconSet.Pick(["notifications"]),
+                icons = IconSet.Pick(["notifications", "notifications_off"]),
                 items = _items.Select(i => new { id = i.Id, app = i.App, title = i.Title, text = i.Text, at = i.At, read = i.Read }),
             };
     }

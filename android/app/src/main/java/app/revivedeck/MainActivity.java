@@ -1001,7 +1001,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
             widgets.add(w);
         }
-        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist"}) {
+        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist", "mail"}) {
             JSONObject m = last.get(type);
             if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
         }
@@ -1126,6 +1126,11 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 break;
             case "notify":
                 notifyBanner(m);
+                break;
+            case "mail":
+                last.put(type, m);
+                JSONObject mi = m.optJSONObject("icons");
+                if (mi != null) { java.util.Iterator<String> it = mi.keys(); while (it.hasNext()) { String k = it.next(); Icons.put(k, mi.optString(k)); } }
                 break;
             case "workerr":
                 if (workPanel != null) workPanel.error(m.optString("text"));

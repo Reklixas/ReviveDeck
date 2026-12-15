@@ -493,6 +493,82 @@ public sealed class WebServer
         });
 
         // Çalışma Modu
+        app.MapGet("/api/mail", () =>
+        {
+            var m = _core.Config.Current.Mail;
+            return Results.Json(new
+            {
+                m.Important, m.QuietFrom, m.QuietTo, m.Minutes,
+                accounts = m.Accounts.Select(a => new { a.Id, a.Name, a.Kind, a.User, a.Host, a.Port, a.Color, a.Web, hasPass = MailService.HasPassword(a.Id) }),
+                status = (JsonElement)JsonSerializer.SerializeToElement(_core.Mail.Message(), Json.Options),
+            }, Json.Options);
+        });
+        app.MapPut("/api/mail", async (HttpRequest req) =>
+        {
+            MailConfig? b;
+            try { b = await req.ReadFromJsonAsync<MailConfig>(Json.Options); } catch { return Results.BadRequest(); }
+            if (b is null) return Results.BadRequest();
+            static string Hm(string? s) => TimeOnly.TryParse(s, out var t) ? t.ToString("HH:mm") : "";
+            _core.Config.Update(c =>
+            {
+                c.Mail.Important = b.Important.Select(x => x.Trim().ToLowerInvariant()).Where(x => x.Contains('@') && x.Length < 200).Distinct().Take(30).ToList();
+                c.Mail.QuietFrom = Hm(b.QuietFrom); c.Mail.QuietTo = Hm(b.QuietTo);
+                c.Mail.Minutes = Math.Clamp(b.Minutes, 2, 5);
+            }, notifyTablets: false);
+            _core.Hub.BroadcastInfo("mail");
+            return Results.Ok();
+        });
+        // one account; the password, when given, goes to the encrypted mail.dat only
+        app.MapPut("/api/mail/account", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(Json.Options); } catch { return Results.BadRequest(); }
+            var a = b.TryGetProperty("account", out var ae) ? ae.Deserialize<MailAccount>(Json.Options) : null;
+            if (a is null || a.Name.Trim().Length == 0 || a.User.Trim().Length == 0) return Results.BadRequest(new { error = "Ad ve e-posta gerekli" });
+            a.Id = string.IsNullOrWhiteSpace(a.Id) ? "m-" + SettingsStore.NewId() : a.Id.Trim();
+            a.Name = a.Name.Trim()[..Math.Min(30, a.Name.Trim().Length)];
+            a.User = a.User.Trim();
+            a.Kind = a.Kind is "gmail" or "outlook" or "yandex" ? a.Kind : "custom";
+            a.Host = a.Host.Trim();
+            a.Web = a.Web.Trim().StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? a.Web.Trim() : "";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(a.Color, "^#[0-9a-fA-F]{6}$")) a.Color = "#4F8CFF";
+            if (b.TryGetProperty("password", out var pw) && pw.GetString() is { Length: > 0 } pass) MailService.SetPassword(a.Id, pass);
+            _core.Config.Update(c =>
+            {
+                var i = c.Mail.Accounts.FindIndex(x => x.Id == a.Id);
+                if (i >= 0) c.Mail.Accounts[i] = a; else if (c.Mail.Accounts.Count < 8) c.Mail.Accounts.Add(a);
+            }, notifyTablets: false);
+            _ = Task.Run(() => _core.Mail.PollAllAsync());
+            return Results.Json(new { id = a.Id });
+        });
+        app.MapDelete("/api/mail/account", (string id) =>
+        {
+            _core.Config.Update(c => c.Mail.Accounts.RemoveAll(x => x.Id == id), notifyTablets: false);
+            MailService.Prune(_core.Config.Current.Mail.Accounts.Select(x => x.Id));
+            _ = Task.Run(() => _core.Mail.PollAllAsync());
+            return Results.Ok();
+        });
+        // "Bağlantıyı Dene": logs in once with the stored (or just typed) password and says what happened
+        app.MapPost("/api/mail/test", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(Json.Options); } catch { return Results.BadRequest(); }
+            var id = b.TryGetProperty("id", out var ie) ? ie.GetString() ?? "" : "";
+            var a = _core.Config.Current.Mail.Accounts.FirstOrDefault(x => x.Id == id);
+            if (a is null) return Results.BadRequest(new { error = "Önce hesabı kaydet" });
+            try
+            {
+                var secrets = MailService.HasPassword(id);
+                if (!secrets) return Results.Json(new { ok = false, error = "Şifre girilmemiş" });
+                await _core.Mail.PollAllAsync();
+                var st = (JsonElement)JsonSerializer.SerializeToElement(_core.Mail.Message(), Json.Options);
+                var row = st.GetProperty("accounts").EnumerateArray().FirstOrDefault(x => x.GetProperty("id").GetString() == id);
+                var err = row.ValueKind == JsonValueKind.Object && row.GetProperty("err").ValueKind == JsonValueKind.String ? row.GetProperty("err").GetString() : null;
+                return Results.Json(new { ok = err is null, error = err, unread = row.ValueKind == JsonValueKind.Object ? row.GetProperty("unread").GetInt32() : 0 });
+            }
+            catch (Exception ex) { return Results.Json(new { ok = false, error = ex.Message }); }
+        });
+
         app.MapGet("/api/notify", () =>
         {
             var n = _core.Config.Current.Notify;
