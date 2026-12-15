@@ -107,7 +107,84 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         // disconnected by hand last time: stay on the connection screen until a PC is chosen
         boolean paused = getSharedPreferences("deck", MODE_PRIVATE).getBoolean("paused", false);
         if (pairing.valid() && !paused) { pairing.save(this); startDeck(); } else showPairing();
+        pairLink(getIntent() == null ? null : getIntent().getData());
     }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        pairLink(intent == null ? null : intent.getData());
+    }
+
+    private static final int SCAN_QR = 47;
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != SCAN_QR || resultCode != RESULT_OK || data == null) return;
+        String text = data.getStringExtra("SCAN_RESULT");
+        if (text != null && text.startsWith("revivedeck://")) pairLink(android.net.Uri.parse(text));
+        else Toast.makeText(this, "Bu bir Revive Deck QR'ı değil", Toast.LENGTH_LONG).show();
+    }
+
+    /** A barcode scanner app that answers "SCAN", on a tablet with a camera; null otherwise (no "QR Okut" button then). */
+    private Intent scanIntent() {
+        android.content.pm.PackageManager pm = getPackageManager();
+        if (!pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA) && !pm.hasSystemFeature("android.hardware.camera.any")
+                && !pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FRONT)) return null;
+        Intent i = new Intent("com.google.zxing.client.android.SCAN");
+        i.putExtra("SCAN_MODE", "QR_CODE_MODE");
+        return i.resolveActivity(pm) != null ? i : null;
+    }
+
+    /** revivedeck://pair?h=ip1,ip2&p=47801&c=123456&f=<fingerprint start>: pairs with no typing (QR or the USB wizard). */
+    private void pairLink(android.net.Uri u) {
+        if (u == null || !"revivedeck".equals(u.getScheme()) || !"pair".equals(u.getHost())) return;
+        final String hosts = u.getQueryParameter("h"), code = u.getQueryParameter("c"), fp = u.getQueryParameter("f");
+        int port = Net.DECK_PORT;
+        try { port = Integer.parseInt(u.getQueryParameter("p")); } catch (Exception ignored) { }
+        if (hosts == null || code == null || code.length() != 6) return;
+        final int fPort = port;
+        Toast.makeText(this, "Eşleştiriliyor…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() { @Override public void run() {
+            Net.PairException last = new Net.PairException("unreachable");
+            for (String h : hosts.split(",")) {
+                if (h.trim().length() == 0) continue;
+                try {
+                    final Net.Pairing p = Net.pair(h.trim(), fPort, code, fp);
+                    p.save(MainActivity.this);
+                    main.post(new Runnable() { @Override public void run() { askGen++; pairing = p; startDeck(); }});
+                    return;
+                } catch (Net.PairException e) {
+                    last = e;
+                    if (!"unreachable".equals(e.reason)) break; // the PC answered: another address would say the same
+                }
+            }
+            final Net.PairException fail = last;
+            main.post(new Runnable() { @Override public void run() {
+                int msg = "wrong-code".equals(fail.reason) ? R.string.pair_wrong_code : "no-code".equals(fail.reason) ? R.string.pair_no_code
+                        : "bad-proof".equals(fail.reason) ? R.string.pair_bad_proof : R.string.pair_unreachable;
+                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+            }});
+        }}).start();
+    }
+
+    /** Bumped to stop a waiting "may I pair?" question (another PC tapped, a code used, the screen left). */
+    private int askGen;
+
+    /** Tells the PC about this tablet (for its device card) on connecting and every 5 minutes. */
+    private final Runnable devInfo = new Runnable() {
+        @Override public void run() {
+            main.removeCallbacks(this);
+            int wifi = 0;
+            try {
+                android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                android.net.wifi.WifiInfo wi = w == null ? null : w.getConnectionInfo();
+                if (wi != null && wi.getNetworkId() != -1) wifi = wi.getRssi();
+            } catch (Exception ignored) { }
+            send("devinfo", "model", Net.deviceName(), "android", Build.VERSION.RELEASE, "ver", appVersion(), "batt", batteryLevel, "chg", batteryCharging, "wifi", wifi);
+            main.postDelayed(this, 5 * 60_000);
+        }
+    };
 
     @Override protected void onDestroy() {
         if (sensors != null) sensors.unregisterListener(light);
@@ -907,6 +984,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         switch (type) {
             case "hello":
                 AppUpdate.reconnected();
+                main.post(devInfo);
                 pcLabel = m.optString("name", pcLabel);
                 agentVersion = m.optString("ver", "");
                 repo = m.optString("repo", repo);
@@ -1411,6 +1489,8 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         root.removeAllViews();
         about = null;
         chosenHost = null;
+        askGen++;
+        main.removeCallbacks(devInfo);
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
@@ -1467,6 +1547,19 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         LinearLayout.LayoutParams againLp = new LinearLayout.LayoutParams(Ui.dp(180), Ui.dp(48));
         againLp.topMargin = Ui.dp(8);
         col.addView(again, againLp);
+        final Intent scan = scanIntent();
+        if (scan != null) {
+            final Ui.Tile qr = new Ui.Tile(this);
+            qr.label = "QR Okut";
+            qr.color = Ui.PANEL2;
+            qr.radiusDp = 12;
+            qr.onPress(new Ui.Press() { @Override public void onPress(Ui.Tile t) {
+                try { startActivityForResult(scan, SCAN_QR); } catch (Exception e) { t.flash(false); }
+            }});
+            LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(Ui.dp(180), Ui.dp(48));
+            qrLp.topMargin = Ui.dp(8);
+            col.addView(qr, qrLp);
+        }
 
         final EditText manual = input(getString(R.string.pair_manual_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1508,7 +1601,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                         searchInfo.setText(list.isEmpty() ? getString(R.string.pair_none) : "");
                         for (final Net.Found f : list) {
                             final Ui.Tile row = new Ui.Tile(MainActivity.this);
-                            row.label = f.name + "   " + f.host;
+                            row.label = f.name + "   " + f.host + (f.fp.length() >= 8 ? "   · " + Net.shortFp(f.fp) : "");
                             row.color = Ui.PANEL2;
                             row.radiusDp = 12;
                             row.onPress(new Ui.Press() {
@@ -1519,7 +1612,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                                     for (View v : foundRows) { ((Ui.Tile) v).color = Ui.PANEL2; v.invalidate(); }
                                     row.color = 0xFF1B3B2C;
                                     row.invalidate();
-                                    code.requestFocus();
+                                    askPc(f, result);
                                 }
                             });
                             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(56));
@@ -1546,6 +1639,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 final String c = code.getText().toString().trim();
                 if (host == null || host.length() == 0) { result.setText(R.string.pair_pick_pc); return; }
                 if (c.length() != 6) { code.requestFocus(); return; }
+                askGen++;
                 result.setText(R.string.pair_working);
                 final String fHost = host;
                 final int fPort = port;
@@ -1572,6 +1666,41 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         });
         code.setImeOptions(EditorInfo.IME_ACTION_GO);
         search.run();
+    }
+
+    /** Tapped a PC in the list: asks it to pair and waits (up to 2 minutes) for "İzin Ver" there. */
+    private void askPc(final Net.Found f, final TextView result) {
+        final int gen = ++askGen;
+        result.setText("Bilgisayara soruluyor…");
+        new Thread(new Runnable() { @Override public void run() {
+            String msg;
+            try {
+                final Net.Ask a = Net.ask(f.host, f.port);
+                main.post(new Runnable() { @Override public void run() {
+                    if (gen == askGen) result.setText("“" + f.name + "” bilgisayarında çıkan soruya İzin Ver de.\nParmak izi: " + Net.shortFp(a.fp)
+                            + " (bilgisayarda da aynısı görünmeli). İstersen kodu da girebilirsin.");
+                }});
+                long end = android.os.SystemClock.uptimeMillis() + 125_000;
+                while (gen == askGen && android.os.SystemClock.uptimeMillis() < end) {
+                    try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
+                    if (gen != askGen) return;
+                    final Net.Pairing p = Net.askResult(a);
+                    if (p == null) continue;
+                    p.save(MainActivity.this);
+                    main.post(new Runnable() { @Override public void run() { if (gen == askGen) { askGen++; pairing = p; startDeck(); } }});
+                    return;
+                }
+                msg = "Bilgisayardan cevap gelmedi. Tekrar dokun ya da kodu gir.";
+            } catch (Net.PairException e) {
+                msg = "denied".equals(e.reason) ? "Bilgisayarda reddedildi."
+                        : "expired".equals(e.reason) ? "Soru zaman aşımına uğradı. Tekrar dokun."
+                        : "busy".equals(e.reason) ? "Bilgisayarda bekleyen çok soru var; biraz sonra dene."
+                        : "old-pc".equals(e.reason) ? "Bu bilgisayardaki Revive Deck eski: oradaki 6 haneli kodu gir."
+                        : getString(R.string.pair_unreachable);
+            }
+            final String m = msg;
+            main.post(new Runnable() { @Override public void run() { if (gen == askGen) result.setText(m); }});
+        }}).start();
     }
 
     // ================================================================== small helpers

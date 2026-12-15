@@ -518,3 +518,30 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .wmkey input.rec:focus { outline: 2px solid var(--accent); }
 .wmnever { display: flex; flex-wrap: wrap; gap: 6px; }
 .wmnever .chip { border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+
+/* Akıllı Eşleştirme */
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.pairrow { display: flex; align-items: center; justify-content: center; gap: 24px; flex-wrap: wrap; }
+.pairqr svg { display: block; border-radius: 10px; }
+.devcard { align-items: flex-start !important; }
+.devcard .dot { margin-top: 6px; }
+.dchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.dchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--text, #fff) 6%, transparent); padding: 3px 8px; border-radius: 999px; }
+.dbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.dinput { font: inherit; font-weight: 700; padding: 4px 8px; border-radius: 8px; }
+.wiz { width: min(620px, 92vw); }
+.wiz-steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.wiz-steps span { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; background: var(--panel2); color: var(--muted); }
+.wiz-steps span b { margin-right: 4px; }
+.wiz-steps span.on { background: var(--accent); color: #000; }
+.wiz-steps span.done { color: var(--accent); }
+#wizBody h3 { display: flex; align-items: center; gap: 8px; }
+.wizlist { padding-left: 20px; line-height: 1.6; }
+.wizwarn { display: flex; gap: 10px; background: var(--panel2); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 10px; }
+.wizout { white-space: pre-wrap; font-size: 12px; background: var(--panel2); padding: 8px 10px; border-radius: 8px; max-height: 160px; overflow: auto; }
+.wizout.bad { color: #ff8a8a; }
+.wizout.ok, p.ok { color: var(--accent); }
+p.ok { display: flex; align-items: center; gap: 6px; }
+.wizchoice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wizchoice .btn { display: grid; justify-items: center; gap: 4px; padding: 16px 10px; height: auto; }
+.wizchoice small { color: var(--muted); font-weight: 400; }

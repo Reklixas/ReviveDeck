@@ -108,26 +108,14 @@ async function refresh() {
     const left = state.pairing.secondsLeft;
     $("pairLeft").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} geçerli`;
     $("pairAddr").textContent = state.addresses.join(", ") || "ağ bulunamadı";
+    $("pairFp").textContent = state.fpShort;
+    if ($("pairQr").dataset.link !== state.pairing.link) { $("pairQr").dataset.link = state.pairing.link; $("pairQr").innerHTML = QR.svg(state.pairing.link, 168); }
   } else if (!box.hidden) {
     box.hidden = true;
     if (state.lastPaired) toast(`${state.lastPaired} eşleşti`);
   }
 
-  const list = $("devices");
-  list.innerHTML = "";
-  $("noDevices").hidden = state.devices.length > 0;
-  for (const d of state.devices) {
-    const li = document.createElement("li");
-    li.innerHTML = `<span class="dot ${d.online ? "on" : ""}"></span>
-      <div class="grow"><b>${esc(d.name)}</b><br><small>${d.online ? `bağlı · ${esc(d.address || "")}${d.rtt != null ? " · " + d.rtt + " ms" : ""}` : "son görülme: " + ago(d.lastSeen)}</small></div>
-      <button class="btn danger">Kaldır</button>`;
-    li.querySelector("button").onclick = async () => {
-      if (!(await uiConfirm(`${d.name} kaldırılsın mı?`, "Tekrar kullanmak için yeniden eşleştirmen gerekir.", { ok: "Kaldır", danger: true }))) return;
-      await api(`/api/devices/${d.id}`, { method: "DELETE" });
-      refresh();
-    };
-    list.appendChild(li);
-  }
+  drawDevices(state);
 
   drawInfo();
 

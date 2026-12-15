@@ -224,12 +224,19 @@
       <div id="pair">
     <div class="head">
       <h3>Eşleşmiş Cihazlar</h3>
-      <button class="btn accent" id="pairBtn">+ Cihaz Eşleştir</button>
+      <div class="row-btns">
+        <button class="btn" id="wizBtn"><span class="vi" data-icon="rocket_launch"></span> Yeni Tablet Sihirbazı</button>
+        <button class="btn accent" id="pairBtn">+ Cihaz Eşleştir</button>
+      </div>
     </div>
     <div class="pairbox" id="pairBox" hidden>
-      <p>Tablette <b>Revive Deck</b> uygulamasını aç, bu bilgisayarı seç ve kodu gir:</p>
-      <div class="code" id="pairCode">------</div>
-      <p class="muted"><span id="pairLeft"></span> · Adresler: <span id="pairAddr"></span></p>
+      <p>Tablette <b>Revive Deck</b> uygulamasını aç, bu bilgisayara dokun ve burada izin ver. Ya da kodu gir, ya da QR'ı okut:</p>
+      <div class="pairrow">
+        <div><div class="code" id="pairCode">------</div>
+          <p class="muted"><span id="pairLeft"></span> · Adresler: <span id="pairAddr"></span></p>
+          <p class="muted">Parmak izi: <b id="pairFp"></b> (tablette aynısı görünmeli)</p></div>
+        <div class="pairqr" id="pairQr"></div>
+      </div>
       <button class="btn ghost" id="pairCancel">Vazgeç</button>
     </div>
     <ul class="devices" id="devices"></ul>
@@ -499,6 +506,15 @@
   </form>
 </dialog>
 
+<dialog id="wizBox" class="wiz">
+  <div class="wiz-steps" id="wizSteps"></div>
+  <div id="wizBody"></div>
+  <div class="uidlg-btns">
+    <button class="btn" id="wizClose">Kapat</button>
+    <button class="btn accent" id="wizNext">İleri</button>
+  </div>
+</dialog>
+
 <dialog id="updNotesBox">
   <form method="dialog">
     <h3 id="updNotesTitle">Neler Yeni?</h3>
@@ -509,7 +525,9 @@
 
 <div class="toast" id="toast" hidden></div>
 <script src="icons.js"></script>
+<script src="qr.js"></script>
 <script src="app.js"></script>
+<script src="pair.js"></script>
 <script src="editor.js"></script>
 <script src="settings.js"></script>
 </body>

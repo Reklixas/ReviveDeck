@@ -112,6 +112,21 @@ public sealed class DeckHub
                 client.Enqueue(Json.Bytes(new { t = "pong", n }));
                 break;
 
+            case "devinfo":
+                var info = msg;
+                _core.Config.Update(c =>
+                {
+                    if (c.Devices.FirstOrDefault(x => x.Id == client.Device.Id) is not { } d) return;
+                    static string? Cut(string? s) => s is null ? null : s[..Math.Min(s.Length, 60)];
+                    d.Model = Cut(Str(info, "model"));
+                    d.Android = Cut(Str(info, "android"));
+                    d.AppVersion = Cut(Str(info, "ver"));
+                    d.Battery = Int(info, "batt") is { } bt && bt is >= 0 and <= 100 ? bt : null;
+                    d.Charging = Bool(info, "chg") == true;
+                    d.Wifi = Int(info, "wifi") is { } wf && wf is < 0 and > -127 ? wf : null;
+                }, notifyTablets: false);
+                break;
+
             case "work":
                 var wa = Str(msg, "a") ?? "";
                 var wapp = Str(msg, "app") ?? "";
