@@ -54,7 +54,7 @@ public sealed class DeckHub
             client.Enqueue(await LayoutAsync(client.Device.Id));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
-            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode" }) client.Enqueue(InfoBytes(kind));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode", "notifyicons", "notifylist" }) client.Enqueue(InfoBytes(kind));
             foreach (var (lid, ldata) in _core.Football.Logos)
                 if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
             client.Enqueue(InfoBytes("football"));
@@ -125,6 +125,12 @@ public sealed class DeckHub
                     d.Charging = Bool(info, "chg") == true;
                     d.Wifi = Int(info, "wifi") is { } wf && wf is < 0 and > -127 ? wf : null;
                 }, notifyTablets: false);
+                break;
+
+            case "notif":
+                var na = Str(msg, "a") ?? "";
+                var nid = msg.TryGetProperty("id", out var nidv) && nidv.ValueKind == JsonValueKind.Number ? nidv.GetUInt32() : 0u;
+                _ = Task.Run(() => { try { _core.Notify.Command(na, nid); } catch (Exception ex) { Log.Warn($"notify: {ex.Message}"); } });
                 break;
 
             case "work":
@@ -451,6 +457,10 @@ public sealed class DeckHub
                 return Json.Bytes(new { t = "lyrics", key = _core.Lyrics.Key, lines = _core.Lyrics.Lines });
             case "netq":
                 return Json.Bytes(_core.Net.Message());
+            case "notifyicons":
+                return Json.Bytes(new { t = "notifyicons", icons = _core.Notify.IconsSnapshot() });
+            case "notifylist":
+                return Json.Bytes(_core.Notify.Message());
             case "workmode":
                 return Json.Bytes(_core.Work.Message());
             case "usage":

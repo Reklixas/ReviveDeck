@@ -2,6 +2,23 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.33] - 2026-12-15
+
+### Added
+- **Bildirim Merkezi** (off until turned on in Ayarlar › Bildirimler): notifications from the programs you choose go
+  from the PC to the tablet, read through Windows' own notification listener (Windows asks for access once). Each
+  program has a privacy choice: title and text, title only, or the program's name only. The list of programs to add
+  fills from the ones that sent something lately.
+- **Bildirimler card** (group Bilgisayar): newest first with the program's icon, title, a line of text and "x dk önce";
+  unread ones bright, read ones faded. A tap brings the program up on the PC, a swipe to the left removes one,
+  "Tümünü Temizle" clears the list, a new one makes the card glow. 1×1 shows only the unread count.
+- On another page a themed banner slides down from the top for 4 seconds (can be turned off, and stays away during
+  the quiet hours).
+- Nothing is written to disk: the last 50 notifications live in memory only. Icons are sent once and kept.
+- Game mode: Windows offers no supported way for another program to hide its notification pop-ups, so the settings
+  page opens Windows' own rule ("turn on do not disturb while playing a game"); with do not disturb on, notifications
+  still reach the notification centre and so the tablet.
+
 ## [0.9.32] - 2026-12-15
 
 ### Added

@@ -493,6 +493,38 @@ public sealed class WebServer
         });
 
         // Çalışma Modu
+        app.MapGet("/api/notify", () =>
+        {
+            var n = _core.Config.Current.Notify;
+            return Results.Json(new { n.Enabled, n.Toast, n.QuietFrom, n.QuietTo, n.Apps, access = _core.Notify.Status(), recent = _core.Notify.Recent() }, Json.Options);
+        });
+        // Windows' own notification settings (its "turn on do not disturb while playing a game" rule lives there)
+        app.MapPost("/api/notify/windows", () =>
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true });
+            return Results.Ok();
+        });
+        app.MapPost("/api/notify/access", async () => Results.Json(new { access = await _core.Notify.RequestAsync() }));
+        app.MapPut("/api/notify", async (HttpRequest req) =>
+        {
+            NotifyConfig? b;
+            try { b = await req.ReadFromJsonAsync<NotifyConfig>(Json.Options); } catch { return Results.BadRequest(); }
+            if (b is null) return Results.BadRequest();
+            static string Hm(string? s) => TimeOnly.TryParse(s, out var t) ? t.ToString("HH:mm") : "";
+            var apps = b.Apps.Where(a => a.Name.Trim().Length is > 0 and < 120)
+                .Select(a => new NotifyApp { Name = a.Name.Trim(), Privacy = a.Privacy is "title" or "app" ? a.Privacy : "full" })
+                .DistinctBy(a => a.Name.ToLowerInvariant()).Take(50).ToList();
+            _core.Config.Update(c =>
+            {
+                c.Notify.Enabled = b.Enabled; c.Notify.Toast = b.Toast;
+                c.Notify.QuietFrom = Hm(b.QuietFrom); c.Notify.QuietTo = Hm(b.QuietTo);
+                c.Notify.Apps = apps;
+            }, notifyTablets: false);
+            if (b.Enabled && _core.Notify.Status() != "allowed") await _core.Notify.RequestAsync();
+            _core.Hub.BroadcastInfo("notifylist");
+            return Results.Ok();
+        });
+
         app.MapGet("/api/workmode", () =>
         {
             var w = _core.Config.Current.WorkMode;
