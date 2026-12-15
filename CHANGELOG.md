@@ -1,0 +1,374 @@
+# Changelog
+
+All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.9.22] - 2026-12-15
+
+### Fixed
+- Shortcut buttons: on a light card (for example Venice in dark mode) the symbol and the line along the bottom
+  edge are drawn a few tones deeper, so they no longer fade into the card. Programs' own icons are unchanged.
+
+## [0.9.21] - 2026-12-15
+
+### Added
+- **Klavye (Türkçe Q)** widget, next to the touchpad under Bilgisayar: letters (ğ ü ş ı ö ç included) are typed as
+  text, so they come out right whatever the PC's own keyboard layout is. Shift and Caps, Ctrl / Alt / Win for the
+  next key (tap one twice to send it alone, e.g. Win for the Start menu), Esc, Tab, Enter, Sil, Del and the arrows.
+  Keys act on touch and repeat while held.
+- **Söz** widget: as many quotes as you like, each with its author. Enter in a quote opens the next row; with several
+  quotes the next one comes every hour or on a tap.
+
+### Changed
+- **Shortcut buttons** are cards: the icon in the middle and the label under it, a line in the style's colour along
+  the bottom edge, more room between them, and a status dot in the top right corner, green and breathing while the
+  program or folder is open, a deep tone of the style's colour otherwise. Colours follow the chosen style; the
+  corners (Keskin, Az, Yuvarlak, Çok) are set per widget. The settings page shows them the same way.
+
+## [0.9.20] - 2026-12-15
+
+### Changed
+- When the PC stays unreachable for 35 seconds, the tablet opens the pairing screen, so another PC can be chosen
+  without reinstalling the app. The old pairing is kept and still retried: as soon as that PC answers, the tablet
+  goes back to its dashboard.
+
+## [0.9.19] - 2026-12-13
+
+### Changed
+- App volumes fit a single grid column (for example 1 × 3): the bar and its mute button take the card's full width,
+  with a thinner margin on narrow cards. The smallest size is now 1 × 2.
+
+## [0.9.18] - 2026-12-13
+
+### Added
+- App volumes: a "Sadece Ana Ses" choice that shows one bar for the main volume only.
+
+### Changed
+- "Revive Deck" is written beside the logo where there is room: in a side menu with icons and names, and in a top or
+  bottom bar with icons only. One tap on the logo opens About (was three).
+- The line between the side menu and the page is softer: in the style's colour, faint, fading out at both ends.
+- App volumes: the mute button under each bar is exactly as wide as the bar.
+- The upright layout keeps every page as one page: widgets are packed more tightly and, if needed, at their smallest
+  sizes. Only an overfull page still continues on a second page.
+
+### Fixed
+- The "turn upright use off" question showed an empty icon.
+
+## [0.9.17] - 2026-12-13
+
+### Added
+- **Upright use**: a Yatay / Dikey switch over the tablet screen on the settings page. The upright layout (5 × 8 by
+  default) is prepared from the sideways one and can be edited on its own. Once it is on, the tablet follows how it
+  is held (and the rotation lock); a side menu moves to the top when the tablet is upright. Without it, the tablet
+  stays sideways as before.
+
+### Fixed
+- The photo frame's "Seç" button did nothing: Windows' folder chooser opened behind the browser. The settings page
+  now has its own folder browser (usual places and drives, folders one level at a time, photo previews).
+
+## [0.9.16] - 2026-12-13
+
+### Added
+- **Photo frame** widget: the pictures of a folder on the PC (subfolders included) as a slide show, or a single
+  photo. Folder and photo are chosen with Windows' own picker; the slide time is adjustable (at least 5 seconds), a
+  tap shows the next picture. The PC shrinks every photo to the card's size first, so an old tablet stays fast.
+- **Automatic page turning** (Görünüm › Otomatik Sayfa Geçişi): every 15 s, 30 s, 1 min or 5 min. A touch postpones
+  it, and it never turns faster than every 15 seconds.
+- **About** card: three taps on the logo show Revive Deck's version, a "Güncellemeleri Denetle" button and a link
+  to the GitHub page.
+- **Airplane mode** among the power buttons (switches the PC's Wi-Fi and Bluetooth off or back on), and a setting
+  for each power button.
+- A pause button on the heaviest-processes card, so the right app can be closed. It plays again 10 seconds after the
+  last close.
+- To-do items on the settings site can be dragged up and down to put the urgent ones first.
+
+### Changed
+- **Shortcut buttons** look like app icons on a phone: a rounded plate with a soft shadow, the label underneath, and
+  a breathing green ring while the program runs. The settings site shows them the same way.
+- **App volumes**: a tall rounded slider per app, like a phone's control centre, with the app's own icon at its
+  foot and a mute button under it.
+- **Power buttons**: bright coloured tiles with the icon at the top left and the name at the bottom left.
+- The menu shows only the logo; the name and version moved to the About card.
+- Page tabs switch to icons only by themselves when the names no longer fit on one row.
+- Light mode: the performance cards and gauges use deeper colours, so their text is readable.
+- Dark mode: card and menu edges are softer.
+- The quote card has 125 sayings and shows every one once before any repeats.
+- "Performans (CPU/GPU/RAM/Ağ)" is now just "Performans" in the widget list.
+
+## [0.9.15] - 2026-12-13
+
+### Added
+- **40 new styles**: Metro, Tokyo, Manhattan, Bauhaus, Art Deco, Concrete, Venice, Alpine, VHS, Arcade, Polaroid,
+  Cassette, Synthwave, Vintage, Pixel, Disco, Carbon, Copper, Chrome, Marble, Velvet, Ceramic, Amber, Pearl, Vinyl,
+  Jazz, Blues, Opera, Electric, Rhythm, Samurai, Steampunk, Noir, Casino, Lunar, Safari, Royalty, Alchemy, Cobalt
+  and Mirage, each with its own icon in the style picker.
+- **Screen time** widget: a small monitor whose face gets more tired the longer the PC is used without a break
+  (fresh, fine after 20 minutes, tired after an hour, worn out after two), with a reminder to look away every
+  20 minutes. Five idle minutes count as a break. **AFK** blanks the screen and restarts the count.
+- **To-do list**: its own page on the settings site and a tablet widget. Tapping an item on the tablet ticks it off
+  (struck through and faded).
+- **Per-device layouts**: a tablet can have its own pages instead of the shared layout, so a large tablet can hold
+  more widgets than a phone.
+- Four digital clock faces (Dash, Neon, Duo, Pill) and four analog dials (Chrono, Ring, Pure, Pebble).
+- Games installed outside a store (a stand-alone Call of Duty, say) appear in the games list when Windows' Game Bar
+  knows them.
+
+### Changed
+- **Shortcut buttons** are compact glass squircles tinted with the shortcut's colour. A faint border in the style's
+  colour replaces the corner dot; while the app runs, the border breathes green (the button does not change size).
+- The settings site's menu has **Panel**, **Kısayollar**, **Yapılacaklar** and **Ayarlar**. Paired tablets moved to
+  Ayarlar › Cihazlar. The live performance and music boxes were removed from the panel.
+- The info-card settings (weather city and the like) moved into each widget's own settings.
+- Questions and messages on the settings site use the style's own dialogs instead of the browser's.
+- Dialogs (Add Shortcut and others) are nearly opaque, so the page behind no longer shows through.
+
+### Fixed
+- The water reminder's glow on an empty glass was a rectangle; it now follows the glass.
+- A command-line shortcut showed as running even when it was not.
+
+## [0.9.14] - 2026-12-13
+
+### Added
+- **Weekly forecast** redesigned on the live sky: place, date and condition at the top left, the temperature with
+  sunrise, sunset and wind at the top right, and a glass column for each of the next seven days.
+- Holding the water glass takes the last glass back.
+
+### Changed
+- **Shortcut buttons** are soft, raised buttons in the style's tones with a pressed-in well and a gradient icon; the
+  running-app dot is smaller and sits inside the corner.
+- **Water reminder**: the water follows the glass's shape, and the glass grows with the card and stays centred with
+  its texts on tall, narrow cards.
+- The weather service asks for seven days instead of four.
+
+### Fixed
+- Gradients drawn at partial strength after the first redraw. This darkened the quote's paper on a tap and let the
+  style's colour show through the sports pitch and court.
+- Weather and sports cards ignoring the corner setting (square corners behind the rounded card).
+
+## [0.9.13] - 2026-12-13
+
+### Added
+- **Weather** redesigned as a window onto the sky: a sunny blue with a glowing sun, rain streaks and drops on the
+  glass, falling snow, a starry night, storm clouds with lightning, layered clouds or fog behind the place, the
+  temperature and the condition. A wide card adds the next five days in a glass column.
+- **Water reminder** widget: a drawn glass that fills through the day with a moving surface and bubbles. Tap after
+  a drink, undo the last one, and get a gentle reminder (glow and a buzz) at the chosen interval during waking hours.
+- **Running apps**: shortcut tiles of programs that are open on the PC show a small glowing green dot.
+- Shortcut tiles can show their icon only, or icon and title.
+- **Update prompt** on the tablet, in the style's colours, with a *Hemen Güncelle* button that turns into the
+  download's progress. Closed with its X, it leaves a *Hemen Güncelle* button next to the PC's name until the update
+  is installed.
+
+### Changed
+- **Calendar** redesigned: round arrow buttons around the month, weekday names over a hairline, the neighbouring
+  months' days faded and today in an accent disc. It moved to the *Saat ve Zaman* group.
+- **Stopwatch** rebuilt: hundredths, a ring that sweeps once a minute, round reset and start/stop buttons. It keeps
+  exact time when the tablet's clock is corrected and across app restarts.
+- **Heaviest apps**: a coloured initial, a CPU bar per app and a two-tap close button. The list holds still while it
+  is touched or a close is waiting, so the right app is closed.
+- Shortcut tiles have a soft glossy finish and, at the default colour, take a tint of the style.
+- Music player: next and previous are much larger, just smaller than play.
+- Light mode: the page is a shade darker than the cards and lines are stronger, so cards and the menu edge stand out;
+  a hairline now separates the side menu from the page.
+- Settings page: the theme picker spans the page with *Mod*, *Arka Plan Rengi* and *Yazı Tipi* side by side under it
+  ("Tema stili" is now *Tema*, the old "Tema" is *Mod*). The backup buttons are the same size with centred labels
+  (*Ayarları İndir*, *Ayarları Yükle*, *Görünümü Sıfırla*). Titles and widget names use title case throughout.
+
+### Removed
+- *Sun and moon* and *Timer* widgets.
+
+## [0.9.12] - 2026-12-13
+
+### Added
+- **Month calendar** widget, drawn on the tablet with no account or link needed. Today is shown in a filled circle,
+  past days are dimmed and weekends tinted, and Turkey's fixed public holidays are marked. Tap the right or left half
+  to change month; after 30 seconds it returns to today.
+
+### Removed
+- iCalendar event feeds, the *Next event* widget and the calendar section of the settings page. Existing calendar
+  widgets turn into the month calendar automatically.
+
+### Changed
+- Internal clean-up of the Windows agent: many classes and fields renamed. Behaviour is unchanged.
+
+## [0.9.11] - 2026-12-12
+
+### Fixed
+- The USB install script reads the "unknown sources" setting from the right place on Android 4.2 and later.
+
+## [0.9.10] - 2026-12-12
+
+### Fixed
+- A tablet asks about an available update again every time it reconnects, so "Later" or an interrupted install no
+  longer needs an app restart.
+- The USB install script turns on "unknown sources" over the cable, for tablets whose Security settings page crashes.
+
+## [0.9.9] - 2026-12-12
+
+### Fixed
+- Tablet update download failing with `EACCES (Permission denied)` on tablets that do not allow writing to shared
+  storage. The installer file is now kept in the app's own folder.
+
+## [0.9.8] - 2026-12-12
+
+### Added
+- After an update the tablet shows "Revive Deck vX installed" once and removes the downloaded installer.
+
+## [0.9.7] - 2026-12-12
+
+### Added
+- **Wireless updates.** The PC app checks GitHub Releases at start-up and every 6 hours, shows a notification and an
+  *Update* bar with release notes, verifies the download with GitHub's SHA-256 digest and restarts itself into the
+  new version. Paired tablets get the matching app from the PC over their pinned connection and open Android's
+  installer; they need neither a cable nor internet access.
+- 30 new styles, each with its own icon (40 in total): Sunset, Forest, Desert, Glacier, Volcano, Tropical, Thunder,
+  Moonlight, Sakura, Autumn, Cyberpunk, Matrix, Hologram, Quantum, Circuit, Neon, Stealth, Digital, Galaxy, Nebula,
+  Eclipse, Cosmos, Crystal, Mystic, Phoenix, Dragon, Titanium, Obsidian, Royal and Monochrome. Only the selected style
+  is loaded, so there is no cost in speed or memory. The style picker scrolls.
+- **Quote** widget: an old-paper card with large quotation marks, an italic serif quote and its author. Left empty, it
+  shows a well-known saying that changes every hour or on a tap.
+- Turkish Basketball Super League and EuroCup (TheSportsDB; the score arrives when the game ends).
+- Icon-only side menu: with icon-only tabs the left or right menu becomes a slim bar with just the logo.
+
+### Changed
+- Sports cards draw their own backdrop (pitch, parquet, carbon) without mixing in the style's colour.
+- Danger buttons look the same in every style; the weather place list is opaque and readable.
+- Flip and LCD clocks ignore the corner option and preview with rounded corners.
+
+### Removed
+- EuroLeague (no free data source).
+
+### Fixed
+- Claude, Codex, Copilot, sports and weather services stopping for good after a single network timeout.
+- Claude sign-in renewal mistaking the Claude desktop app for Claude Code.
+
+## [0.9.6] - 2026-12-12
+
+### Added
+- Five styles: Summer, Winter, Love, Purple and Ocean.
+- **Real audio visualiser**: the PC splits the sound going to the speakers into 24 bands (WASAPI loopback, nothing is
+  recorded) and the music card moves to the beat.
+- Redesigned football (floodlit pitch), basketball (parquet) and Formula 1 (carbon fibre) cards.
+
+### Changed
+- The accent colour applies to the Classic style only; other styles use their own colours.
+- Flat cards remove rounded corners everywhere; glass cards are offered in Classic only.
+- The tablet follows the PC's clock and time zone (old Android versions get Turkey's time zone wrong).
+
+### Fixed
+- YouTube Music installed from Chrome not recognised as music; the browser logo shown instead of the album cover.
+- Claude limits disappearing when the sign-in expired while Claude Code was closed.
+
+## [0.9.5] - 2026-12-12
+
+### Added
+- Flip clock with a falling top half, and a new seven-segment LCD clock.
+- Logo, name and version at the start of the tablet menu.
+- **AI** widgets: Claude, Codex (ChatGPT) and GitHub Copilot usage limits.
+- Basketball live scores (NBA, WNBA, NCAA) and a Formula 1 widget (session times, live order, podium).
+
+### Changed
+- Widget settings open under the tablet preview in three columns.
+- Music player redesigned: large cover, waveform progress bar, glowing play button, shuffle.
+
+## [0.9.4] - 2026-12-12
+
+### Added
+- **Football live score** widget: league and team picker, score, minute and scorers during a match, the next fixture
+  otherwise (ESPN public data, no key).
+
+## [0.9.3] - 2026-12-12
+
+### Changed
+- Performance widget redesigned: a coloured card per gauge (CPU, GPU, RAM and network) with mini bars and a smooth
+  90-second chart.
+- No grey in styled themes: tracks, rings and borders take the style's colour.
+- New progress bars, toggle switches and sliders on the tablet and the settings page; animated page badge.
+
+## [0.9.2] - 2026-12-12
+
+### Added
+- Onyx style: true OLED black, thin borders, iOS-like system colours.
+
+## [0.9.1] - 2026-12-12
+
+### Added
+- Nature and Fire styles, and an icon for every style.
+
+### Changed
+- The flip clock is shown without a card frame.
+
+## [0.9.0] - 2026-12-12
+
+### Added
+- Styles in one app (Classic and Aurora), selectable from the settings page.
+- Card styles: rounded, glass and flat.
+- Tablet menu position: left, right, top, bottom or hidden (swipe between pages).
+- Clock faces: flip, StandBy-style and stacked; analog faces: square, numbered, lined and minimal.
+
+## [0.8.0] - 2026-12-12
+
+### Added
+- Settings view: general, appearance (dark/light/automatic theme, accent, background, wallpaper with blur and
+  darkening, 30 Google Fonts), tablet options (haptics, swipe, spacing, header items, night dimming) and backup.
+- Weather place search by city, district or neighbourhood (Open-Meteo and OpenStreetMap).
+
+## [0.7.0] - 2026-12-12
+
+### Added
+- Tablet battery indicator and swiping between pages.
+- The full Material Symbols icon set with search in English and Turkish; tablets receive only the icons they use.
+- Per-widget options and appearance (background, text colour, corner radius).
+
+### Changed
+- Music player redesigned; the cover grows with the card and can colour the background.
+
+## [0.6.1] - 2026-12-12
+
+### Changed
+- Layout editor: resize from any edge, live drag preview with fit and swap hints, drag new widgets onto a cell.
+
+### Fixed
+- Music from browser tabs and web apps (YouTube Music, Spotify web) now shows with cover and controls.
+
+## [0.6.0] - 2026-12-12
+
+### Added
+- Icons on page tabs and shortcut tiles.
+- Games from Epic, GOG, Ubisoft Connect, EA app, Battle.net and Riot next to Steam.
+
+### Changed
+- The music card shows music apps only.
+- The firewall rule is port-based, so updates no longer ask again.
+
+## [0.5.0] - 2026-12-12
+
+### Added
+- Touchpad, per-app volume, microphone mute and "mute every mic", power buttons, heaviest apps, memory and disks,
+  history chart.
+- Countdown, timer, stopwatch, pomodoro, world clocks, analog clock, sun and moon, forecast.
+- OBS replay buffer, virtual camera, sources and mixer; ON AIR light.
+
+## [0.4.0] - 2026-12-12
+
+### Added
+- Multiple pages with tabs and a drag-and-drop layout editor on the settings page.
+
+### Fixed
+- Connection dropping and reconnecting several times a second; a second connection opening on the tablet.
+
+## [0.3.0] - 2026-12-11
+
+### Added
+- Installed Steam games with covers and one-tap launch; Discord mute, deafen and voice activity.
+
+## [0.2.0] - 2026-12-11
+
+### Added
+- Claude usage limits, OBS stream and record controls, weather.
+
+## [0.1.0] - 2026-12-11
+
+### Added
+- First release: Windows tray agent with a local settings page, certificate pinning and 6-digit pairing, Wi-Fi
+  discovery, live CPU / GPU / RAM / network, media controls and shortcut tiles; Android 4.1+ app with a single
+  persistent connection and touch-down actions.

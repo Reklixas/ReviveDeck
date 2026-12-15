@@ -1,0 +1,609 @@
+using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using System.Text.Json;
+using System.Threading.Channels;
+using Microsoft.AspNetCore.Http;
+
+namespace ReviveDeck;
+
+/// <summary>
+/// The live channel to every connected tablet (one WebSocket each). Each tablet has its own send queue, so a slow
+/// or sleeping tablet can never hold up the others or the PC.
+/// </summary>
+public sealed class DeckHub
+{
+    private readonly AgentCore _core;
+    private readonly ConcurrentDictionary<long, Client> _clients = new();
+    private long _nextId;
+    private readonly Dictionary<string, byte[]> _layouts = new(); // by device id ("" = the shared layout)
+    private readonly object _layoutGate = new();
+
+    public DeckHub(AgentCore core) => _core = core;
+
+    public sealed record ClientInfo(string DeviceId, string Name, string Address, DateTimeOffset Since, int? Rtt);
+
+    public bool HasClients => !_clients.IsEmpty;
+
+    public List<ClientInfo> Connected =>
+        _clients.Values.Select(c => new ClientInfo(c.Device.Id, c.Device.Name, c.Address, c.Since, c.Rtt)).ToList();
+
+    public void Disconnect(string deviceId)
+    {
+        foreach (var c in _clients.Values.Where(c => c.Device.Id == deviceId))
+            c.Abort();
+    }
+
+    public async Task HandleAsync(HttpContext ctx, PairedDevice device)
+    {
+        using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+        var id = Interlocked.Increment(ref _nextId);
+        var client = new Client(device, ws, ctx.Connection.RemoteIpAddress?.ToString() ?? "?");
+        _clients[id] = client;
+        Log.Info($"tablet connected: {device.Name} ({client.Address})");
+        var seen = DateTimeOffset.Now;
+        _core.Config.Update(c => { var d = c.Devices.FirstOrDefault(x => x.Id == device.Id); if (d is not null) d.LastSeen = seen; }, notifyTablets: false);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
+        var sender = client.RunSenderAsync(cts.Token);
+
+        try
+        {
+            var cfg = _core.Config.Current;
+            client.Enqueue(Json.Bytes(new { t = "hello", name = cfg.DisplayName, ver = Program.Version, repo = Updater.Configured ? Updater.Repo : "", accent = cfg.Accent, tz = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.Now).TotalMinutes, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
+            SendLookTo(client, cts.Token);
+            client.Enqueue(await LayoutAsync(client.Device.Id));
+            SendMediaTo(client);
+            if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair" }) client.Enqueue(InfoBytes(kind));
+            foreach (var (lid, ldata) in _core.Football.Logos)
+                if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
+            client.Enqueue(InfoBytes("football"));
+            client.Enqueue(InfoBytes("ai"));
+            client.Enqueue(InfoBytes("f1"));
+            SendGamesTo(client, cts.Token);
+            if (ApkBytes() is { } apk) client.Enqueue(apk);
+
+            await ReceiveLoopAsync(client, cts.Token);
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException) { }
+        catch (Exception ex) { Log.Error("tablet receive", ex); }
+        finally
+        {
+            _clients.TryRemove(id, out _);
+            client.Complete();
+            cts.Cancel();
+            try { await sender; } catch { }
+            Log.Info($"tablet disconnected: {device.Name}");
+        }
+    }
+
+    private async Task ReceiveLoopAsync(Client client, CancellationToken ct)
+    {
+        var buffer = new byte[8192];
+        using var message = new MemoryStream();
+        while (client.Socket.State == WebSocketState.Open && !ct.IsCancellationRequested)
+        {
+            var result = await client.Socket.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+            if (result.MessageType == WebSocketMessageType.Close) return;
+            message.Write(buffer, 0, result.Count);
+            if (message.Length > 65536) return; // nothing a tablet sends is this big
+            if (!result.EndOfMessage) continue;
+            var bytes = message.ToArray();
+            message.SetLength(0);
+            if (result.MessageType == WebSocketMessageType.Text) Handle(client, bytes);
+        }
+    }
+
+    private void Handle(Client client, byte[] bytes)
+    {
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(bytes); }
+        catch { return; }
+        using var docScope = doc;
+        var msg = doc.RootElement;
+        if (msg.ValueKind != JsonValueKind.Object) return;
+        var type = Str(msg, "t");
+        var n = msg.TryGetProperty("n", out var nEl) && nEl.ValueKind == JsonValueKind.Number && nEl.TryGetInt64(out var nv) ? nv : 0;
+
+        switch (type)
+        {
+            case "ping":
+                if (msg.TryGetProperty("rtt", out var rttEl) && rttEl.ValueKind == JsonValueKind.Number && rttEl.TryGetInt32(out var rtt)) client.Rtt = rtt;
+                client.Enqueue(Json.Bytes(new { t = "pong", n }));
+                break;
+
+            case "run":
+                var shortcutId = Str(msg, "id") ?? "";
+                // Off the receive loop at once: the next tap is read while this one runs.
+                _ = Task.Run(() =>
+                {
+                    var err = _core.Shortcuts.Run(shortcutId);
+                    client.Enqueue(Ack(n, err));
+                });
+                break;
+
+            case "media":
+                var action = Str(msg, "a") ?? "";
+                _ = Task.Run(async () =>
+                {
+                    string? err = null;
+                    try { if (!await _core.Media.CommandAsync(action)) err = "no-player"; }
+                    catch (Exception ex) { err = ex.Message; }
+                    client.Enqueue(Ack(n, err));
+                });
+                break;
+
+            case "obs":
+                var obsAction = Str(msg, "a") ?? "";
+                var obsArgs = msg.Clone(); // the document is disposed when this method returns
+                _ = Task.Run(async () => client.Enqueue(Ack(n, await _core.Obs.CommandAsync(obsAction, obsArgs))));
+                break;
+
+            // touchpad: in order and at once, on the receive loop itself (no ack; there are dozens a second)
+            case "mouse":
+                MouseSender.Move(Int(msg, "dx") ?? 0, Int(msg, "dy") ?? 0);
+                break;
+            case "click":
+                MouseSender.Button(Str(msg, "b") ?? "left", Str(msg, "a") ?? "click");
+                break;
+            case "scroll":
+                MouseSender.Scroll(Int(msg, "dy") ?? 0, Int(msg, "dx") ?? 0);
+                break;
+            // keyboard widget: text is typed as is (any PC keyboard layout); keys and combos by name
+            case "kb":
+                var kbText = Str(msg, "s");
+                if (!string.IsNullOrEmpty(kbText)) KeyPresser.TypeString(kbText.Length > 64 ? kbText[..64] : kbText);
+                else if (Str(msg, "k") is { Length: > 0 and <= 40 } kbKey && KeyPresser.SendCombos(kbKey) is { } kbErr) Log.Warn($"keyboard: {kbErr}");
+                break;
+
+            case "appvol":
+                var appId = Str(msg, "id") ?? "";
+                var appVol = Int(msg, "v");
+                bool? appMute = Bool(msg, "mute");
+                _ = Task.Run(() =>
+                {
+                    string? err;
+                    try { err = _core.Mixer.SetApp(appId, appVol, appMute); _core.Mixer.Refresh(); }
+                    catch (Exception ex) { err = ex.Message; }
+                    client.Enqueue(Ack(n, err));
+                });
+                break;
+
+            case "mic":
+                bool? micMute = Bool(msg, "mute");
+                var micVol = Int(msg, "v");
+                var micAll = Bool(msg, "all") == true;
+                _ = Task.Run(() =>
+                {
+                    string? err;
+                    try { err = _core.Mixer.SetMic(micMute, micVol, micAll); _core.Mixer.Refresh(); }
+                    catch (Exception ex) { err = ex.Message; }
+                    client.Enqueue(Ack(n, err));
+                });
+                break;
+
+            case "power":
+                var powerAction = Str(msg, "a") ?? "";
+                if (!_core.Config.Current.AllowPower && powerAction is not ("lock" or "monitors" or "airplane")) { client.Enqueue(Ack(n, "not-allowed")); break; }
+                Log.Info($"power from {client.Device.Name}: {powerAction}");
+                _ = Task.Run(() =>
+                {
+                    client.Enqueue(Ack(n, Power.Run(powerAction)));
+                    if (powerAction == "airplane") BroadcastInfo("airplane");
+                });
+                break;
+
+            case "todo":
+                // ticked or unticked on the tablet
+                var todoId = Str(msg, "id") ?? "";
+                var done = msg.TryGetProperty("done", out var doneEl) && doneEl.ValueKind == JsonValueKind.True;
+                _core.Config.Update(c =>
+                {
+                    var item = c.Todos.FirstOrDefault(x => x.Id == todoId);
+                    if (item is not null) { item.Done = done; item.DoneAt = done ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : 0; }
+                }, notifyTablets: false);
+                BroadcastInfo("todo");
+                client.Enqueue(Ack(n, null));
+                break;
+
+            case "updcheck":
+                // "Güncellemeleri Denetle" in the tablet's About card: ask GitHub, then tell this tablet what was found
+                _ = Task.Run(async () =>
+                {
+                    try { await _core.Updates.CheckAsync(CancellationToken.None); } catch { }
+                    var st = _core.Updates.State;
+                    client.Enqueue(Json.Bytes(new { t = "updcheck", available = st.Available, latest = st.Latest, current = st.Current, error = st.Error }));
+                    if (ApkBytes() is { } apkOffer) client.Enqueue(apkOffer); // a newer tablet app on the PC: offered again
+                });
+                break;
+
+            case "photo":
+                // the photo frame asks for picture number n of its folder (or its single photo), at its own size;
+                // the path comes from the widget's settings on the PC, never from the tablet
+                var photoWidget = Str(msg, "w") ?? "";
+                var photoIndex = Math.Max(0, Int(msg, "n") ?? 0);
+                var photoSide = Math.Clamp(Int(msg, "px") ?? 1024, 240, 1600);
+                var spec = _core.Config.Current.AllPages().SelectMany(p => p.Widgets).FirstOrDefault(x => x.Id == photoWidget && x.Type == "photo");
+                _ = Task.Run(() =>
+                {
+                    var o = spec?.Opt ?? new Dictionary<string, string>();
+                    var one = o.GetValueOrDefault("mode") == "one";
+                    var files = one
+                        ? (o.GetValueOrDefault("file") is { } f && File.Exists(f) && PhotoFrame.IsPicture(f) ? [f] : new List<string>())
+                        : PhotoFrame.Pictures(o.GetValueOrDefault("folder") ?? "", o.GetValueOrDefault("shuffle") == "1");
+                    if (files.Count == 0) { client.Enqueue(Json.Bytes(new { t = "photo", w = photoWidget, n = 0, count = 0 })); return; }
+                    // an unreadable file is skipped, up to a few in a row
+                    for (int tries = 0; tries < Math.Min(5, files.Count); tries++)
+                    {
+                        var i = (photoIndex + tries) % files.Count;
+                        var jpeg = PhotoFrame.Load(files[i], photoSide);
+                        if (jpeg is null) continue;
+                        client.Enqueue(Json.Bytes(new { t = "photo", w = photoWidget, n = i, count = files.Count, data = Convert.ToBase64String(jpeg) }));
+                        return;
+                    }
+                    client.Enqueue(Json.Bytes(new { t = "photo", w = photoWidget, n = photoIndex, count = files.Count, err = "unreadable" }));
+                });
+                break;
+
+            case "screen":
+                // the screen-time card: "afk" (step away, the count starts over) or "back"
+                _core.ScreenTime.Set(Str(msg, "a") == "afk");
+                BroadcastInfo("screen");
+                client.Enqueue(Ack(n, null));
+                break;
+
+            case "kill":
+                var procName = Str(msg, "name") ?? "";
+                if (!_core.Config.Current.AllowKill) { client.Enqueue(Ack(n, "not-allowed")); break; }
+                Log.Info($"end process from {client.Device.Name}: {procName}");
+                _ = Task.Run(() => client.Enqueue(Ack(n, TaskWatch.Kill(procName))));
+                break;
+
+            case "discord":
+                var discordAction = Str(msg, "a") ?? "";
+                _ = Task.Run(async () => client.Enqueue(Ack(n, await _core.Discord.TabletCommandAsync(discordAction))));
+                break;
+
+            case "game":
+                var gameId = Str(msg, "id") ?? "";
+                _ = Task.Run(() => client.Enqueue(Ack(n, gameId.Contains(':') ? _core.StoreGames.Launch(gameId) : SteamShelf.Launch(gameId))));
+                break;
+
+            case "vol":
+                int? volume = msg.TryGetProperty("v", out var vEl) && vEl.ValueKind == JsonValueKind.Number && vEl.TryGetInt32(out var v) ? v : null;
+                bool? mute = msg.TryGetProperty("mute", out var mEl) && mEl.ValueKind is JsonValueKind.True or JsonValueKind.False ? mEl.GetBoolean() : null;
+                _ = Task.Run(() =>
+                {
+                    string? err = null;
+                    try { _core.Volume.Set(volume, mute); }
+                    catch (Exception ex) { err = ex.Message; }
+                    client.Enqueue(Ack(n, err));
+                });
+                break;
+        }
+    }
+
+    /// <summary>Icons some widgets draw that the tablet does not have built in (power buttons and the like).</summary>
+    private static readonly string[] WidgetIcons = ["lock", "desktop_access_disabled", "bedtime", "flight", "restart_alt", "power_settings_new", "pause", "play_arrow"];
+
+    private static byte[] Ack(long n, string? err) => Json.Bytes(new { t = "ack", n, ok = err is null, err });
+
+    private static int? Int(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : null;
+
+    private static bool? Bool(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
+
+    private static string? Str(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    // ------------------------------------------------------------------ broadcasts
+
+    public void BroadcastSys(SysSnapshot s)
+    {
+        if (_clients.IsEmpty) return;
+        var bytes = SysBytes(s);
+        foreach (var c in _clients.Values) c.Enqueue(bytes, droppable: true);
+    }
+
+    private static byte[] SysBytes(SysSnapshot s) => Json.Bytes(new { t = "sys", cpu = s.Cpu, ram = s.Ram, gpu = s.Gpu, net = s.Net, disks = s.Disks, uptime = s.Uptime });
+
+    public void BroadcastMedia()
+    {
+        foreach (var c in _clients.Values) SendMediaTo(c);
+    }
+
+    private void SendMediaTo(Client c)
+    {
+        var m = _core.Media.State;
+        var (vol, muted) = _core.Volume.Read();
+        if (m.ArtId is not null && _core.Media.Art is { } art && art.Id == m.ArtId && c.ArtId != art.Id)
+        {
+            c.Enqueue(Json.Bytes(new { t = "art", id = art.Id, data = art.Data }));
+            c.ArtId = art.Id;
+        }
+        // the position now (counted on from when Windows measured it, while playing): the tablet counts on from here
+        var pos = m.Pos;
+        if (m.Playing && m.PosAt > 0) pos += (DateTimeOffset.Now.ToUnixTimeMilliseconds() - m.PosAt) / 1000.0;
+        if (m.Dur > 0) pos = Math.Min(pos, m.Dur);
+        c.Enqueue(Json.Bytes(new { t = "media", has = m.Has, title = m.Title, artist = m.Artist, app = m.App, playing = m.Playing, artId = m.ArtId,
+            album = m.Album, pos = Math.Round(pos, 1), dur = Math.Round(m.Dur, 1), shuffle = m.Shuffle, vol, muted }));
+    }
+
+    public void BroadcastInfo(string kind)
+    {
+        if (_clients.IsEmpty) return;
+        var bytes = InfoBytes(kind);
+        foreach (var c in _clients.Values) c.Enqueue(bytes);
+    }
+
+    public int ClientCount => _clients.Count;
+
+    /// <summary>The music's 24 bands, to every tablet (no ack, no queue build-up: an old frame is simply replaced).</summary>
+    public void BroadcastViz(byte[] bands)
+    {
+        if (_clients.IsEmpty) return;
+        var bytes = Json.Bytes(new { t = "viz", b = Convert.ToBase64String(bands) });
+        foreach (var c in _clients.Values) c.Enqueue(bytes, droppable: true); // a slow tablet skips frames
+    }
+
+    /// <summary>A club logo is ready: to every tablet that does not have it yet.</summary>
+    /// <summary>The tablet app for this PC version (each tablet compares it with its own and offers the update).</summary>
+    private byte[]? ApkBytes() =>
+        _core.Updates.ApkVersion is { } v && _core.Updates.ApkPath is { } p && File.Exists(p)
+            ? Json.Bytes(new { t = "apk", ver = v, size = new FileInfo(p).Length })
+            : null;
+
+    public void BroadcastApk()
+    {
+        if (ApkBytes() is not { } bytes) return;
+        foreach (var c in _clients.Values) c.Enqueue(bytes);
+    }
+
+    public void BroadcastLogo(string id)
+    {
+        var data = _core.Football.Logos.FirstOrDefault(kv => kv.Key == id).Value;
+        if (data is null) return;
+        byte[]? bytes = null;
+        foreach (var c in _clients.Values)
+            if (c.CoversSent.TryAdd("fl" + id, true)) c.Enqueue(bytes ??= Json.Bytes(new { t = "flogo", id, data }));
+    }
+
+    /// <summary>The information cards. A card the user has not set up is sent as "off", so the tablet hides it.</summary>
+    private byte[] InfoBytes(string kind)
+    {
+        var cfg = _core.Config.Current;
+        switch (kind)
+        {
+            case "quota":
+                var q = _core.Claude.State;
+                return Json.Bytes(new { t = "quota", on = cfg.ClaudeUsage, signedIn = q.SignedIn, plan = q.Plan, limits = q.Limits, error = q.Error, updated = q.Updated });
+            case "weather":
+                var w = _core.Weather.State;
+                return Json.Bytes(new { t = "weather", on = w is not null, city = w?.City, temp = w?.Temp, code = w?.Code, isDay = w?.IsDay, wind = w?.Wind, days = w?.Days });
+            case "mixer":
+                return Json.Bytes(new { t = "mixer", apps = _core.Mixer.Apps });
+            case "airplane":
+                return Json.Bytes(new { t = "airplane", on = Airplane.On });
+            case "mixicons":
+                return Json.Bytes(new { t = "mixicons", icons = _core.Mixer.IconsSnapshot() });
+            case "running":
+                return Json.Bytes(new { t = "running", ids = _core.RunningNow });
+            case "todo":
+                return Json.Bytes(new { t = "todo", items = cfg.Todos });
+            case "screen":
+                return Json.Bytes(_core.ScreenTime.Message());
+            case "mic":
+                return Json.Bytes(new { t = "mic", mic = _core.Mixer.Mic });
+            case "f1":
+                var f1 = _core.F1.State;
+                return Json.Bytes(new { t = "f1", ok = f1.Ok, gp = f1.Gp, live = f1.Live, sessions = f1.Sessions, order = f1.Order, orderOf = f1.OrderOf,
+                    nextGp = f1.NextGp, nextWhen = f1.NextWhen, seasonOver = f1.SeasonOver });
+            case "ai":
+                return Json.Bytes(new { t = "ai", codex = _core.Ai.Codex, copilot = _core.Ai.Copilot });
+            case "football":
+                return Json.Bytes(new { t = "football", matches = _core.Football.Matches });
+            case "procs":
+                return Json.Bytes(new { t = "procs", list = _core.Procs.Top, canKill = cfg.AllowKill });
+            case "onair":
+                var air = _core.OnAirNow;
+                return Json.Bytes(new { t = "onair", mic = air.Mic, cam = air.Cam, micApps = air.MicApps, camApps = air.CamApps });
+            case "discord":
+                var dc = _core.Discord.State;
+                return Json.Bytes(new { t = "discord", on = cfg.Discord.Enabled, dc.Connected, dc.Authorized, dc.Mute, dc.Deaf, dc.Channel, dc.Members, dc.Error });
+            default:
+                var o = _core.Obs.State;
+                return Json.Bytes(new
+                {
+                    t = "obs", on = cfg.Obs.Enabled, o.Connected, o.Streaming, o.Recording, o.RecordPaused, o.Scene, o.Scenes,
+                    o.Replay, o.VirtualCam, o.StreamStart, o.RecordStart, sources = o.Sources ?? new List<ObsSource>(), inputs = o.Inputs ?? new List<ObsInput>(),
+                    now = DateTimeOffset.Now.ToUnixTimeMilliseconds(), // the tablet's clock may be off: timers use the difference
+                });
+        }
+    }
+
+    // ------------------------------------------------------------------ look (theme, wallpaper, font)
+
+    public void BroadcastLook()
+    {
+        foreach (var c in _clients.Values) SendLookTo(c, CancellationToken.None);
+    }
+
+    private byte[] LookBytes()
+    {
+        var l = _core.Config.Current.Look;
+        var today = _core.Weather.State?.Days.FirstOrDefault();
+        var view = _core.Look.View();
+        return Json.Bytes(new
+        {
+            t = "look", style = l.Style, cards = l.Cards, menu = l.Menu, theme = l.Theme, auto = l.Auto, lightFrom = l.LightFrom, darkFrom = l.DarkFrom,
+            sunrise = today?.Sunrise, sunset = today?.Sunset,
+            bg = l.Background, wallpaper = view?.Id, card = l.CardOpacity, font = l.Font,
+            haptics = l.Haptics, swipe = l.Swipe, cycle = l.Cycle, gap = l.Gap, tabs = l.Tabs,
+            header = new { name = l.ShowName, latency = l.ShowLatency, battery = l.ShowBattery, version = l.ShowVersion },
+            night = new { on = l.NightDim, level = l.NightLevel, from = l.NightFrom, to = l.NightTo },
+        });
+    }
+
+    /// <summary>The look first (small); the wallpaper and the font files only when this tablet does not have them yet.</summary>
+    private void SendLookTo(Client c, CancellationToken ct)
+    {
+        c.Enqueue(LookBytes());
+        var l = _core.Config.Current.Look;
+        var view = _core.Look.View();
+        if (view is { } v && c.WallpaperId != v.Id)
+        {
+            c.WallpaperId = v.Id;
+            c.Enqueue(Json.Bytes(new { t = "wallpaper", id = v.Id, data = Convert.ToBase64String(v.Jpeg) }));
+        }
+        if (l.Font != "" && c.Font != l.Font)
+        {
+            var family = l.Font;
+            c.Font = family;
+            _ = Task.Run(async () =>
+            {
+                var files = await _core.Look.FontAsync(family, ct);
+                if (files is { } f && c.Socket.State == WebSocketState.Open)
+                    c.Enqueue(Json.Bytes(new { t = "font", family, regular = Convert.ToBase64String(f.Regular), bold = Convert.ToBase64String(f.Bold) }));
+                else c.Font = null;
+            });
+        }
+    }
+
+    public void BroadcastGames()
+    {
+        foreach (var c in _clients.Values) SendGamesTo(c, CancellationToken.None);
+    }
+
+    /// <summary>The lists first (small), then each cover the tablet does not have yet, one by one in the background.</summary>
+    private void SendGamesTo(Client c, CancellationToken ct)
+    {
+        var on = _core.Config.Current.SteamGames;
+        var steam = on && _core.Steam.SteamPath is not null ? _core.Steam.Games : [];
+        var others = on ? _core.StoreGames.Games : [];
+        c.Enqueue(Json.Bytes(new
+        {
+            t = "games", on,
+            games = steam.Select(g => new { id = g.Id, name = g.Name }),
+            others = others.Select(g => new { id = g.Id, name = g.Name, store = g.Store }),
+        }));
+        if (!on) return;
+        _ = Task.Run(async () =>
+        {
+            var jobs = steam.Take(80).Select(g => (g.Id, (Func<Task<string?>>)(() => _core.Steam.CoverAsync(g.Id, ct))))
+                .Concat(others.Take(60).Select(g => (g.Id, (Func<Task<string?>>)(() => _core.StoreGames.CoverAsync(g.Id, ct)))));
+            foreach (var (id, load) in jobs)
+            {
+                if (ct.IsCancellationRequested || c.Socket.State != WebSocketState.Open) return;
+                if (!c.CoversSent.TryAdd(id, true)) continue;
+                try
+                {
+                    var data = await load();
+                    if (data is not null) c.Enqueue(Json.Bytes(new { t = "cover", id, data }));
+                }
+                catch (OperationCanceledException) { return; }
+                catch (Exception ex) { Log.Warn($"cover {id}: {ex.Message}"); }
+            }
+        });
+    }
+
+    public void BroadcastLayout()
+    {
+        lock (_layoutGate) _layouts.Clear();
+        if (_clients.IsEmpty) return;
+        _ = Task.Run(async () =>
+        {
+            var cfg = _core.Config.Current;
+            var hello = Json.Bytes(new { t = "hello", name = cfg.DisplayName, ver = Program.Version, repo = Updater.Configured ? Updater.Repo : "", accent = cfg.Accent, tz = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.Now).TotalMinutes, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+            foreach (var c in _clients.Values) { c.Enqueue(hello); c.Enqueue(await LayoutAsync(c.Device.Id)); }
+        });
+    }
+
+    private Task<byte[]> LayoutAsync(string deviceId)
+    {
+        var key = _core.Config.Current.DeviceLayouts.ContainsKey(deviceId) ? deviceId : "";
+        lock (_layoutGate) if (_layouts.TryGetValue(key, out var cached)) return Task.FromResult(cached);
+        return Task.Run(() =>
+        {
+            var cfg = _core.Config.Current;
+            var (grid, pages) = cfg.LayoutFor(key == "" ? null : key);
+            var upright = cfg.PortraitFor(key == "" ? null : key);
+            var portrait = upright is { } u ? new { grid = u.Grid, pages = u.Pages } : null;
+            var allPages = pages.Concat(upright?.Pages ?? []).ToList();
+            var shortcuts = cfg.Shortcuts
+                .Select(s => new
+                {
+                    id = s.Id, label = s.Label, color = s.Color, kind = s.Kind,
+                    // a chosen Material icon wins; otherwise the program's own icon, else one for the kind
+                    icon = s.Icon == "" ? Icons.ForShortcut(s) : null,
+                    glyph = s.Icon != "" ? s.Icon : s.Kind switch { "keys" => "keyboard", "url" => "language", "text" => "text_fields", _ => "apps" },
+                })
+                .ToList();
+            // the pages travel with the shortcuts: one message, so the tablet never draws a page with a stale list
+            // the path data of every icon the layout names (the tablet has only a few built in)
+            var names = shortcuts.Select(s => s.glyph)
+                .Concat(allPages.Select(p => p.Icon))
+                .Concat(allPages.SelectMany(p => p.Widgets).SelectMany(w => w.Opt.Where(kv => kv.Key.EndsWith("icon", StringComparison.Ordinal)).Select(kv => kv.Value)))
+                .Concat(WidgetIcons);
+            var icons = IconSet.Pick(names);
+            // portrait: the upright layout (null: the tablet stays sideways and does not turn)
+            var bytes = Json.Bytes(new { t = "layout", shortcuts, grid, pages, portrait, icons });
+            lock (_layoutGate) _layouts[key] = bytes;
+            return bytes;
+        });
+    }
+
+    // ------------------------------------------------------------------ one tablet
+
+    private sealed class Client
+    {
+        public PairedDevice Device { get; }
+        public WebSocket Socket { get; }
+        public string Address { get; }
+        public DateTimeOffset Since { get; } = DateTimeOffset.Now;
+        public int? Rtt { get; set; }
+        public string? ArtId { get; set; }
+        public ConcurrentDictionary<string, bool> CoversSent { get; } = new();
+        public string? WallpaperId { get; set; }
+        public string? Font { get; set; }
+
+        private readonly Channel<byte[]> _queue = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+
+        public Client(PairedDevice device, WebSocket socket, string address)
+        {
+            Device = device; Socket = socket; Address = address;
+        }
+
+        /// <summary>
+        /// droppable: a sys frame is skipped while two are still waiting (a newer one follows in a second).
+        /// A tablet that has stopped reading for minutes is disconnected instead of growing the queue.
+        /// </summary>
+        public void Enqueue(byte[] bytes, bool droppable = false)
+        {
+            var waiting = Volatile.Read(ref _waiting);
+            if (droppable && waiting >= 2) return;
+            if (waiting > 500) { Log.Warn($"tablet {Device.Name} stopped reading; disconnecting"); Abort(); return; }
+            if (_queue.Writer.TryWrite(bytes)) Interlocked.Increment(ref _waiting);
+        }
+
+        private int _waiting; // messages queued but not sent yet
+
+        public void Complete() => _queue.Writer.TryComplete();
+
+        public void Abort() { try { Socket.Abort(); } catch { } Complete(); }
+
+        public async Task RunSenderAsync(CancellationToken ct)
+        {
+            try
+            {
+                await foreach (var bytes in _queue.Reader.ReadAllAsync(ct))
+                {
+                    Interlocked.Decrement(ref _waiting);
+                    if (Socket.State != WebSocketState.Open) return;
+                    await Socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct);
+                }
+            }
+            catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
+        }
+    }
+}

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revive Deck</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="theme.css" id="themeCss">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14"/><polyline points="10,34 22,34 28,18 36,48 42,34 54,34"/></svg>
+    <div>
+      <h1>Revive Deck</h1>
+      <p class="sub">Eski tabletler için hızlı kontrol paneli <span class="ver" id="verTop"></span></p>
+    </div>
+  </div>
+  <nav class="views">
+    <button class="vtab on" data-view="panel"><span class="vi" data-icon="dashboard"></span>Panel</button>
+    <button class="vtab" data-view="shortcuts"><span class="vi" data-icon="apps"></span>Kısayollar</button>
+    <button class="vtab" data-view="todo"><span class="vi" data-icon="checklist"></span>Yapılacaklar</button>
+    <button class="vtab" data-view="settings"><span class="vi" data-icon="settings"></span>Ayarlar</button>
+  </nav>
+  <div class="pc">
+    <span class="dot" id="pcDot"></span>
+    <span id="pcName">…</span>
+  </div>
+</header>
+
+<div class="updbar" id="updBar" hidden>
+  <span class="updic vi" data-icon="download"></span>
+  <div class="grow">
+    <b id="updTitle">Yeni sürüm hazır</b>
+    <small id="updText">PC uygulaması güncellenir, tabletler de ardından kablosuz güncellenir.</small>
+    <div class="updprog" id="updProg" hidden><u id="updBarFill"></u></div>
+  </div>
+  <button class="btn" id="updNotes">Neler Yeni?</button>
+  <button class="btn accent" id="updGo">Güncelle</button>
+  <button class="btn ghost" id="updLater" title="Sonra">✕</button>
+</div>
+
+<main id="viewPanel">
+
+
+
+  <section class="card" id="layout">
+    <div class="head">
+      <h2>Tablet Ekranı</h2>
+      <div class="seg ed-orient" id="edOrient">
+        <button type="button" data-o="landscape" class="on" title="Tablet yatay tutulduğunda"><span class="oi land"></span>Yatay</button>
+        <button type="button" data-o="portrait" title="Tablet dikey tutulduğunda"><span class="oi port"></span>Dikey</button>
+      </div>
+      <div class="ed-device">
+        <label class="inline">Cihaz <select id="edDevice"><option value="">Tüm cihazlar (ortak düzen)</option></select></label>
+        <button class="btn ghost" id="edOwn" hidden></button>
+      </div>
+      <span class="muted" id="edSaved"></span>
+    </div>
+    <p class="muted" id="edDeviceNote" hidden></p>
+    <div class="ed-portrait" id="edPortraitBar" hidden>
+      <p class="muted" id="edPortraitNote"></p>
+      <button class="btn" id="edPortraitOn"></button>
+    </div>
+    <div class="ed-bar">
+      <div class="ed-tabs" id="edTabs"></div>
+      <button class="btn" id="edAddPage">+ Sayfa</button>
+      <button class="btn ghost" id="edLeft" title="Sayfayı sola taşı">◀</button>
+      <button class="btn ghost" id="edRight" title="Sayfayı sağa taşı">▶</button>
+      <button class="btn danger" id="edDelPage">Sayfayı Sil</button>
+      <span class="grow"></span>
+      <label class="inline">Izgara
+        <select id="edCols"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select>
+        ×
+        <select id="edRows"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select>
+      </label>
+      <button class="btn ghost" id="edReset">Varsayılana Dön</button>
+    </div>
+    <div class="pageedit" id="edPageEdit" hidden>
+      <div class="row">
+        <label class="grow">Sayfanın adı <input id="edPageName" maxlength="24"></label>
+        <button class="btn ghost" id="edPageDone">Tamam</button>
+      </div>
+      <div class="iconpick wide" id="edIconPick"></div>
+    </div>
+    <div class="ed-main">
+      <div class="ed-canvas" id="edCanvas"></div>
+      <div class="ed-side">
+        <h3>Widget Ekle</h3>
+        <div class="ed-palette" id="edPalette"></div>
+      </div>
+    </div>
+    <div class="ed-inspector" id="edInspector"></div>
+  </section>
+
+
+  <div id="svcHolder" hidden>
+    <div class="acc">
+      <details class="svc" data-widgets="quota">
+        <summary><span>Claude Kullanım Limitleri</span><span class="pill" id="cPill"></span></summary>
+        <div class="svc-body">
+          <label class="check"><input type="checkbox" id="cEnabled"> Açık</label>
+          <p class="muted" id="cStatus"></p>
+        </div>
+      </details>
+      <details class="svc" data-widgets="weather forecast sun">
+        <summary><span>Hava Durumu</span><span class="pill" id="wPill"></span></summary>
+        <div class="svc-body">
+          <label>Yer (şehir, ilçe ya da mahalle)
+            <div class="place">
+              <input id="wCity" maxlength="60" autocomplete="off" placeholder="ör. Buca, İzmir">
+              <div class="place-list" id="wPlaces" hidden></div>
+            </div>
+          </label>
+          <p class="muted" id="wStatus"></p>
+        </div>
+      </details>
+      <details class="svc" data-widgets="games">
+        <summary><span>Oyunlar (Steam ve Diğerleri)</span><span class="pill" id="sPill"></span></summary>
+        <div class="svc-body">
+          <label class="check"><input type="checkbox" id="sEnabled"> Açık</label>
+          <p class="muted" id="sStatus"></p>
+        </div>
+      </details>
+      <details class="svc" data-widgets="discord">
+        <summary><span>Discord</span><span class="pill" id="dPill"></span></summary>
+        <div class="svc-body">
+          <label class="check"><input type="checkbox" id="dEnabled"> Açık (mikrofon, kulaklık, ses kanalı)</label>
+          <div id="dFields" class="form">
+            <ol class="muted steps">
+              <li><a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a> → <b>New Application</b> (ad: Revive Deck).</li>
+              <li><b>OAuth2</b> sayfasında <b>Redirects</b> → <code>http://localhost</code> ekle, kaydet.</li>
+              <li>Aynı sayfadaki <b>Client ID</b> ve <b>Client Secret</b>'ı (Reset Secret) aşağıya yapıştır.</li>
+              <li>Kaydet'e bas, Discord'da çıkan izin penceresinde <b>Yetkilendir</b> de.</li>
+            </ol>
+            <div class="row">
+              <input id="dId" placeholder="Client ID" style="flex:1">
+              <input id="dSecret" type="password" placeholder="Client Secret" style="flex:1">
+              <button class="btn" id="dSave">Kaydet</button>
+            </div>
+          </div>
+          <p class="muted" id="dStatus"></p>
+        </div>
+      </details>
+      <details class="svc" data-widgets="obs obs-replay obs-sources obs-mixer onair">
+        <summary><span>OBS Studio</span><span class="pill" id="oPill"></span></summary>
+        <div class="svc-body">
+          <label class="check"><input type="checkbox" id="oEnabled"> Açık</label>
+          <div class="row" id="oFields">
+            <input id="oHost" placeholder="127.0.0.1" style="width:140px">
+            <input id="oPort" type="number" placeholder="4455" style="width:90px">
+            <input id="oPass" type="password" placeholder="Parola" style="flex:1">
+            <button class="btn" id="oSave">Kaydet</button>
+          </div>
+          <p class="muted" id="oStatus">OBS → Araçlar → WebSocket Sunucu Ayarları → “WebSocket sunucusunu etkinleştir”. Parolayı oradan kopyala.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+  </main>
+
+<main id="viewShortcuts" hidden>
+  <section class="card" id="shortcuts">
+    <div class="head">
+      <h2>Kısayollar</h2>
+      <button class="btn accent" id="addShortcut">+ Kısayol Ekle</button>
+    </div>
+    <p class="muted">Tabletteki düğmeler, tablette göründükleri gibi. Sırayı oklarla değiştir, düzenlemek için bir kısayola tıkla. Değişiklikler tablete anında gider.</p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+</main>
+
+<main id="viewTodo" hidden>
+  <section class="card" id="todo">
+    <div class="head">
+      <h2>Yapılacaklar</h2>
+      <span class="muted" id="todoCount"></span>
+    </div>
+    <p class="muted">Her satır bir iş. Tablete "Yapılacaklar" widget'ını ekle; işi bitirince tablette dokun, üstü çizilir.</p>
+    <form class="todo-add" id="todoForm">
+      <input id="todoText" maxlength="200" placeholder="Yeni iş ekle… (Enter)" autocomplete="off">
+      <button class="btn accent" type="submit"><span class="vi" data-icon="add"></span>Ekle</button>
+    </form>
+    <ul class="todo-list" id="todoList"></ul>
+    <div class="row end"><button class="btn ghost" id="todoClear" hidden><span class="vi" data-icon="delete_sweep"></span>Bitenleri Temizle</button></div>
+  </section>
+</main>
+
+<main id="viewSettings" hidden>
+  <section class="card settings">
+    <div class="stabs" id="stabs">
+      <button class="on" data-s="general"><span class="vi" data-icon="tune"></span>Genel</button>
+      <button data-s="devices"><span class="vi" data-icon="devices"></span>Cihazlar</button>
+      <button data-s="look"><span class="vi" data-icon="palette"></span>Görünüm</button>
+      <button data-s="tablet"><span class="vi" data-icon="tablet_android"></span>Tablet</button>
+      <button data-s="backup"><span class="vi" data-icon="save"></span>Yedekleme</button>
+    </div>
+
+    <div class="spane" data-pane="devices" hidden>
+      <div id="pair">
+    <div class="head">
+      <h3>Eşleşmiş Cihazlar</h3>
+      <button class="btn accent" id="pairBtn">+ Cihaz Eşleştir</button>
+    </div>
+    <div class="pairbox" id="pairBox" hidden>
+      <p>Tablette <b>Revive Deck</b> uygulamasını aç, bu bilgisayarı seç ve kodu gir:</p>
+      <div class="code" id="pairCode">------</div>
+      <p class="muted"><span id="pairLeft"></span> · Adresler: <span id="pairAddr"></span></p>
+      <button class="btn ghost" id="pairCancel">Vazgeç</button>
+    </div>
+    <ul class="devices" id="devices"></ul>
+    <p class="muted empty" id="noDevices">Henüz eşleşmiş cihaz yok.</p>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="general">
+      <div class="form">
+        <label>Bilgisayarın tablette görünen adı
+          <input id="setName" maxlength="40" placeholder="Bilgisayar adı">
+        </label>
+        <label class="check"><input type="checkbox" id="setAuto"> Windows açılınca başlat</label>
+        <label class="check" data-widgets="power"><input type="checkbox" id="setPower"> Tabletten uyku / yeniden başlatma / kapatma (1 sn basılı tutarak)</label>
+        <label class="check" data-widgets="procs"><input type="checkbox" id="setKill"> Tabletten uygulama kapatma (İşlemler widget'ı)</label>
+        <div class="row">
+          <button class="btn" id="fwBtn">Güvenlik Duvarı İzni Ver</button>
+          <span class="muted">Tablet bağlanamıyorsa bir kez tıkla (yönetici onayı ister).</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="look" hidden>
+      <div class="sgrid look">
+        <div class="sblock wide">
+          <h3>Tema</h3>
+          <div class="styles" id="lStyle"></div>
+          <p class="muted">Tablet ve bu ayar sayfası seçilen temayla görünür. Klasik dışındaki temalarda kartlar camdır; logo, ikonlar, düğmeler ve widget'lar temanın kendi renklerini alır. Onyx simsiyahtır (OLED ekranda pikseller kapalı kalır).</p>
+          <div class="fld"><span>Kartlar</span><div class="seg" id="lCards"></div></div>
+          <p class="muted">Düz: köşesiz (saatler, düğmeler ve kapaklar dahil), kartlar bitişik ve aralarında ince çizgiler. Cam yalnızca Klasik temada seçilebilir.</p>
+          <p class="muted" id="accentNote" hidden>Vurgu rengi yalnızca Klasik temada kullanılır.</p>
+        </div>
+        <div class="sblock">
+          <h3>Mod</h3>
+          <div class="seg" id="lTheme"></div>
+          <div id="lAutoBox" hidden>
+            <div class="seg" id="lAuto"></div>
+            <div class="row" id="lTimes">
+              <label>Açık mod başlar <input type="time" id="lLight"></label>
+              <label>Koyu mod başlar <input type="time" id="lDark"></label>
+            </div>
+            <p class="muted" id="lSunNote" hidden>Gün doğumu ve batımı, hava durumu yerine göre hesaplanır.</p>
+          </div>
+        </div>
+        <div class="sblock">
+          <h3>Arka Plan Rengi</h3>
+          <div class="crow" id="lBg"></div>
+          <p class="muted">Duvar kağıdı varsa onun altında kalır.</p>
+        </div>
+        <div class="sblock">
+          <h3>Yazı Tipi</h3>
+          <select id="lFont"></select>
+          <p class="fontprev" id="lFontPrev">Revive Deck · Ğüşıöç ĞÜŞİÖÇ 12:45</p>
+          <p class="muted">Google Fonts, Türkçe karakterli.</p>
+        </div>
+        <div class="sblock wide" id="accentBlock">
+          <h3>Vurgu Rengi</h3>
+          <div class="swatches" id="accentSwatches"></div>
+          <label class="check"><input type="checkbox" id="lWallAccent"> Duvar kağıdından otomatik al</label>
+        </div>
+        <div class="sblock wide">
+          <h3>Duvar Kağıdı</h3>
+          <div class="wall">
+            <div class="wallprev" id="lWallPrev"><span class="muted">Duvar kağıdı yok</span></div>
+            <div class="wallctl">
+              <div class="row">
+                <label class="btn accent filebtn">Resim Seç<input type="file" id="lWallFile" accept="image/*"></label>
+                <button class="btn ghost" id="lWallDel">Kaldır</button>
+              </div>
+              <label>Karartma <span class="muted" id="lDimV"></span><input type="range" id="lDim" min="0" max="90" step="5"></label>
+              <label>Bulanıklık <span class="muted" id="lBlurV"></span><input type="range" id="lBlur" min="0" max="20" step="1"></label>
+              <label>Kartların saydamlığı <span class="muted" id="lCardV"></span><input type="range" id="lCard" min="30" max="100" step="5"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="tablet" hidden>
+      <div class="sgrid">
+        <div class="sblock">
+          <h3>Dokunma</h3>
+          <label class="check"><input type="checkbox" id="tHaptics"> Dokununca titreşim</label>
+          <label class="check"><input type="checkbox" id="tSwipe"> Sayfalar arasında kaydırarak geçiş</label>
+          <div class="fld"><span>Otomatik Sayfa Geçişi</span><div class="seg" id="tCycle"></div></div>
+          <p class="muted">Sayfalar seçilen sürede bir kendiliğinden değişir. Tablete dokununca geçiş o süre kadar bekler. En kısa süre 15 saniye.</p>
+        </div>
+        <div class="sblock">
+          <h3>Yerleşim</h3>
+          <div class="fld"><span>Widget Aralığı</span><div class="seg" id="tGap"></div></div>
+          <div class="fld"><span>Sayfa Menüsü</span><div class="seg" id="tMenu"></div></div>
+          <p class="muted">Gizli: menü ve üst bilgi görünmez, ekranın tamamı widget'ların. Sayfalar parmakla kaydırılarak değişir, altta sayfanın adı kısa süre görünür. Menü için boş bir yere basılı tut.</p>
+          <div class="fld"><span>Sayfa Sekmeleri</span><div class="seg" id="tTabs"></div></div>
+          <p class="muted">Sadece ikon: üstte/altta küçük ikon sekmeleri; solda/sağda dar bir çubuk, üstünde sadece logo.</p>
+        </div>
+        <div class="sblock">
+          <h3>Üst Bilgi</h3>
+          <label class="check"><input type="checkbox" id="tName"> Bilgisayarın adı</label>
+          <label class="check"><input type="checkbox" id="tLatency"> Bağlantı gecikmesi (ms)</label>
+          <label class="check"><input type="checkbox" id="tBattery"> Tabletin pili</label>
+        </div>
+        <div class="sblock">
+          <h3>Gece Karartma</h3>
+          <label class="check"><input type="checkbox" id="tNight"> Gece ekranı kıs</label>
+          <div class="row">
+            <label>Başlangıç <input type="time" id="tNightFrom"></label>
+            <label>Bitiş <input type="time" id="tNightTo"></label>
+          </div>
+          <label>Parlaklık <span class="muted" id="tNightV"></span><input type="range" id="tNightLevel" min="5" max="100" step="5"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="backup" hidden>
+      <div class="sgrid backup">
+        <div class="sblock">
+          <h3>Dışa Aktar</h3>
+          <p class="muted">Kısayollar, sayfalar, widget ayarları, görünüm ve bilgi kartlarının ayarları bir dosyaya kaydedilir. Eşleşmiş tabletler ve şifreler dosyaya girmez.</p>
+          <a class="btn accent bk" id="bExport" href="/api/export" download><span class="vi" data-icon="download"></span>Ayarları İndir</a>
+        </div>
+        <div class="sblock">
+          <h3>İçe Aktar</h3>
+          <p class="muted">Daha önce indirdiğin dosyayı seç. Şu anki kısayollar, sayfalar ve görünüm dosyadakilerle değişir.</p>
+          <label class="btn filebtn bk"><span class="vi" data-icon="upload"></span>Ayarları Yükle<input type="file" id="bImport" accept=".json,application/json"></label>
+        </div>
+        <div class="sblock">
+          <h3>Görünümü Sıfırla</h3>
+          <p class="muted">Tema, renkler, yazı tipi ve tablet ayarları ilk hâline döner. Kısayollar ve sayfalar kalır.</p>
+          <button class="btn danger bk" id="bResetLook"><span class="vi" data-icon="restart_alt"></span>Görünümü Sıfırla</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><span id="ver"></span> · <a href="#" id="updCheck">Güncellemeleri Denetle</a> · <a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">GitHub</a></footer>
+
+<dialog id="editor">
+  <form method="dialog" id="editForm">
+    <h3 id="editTitle">Kısayol</h3>
+    <label>Ad <input id="eLabel" maxlength="30" required></label>
+    <label>Ne yapsın?
+      <select id="eKind">
+        <option value="app">Program aç</option>
+        <option value="url">Web sayfası aç</option>
+        <option value="keys">Tuş kombinasyonu bas</option>
+        <option value="text">Metin yaz</option>
+      </select>
+    </label>
+    <div id="eAppPick" class="pick">
+      <input id="eSearch" placeholder="Başlat menüsünde ara…">
+      <ul id="eApps"></ul>
+    </div>
+    <label><span id="eTargetLabel">Program</span> <input id="eTarget"></label>
+    <label id="eArgsRow">Parametreler (isteğe bağlı) <input id="eArgs"></label>
+    <p class="muted hint" id="eHint"></p>
+    <label>Renk <div class="swatches" id="eColors"></div></label>
+    <label>İkon (Otomatik: programın kendi ikonu)
+      <div class="iconpick" id="eIcons"></div>
+    </label>
+    <div class="row end">
+      <button type="button" class="btn danger" id="eDelete">Sil</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="eTest">Dene</button>
+      <button type="button" class="btn ghost" id="eCancel">Vazgeç</button>
+      <button type="submit" class="btn accent" id="eSave">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="fsDialog" class="fsdlg">
+  <div class="fs-head">
+    <div class="fs-title"><span class="fs-ic" id="fsIcon"></span><h3 id="fsTitle">Klasör Seç</h3></div>
+    <button type="button" class="fs-x" id="fsClose" title="Kapat"></button>
+  </div>
+  <div class="fs-path"><button type="button" class="btn" id="fsUp" title="Üst klasör"></button><span id="fsPath"></span></div>
+  <div class="fs-list" id="fsList"></div>
+  <div class="fs-foot">
+    <span class="muted" id="fsInfo"></span>
+    <div class="fs-btns"><button type="button" class="btn" id="fsCancel">Vazgeç</button><button type="button" class="btn accent" id="fsOk">Bu Klasörü Seç</button></div>
+  </div>
+</dialog>
+
+<dialog id="uiDialog" class="uidlg">
+  <form method="dialog">
+    <div class="uidlg-ic" id="uiIcon"></div>
+    <h3 id="uiTitle"></h3>
+    <p id="uiText"></p>
+    <div class="uidlg-btns">
+      <button class="btn" value="no" id="uiNo">Vazgeç</button>
+      <button class="btn accent" value="yes" id="uiYes">Tamam</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="updNotesBox">
+  <form method="dialog">
+    <h3 id="updNotesTitle">Neler Yeni?</h3>
+    <pre id="updNotesText"></pre>
+    <div class="row end"><button class="btn accent">Tamam</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+<script src="editor.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>
