@@ -2,6 +2,20 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.23] - 2026-12-15
+
+### Changed
+- **Digital clock faces** fill their card: the digits take about 62 % of the height (70 % without a date line) and up
+  to 88 % of the width, and the time and date block is centred by the digits' real ink, so the space above and
+  below is equal. This covers Sade, StandBy, Üst Üste, Gösterge, Neon, İkili and Kapsül; Flip and LCD are unchanged.
+- Sade is drawn like the other faces now (its alignment, size, seconds and date settings still apply); on a wide,
+  short card the date sits beside the time.
+- Üst Üste shows hours and minutes side by side on cards too short to stack them; İkili centres its date column and
+  time together; Kapsül's capsule grows with the card.
+
+### Fixed
+- Kapsül's capsule turned a pale, washed-out colour in styles with see-through cards (for example Venice).
+
 ## [0.9.22] - 2026-12-15
 
 ### Fixed

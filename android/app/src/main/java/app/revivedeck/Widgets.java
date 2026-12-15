@@ -207,9 +207,12 @@ final class Widgets {
             showDate = on("date", true);
             hours = opt("hours"); // "", "24" or "12"
             String style = opt("style");
-            if (java.util.Arrays.asList("flip", "standby", "stack", "lcd", "dash", "neon", "duo", "pill").contains(style)) {
-                // a designed face instead of the plain texts
+            if (java.util.Arrays.asList("", "flip", "standby", "stack", "lcd", "dash", "neon", "duo", "pill").contains(style)) {
+                // every face is drawn to fill the card ("" is the plain one: alignment, size and date apply)
                 face = new Faces.Digital(c(), style);
+                face.gravity = align(Gravity.LEFT);
+                face.scale = "s".equals(opt("size")) ? 0.78f : "l".equals(opt("size")) ? 1f : 0.9f;
+                face.showDate = showDate;
                 face.ink = ink;
                 face.seconds = seconds;
                 // flip and lcd draw their own cards / panel: no frame around them (as the designed analog dials)

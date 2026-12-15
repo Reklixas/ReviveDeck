@@ -76,31 +76,135 @@ final class Faces {
             else if ("neon".equals(style)) neon(c, w, ht, hh, mm, t);
             else if ("duo".equals(style)) duo(c, w, ht, hh, mm, t);
             else if ("pill".equals(style)) pill(c, w, ht, hh, mm, t);
-            else standby(c, w, ht, hh, mm, t);
+            else if ("standby".equals(style)) standby(c, w, ht, hh, mm, t);
+            else plain(c, w, ht, hh, mm, t);
         }
 
         private String day(String pattern) {
             return new SimpleDateFormat(pattern, Locale.getDefault()).format(new Date());
         }
 
+        /** Visible height of {@code text} at the paint's current size (its ink, not the font's line box). */
+        private final android.graphics.Rect tb = new android.graphics.Rect();
+        private float inkH(Paint q, String text) {
+            q.getTextBounds(text, 0, text.length(), tb);
+            return Math.max(1, tb.height());
+        }
+        /** Distance from the top of {@code text}'s ink to its baseline at the paint's current size. */
+        private float inkTop(Paint q, String text) {
+            q.getTextBounds(text, 0, text.length(), tb);
+            return -tb.top;
+        }
+        /** Biggest size at which the ink of {@code text} fits in w × h. */
+        private float fitInk(Paint q, String text, float w, float h) {
+            q.setTextSize(100);
+            float tw = Math.max(1, q.measureText(text));
+            return Math.min(100 * w / tw, 100 * h / inkH(q, text));
+        }
+        /** Draws {@code text} centred on cx with the top of its ink at y. */
+        private void drawTop(Canvas c, Paint q, String text, float cx, float y) {
+            q.setTextAlign(Paint.Align.CENTER);
+            c.drawText(text, cx, y + inkTop(q, text), q);
+        }
+
+        /**
+         * The time size for a face with the time over a smaller line: the digits fill about 62 % of the height
+         * (70 % without the line) and at most 88 % of the width, and shrink if time, gap, extra and line together
+         * would leave less than 5 % above and below. Returns {time size, line size}; leaves the paints at them.
+         */
+        private float[] sizes(Paint tp, String time, Paint lp, String line, float w, float h, float lineRatio, float extra, float scale) {
+            boolean has = line != null && line.length() > 0;
+            float s = fitInk(tp, time, w * 0.88f, h * (has ? 0.62f : 0.70f) * scale);
+            float ls = 0;
+            for (int i = 0; i < 2; i++) {
+                tp.setTextSize(s);
+                float total = inkH(tp, time) + extra * s;
+                if (has) {
+                    ls = Math.max(Ui.dp(9), s * lineRatio);
+                    lp.setTextSize(100);
+                    ls = Math.min(ls, 100 * w * 0.9f / Math.max(1, lp.measureText(line)));
+                    lp.setTextSize(ls);
+                    total += s * 0.14f + inkH(lp, line);
+                }
+                if (total <= h * 0.9f) break;
+                s *= h * 0.9f / total;
+            }
+            tp.setTextSize(s);
+            if (has) lp.setTextSize(ls);
+            return new float[] {s, ls};
+        }
+
+        /** Top of a block of the given height centred in h. */
+        private static float topOf(float h, float block) { return (h - block) / 2; }
+
+        // plain: the user's alignment, size, seconds and date
+        int gravity = android.view.Gravity.LEFT;
+        float scale = 1f;
+        boolean showDate = true;
+
+        /** "": plain text, the time and the date under it (beside it on a wide, short card), aligned as chosen. */
+        private void plain(Canvas c, float w, float h, String hh, String mm, Calendar t) {
+            String time = hh + ":" + mm + (seconds ? String.format(Locale.US, ":%02d", t.get(Calendar.SECOND)) : "");
+            String d = showDate ? cap(day("EEEE, d MMMM")) : "";
+            p.setTypeface(Ui.bold);
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+            s.setTypeface(Ui.regular);
+            s.setColor(Ui.alpha(ink, 0.62f));
+            p.setColor(ink);
+            boolean side = showDate && w > h * 4f;
+            if (side) {
+                // time on the left at 66 % of the height, the date in the rest of the width
+                float size = fitInk(p, time, w * 0.58f, h * 0.66f * scale);
+                p.setTextSize(size);
+                float tw = p.measureText(time), gap = size * 0.3f;
+                s.setTextSize(Math.max(Ui.dp(10), size * 0.3f));
+                float room = w - tw - gap;
+                if (s.measureText(d) > room) s.setTextSize(Math.max(Ui.dp(9), s.getTextSize() * room / Math.max(1, s.measureText(d))));
+                float dw = Math.min(room, s.measureText(d)), x = alignX(w, tw + gap + dw);
+                p.setTextAlign(Paint.Align.LEFT);
+                s.setTextAlign(Paint.Align.LEFT);
+                float th = inkH(p, time), y = topOf(h, th);
+                c.drawText(time, x, y + inkTop(p, time), p);
+                c.drawText(Ui.fit(s, d, room), x + tw + gap, y + th / 2 + inkH(s, d) / 2, s);
+            } else {
+                float[] z = sizes(p, time, s, d, w, h, 0.2f, 0, scale);
+                float th = inkH(p, time), dh = d.length() > 0 ? inkH(s, d) : 0, gap = d.length() > 0 ? z[0] * 0.14f : 0;
+                float y = topOf(h, th + gap + dh);
+                p.setTextAlign(Paint.Align.LEFT);
+                s.setTextAlign(Paint.Align.LEFT);
+                c.drawText(time, alignX(w, p.measureText(time)), y + inkTop(p, time), p);
+                if (dh > 0) c.drawText(d, alignX(w, s.measureText(d)), y + th + gap + inkTop(s, d), s);
+            }
+            p.setTypeface(condensed());
+        }
+
+        private float alignX(float w, float tw) {
+            if (gravity == android.view.Gravity.RIGHT) return w - tw;
+            if (gravity == android.view.Gravity.CENTER_HORIZONTAL) return (w - tw) / 2;
+            return 0;
+        }
+
+        private static String cap(String s) { return s.length() > 0 ? Character.toUpperCase(s.charAt(0)) + s.substring(1) : s; }
+
         /** "dash": a car dashboard: thin wide digits, a hairline and the date in small spaced capitals. */
         private void dash(Canvas c, float w, float h, String hh, String mm, Calendar t) {
             String time = hh + ":" + mm;
             p.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-            float size = fit(p, time, w * 0.86f, h * 0.5f);
-            p.setTextSize(size);
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+            s.setTypeface(Ui.regular);
+            String d = spaced(day("EEE d MMM").toUpperCase(Locale.getDefault()).replace(".", "")) + (temp.isEmpty() ? "" : "   " + temp);
+            // the hairline sits in the gap between time and date: it costs 0.1 of the time size
+            float[] z = sizes(p, time, s, d, w, h, 0.17f, 0.1f, 1f);
+            float th = inkH(p, time), dh = inkH(s, d), gap = z[0] * 0.12f;
+            float y = topOf(h, th + gap * 2 + dh);
             p.setColor(ink);
-            float cy = h * 0.44f;
-            centred(c, p, time, w / 2, cy);
-            float lw = Math.min(w * 0.5f, p.measureText(time) * 0.8f), ly = cy + size * 0.48f;
+            drawTop(c, p, time, w / 2, y);
+            float lw = Math.min(w * 0.6f, p.measureText(time) * 0.8f), ly = y + th + gap;
             p.setStrokeWidth(Math.max(1, Ui.dp(1)));
             p.setColor(Ui.alpha(Ui.accent, 0.9f));
             c.drawLine(w / 2 - lw / 2, ly, w / 2 + lw / 2, ly, p);
-            p.setTypeface(Ui.regular);
-            p.setTextSize(Math.max(Ui.dp(10), Math.min(size * 0.17f, h * 0.1f)));
-            p.setColor(Ui.alpha(ink, 0.6f));
-            String d = spaced(day("EEE d MMM").toUpperCase(Locale.getDefault()).replace(".", ""));
-            centred(c, p, d + (temp.isEmpty() ? "" : "   " + temp), w / 2, ly + p.getTextSize() * 1.4f);
+            s.setColor(Ui.alpha(ink, 0.6f));
+            drawTop(c, s, d, w / 2, ly + gap);
             p.setTypeface(condensed());
         }
 
@@ -114,81 +218,110 @@ final class Faces {
         private void neon(Canvas c, float w, float h, String hh, String mm, Calendar t) {
             String time = hh + ":" + mm;
             p.setTypeface(Ui.bold);
-            float size = fit(p, time, w * 0.84f, h * 0.56f);
-            p.setTextSize(size);
-            float cy = h * 0.46f;
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+            s.setTypeface(Ui.regular);
+            String d = cap(day("EEEE, d MMMM"));
+            float[] z = sizes(p, time, s, d, w, h, 0.16f, 0.2f, 1f);
+            float size = z[0], th = inkH(p, time), dh = inkH(s, d), gap = size * 0.1f, bh = Math.max(Ui.dp(3), size * 0.05f);
+            float y = topOf(h, th + gap + bh + gap + dh);
             int a = Ui.accent, b = Ui.mix(a, 0xFFFFFFFF, 0.55f);
             p.setColor(0xFFFFFFFF);
-            p.setShader(new LinearGradient(0, cy - size / 2, 0, cy + size / 2, b, a, Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(0, y, 0, y + th, b, a, Shader.TileMode.CLAMP));
             p.setShadowLayer(size * 0.18f, 0, 0, Ui.alpha(a, 0.55f));
-            centred(c, p, time, w / 2, cy);
+            drawTop(c, p, time, w / 2, y);
             p.clearShadowLayer();
             p.setShader(null);
             // the minute's progress
-            float bw = Math.min(w * 0.6f, p.measureText(time)), by = cy + size * 0.55f, bh = Math.max(Ui.dp(3), size * 0.05f);
+            float bw = Math.min(w * 0.6f, p.measureText(time)), by = y + th + gap;
             r.set(w / 2 - bw / 2, by, w / 2 + bw / 2, by + bh);
             p.setColor(Ui.alpha(a, 0.18f));
             c.drawRoundRect(r, bh / 2, bh / 2, p);
             r.right = r.left + bw * (t.get(Calendar.SECOND) + 1) / 60f;
             p.setColor(a);
             c.drawRoundRect(r, bh / 2, bh / 2, p);
-            p.setTypeface(Ui.regular);
-            p.setTextSize(Math.max(Ui.dp(10), Math.min(size * 0.16f, h * 0.1f)));
-            p.setColor(Ui.alpha(ink, 0.65f));
-            centred(c, p, day("EEEE, d MMMM"), w / 2, by + bh + p.getTextSize() * 1.2f);
+            s.setColor(Ui.alpha(ink, 0.65f));
+            drawTop(c, s, d, w / 2, by + bh + gap);
             p.setTypeface(condensed());
         }
 
         /** "duo": the hour bold in the text colour, the minutes light in the accent colour; the day and date on the left. */
         private void duo(Canvas c, float w, float h, String hh, String mm, Calendar t) {
             boolean wide = w > h * 1.6f;
-            float left = wide ? w * 0.36f : 0;
             p.setTypeface(Ui.bold);
-            String both = hh + mm;
-            float size = fit(p, both + " ", (w - left) * 0.92f, wide ? h * 0.7f : h * 0.56f);
-            p.setTextSize(size);
-            float hw = p.measureText(hh);
             Paint thin = new Paint(p);
             thin.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-            float mw = thin.measureText(mm), gap = size * 0.12f;
-            float x = left + ((w - left) - hw - gap - mw) / 2, base = (wide ? h / 2 : h * 0.42f) + size * 0.36f;
-            p.setTextAlign(Paint.Align.LEFT);
-            thin.setTextAlign(Paint.Align.LEFT);
-            p.setColor(ink);
-            c.drawText(hh, x, base, p);
-            thin.setColor(Ui.accent);
-            c.drawText(mm, x + hw + gap, base, thin);
-            p.setTypeface(Ui.bold);
-            float ts = Math.max(Ui.dp(11), Math.min(h * 0.13f, size * 0.22f));
-            p.setTextSize(ts);
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+            s.setTypeface(Ui.bold);
+            String dayName = cap(day("EEEE")), date = day("d MMMM");
             if (wide) {
-                p.setColor(Ui.accent);
-                c.drawText(day("EEEE"), Ui.dp(4), h / 2 - ts * 0.2f, p);
-                p.setTypeface(Ui.regular);
-                p.setColor(Ui.alpha(ink, 0.7f));
-                c.drawText(day("d MMMM"), Ui.dp(4), h / 2 + ts * 1.1f, p);
+                // the date column takes what its text needs (between 28 and 40 % of the width), the time the rest
+                float ts = Math.max(Ui.dp(11), h * 0.17f);
+                s.setTextSize(ts);
+                // the date column (at most 36 % of the width) and the time are centred together as one group
+                float need = Math.max(s.measureText(dayName), s.measureText(date));
+                if (need > w * 0.36f) { ts *= w * 0.36f / need; s.setTextSize(ts); need = w * 0.36f; }
+                float sep = ts * 1.2f, tw = w * 0.94f - need - sep;
+                float size = Math.min(fitInk(p, hh + mm + " ", tw, h * 0.68f), fitInk(thin, hh + mm + " ", tw, h * 0.68f));
+                p.setTextSize(size);
+                thin.setTextSize(size);
+                float hw = p.measureText(hh), mw = thin.measureText(mm), gap = size * 0.12f;
+                float th = inkH(p, hh + mm), y = topOf(h, th);
+                float left = (w - need - sep - hw - gap - mw) / 2;
+                float x = left + need + sep;
+                p.setTextAlign(Paint.Align.LEFT);
+                thin.setTextAlign(Paint.Align.LEFT);
+                p.setColor(ink);
+                c.drawText(hh, x, y + inkTop(p, hh + mm), p);
+                thin.setColor(Ui.accent);
+                c.drawText(mm, x + hw + gap, y + inkTop(p, hh + mm), thin);
+                // day over date, the pair centred on the middle
+                s.setTextAlign(Paint.Align.LEFT);
+                Paint s2 = new Paint(s);
+                s2.setTypeface(Ui.regular);
+                float h1 = inkH(s, dayName), h2 = inkH(s2, date), lg = ts * 0.35f, yy = topOf(h, h1 + lg + h2);
+                s.setColor(Ui.accent);
+                c.drawText(dayName, left, yy + inkTop(s, dayName), s);
+                s2.setColor(Ui.alpha(ink, 0.7f));
+                c.drawText(date, left, yy + h1 + lg + inkTop(s2, date), s2);
             } else {
-                p.setColor(Ui.alpha(ink, 0.7f));
-                centred(c, p, day("EEEE, d MMMM"), w / 2, base + ts * 1.5f);
+                String d = dayName + ", " + date;
+                s.setTypeface(Ui.regular);
+                float[] z = sizes(p, hh + mm + " ", s, d, w, h, 0.2f, 0, 1f);
+                thin.setTextSize(z[0]);
+                float hw = p.measureText(hh), mw = thin.measureText(mm), gap = z[0] * 0.12f;
+                float th = inkH(p, hh + mm), dh = inkH(s, d), lg = z[0] * 0.14f, y = topOf(h, th + lg + dh);
+                float x = (w - hw - gap - mw) / 2;
+                p.setTextAlign(Paint.Align.LEFT);
+                thin.setTextAlign(Paint.Align.LEFT);
+                p.setColor(ink);
+                c.drawText(hh, x, y + inkTop(p, hh + mm), p);
+                thin.setColor(Ui.accent);
+                c.drawText(mm, x + hw + gap, y + inkTop(p, hh + mm), thin);
+                s.setColor(Ui.alpha(ink, 0.7f));
+                drawTop(c, s, d, w / 2, y + th + lg);
             }
             p.setTypeface(condensed());
         }
 
         /** "pill": the time inside a rounded capsule, with a thin bar for how much of the day has passed. */
         private void pill(Canvas c, float w, float h, String hh, String mm, Calendar t) {
-            float ph = Math.min(h * 0.62f, w * 0.42f), pw = Math.min(w, ph * 2.6f);
-            r.set((w - pw) / 2, (h - ph) / 2 - h * 0.06f, (w + pw) / 2, (h + ph) / 2 - h * 0.06f);
+            float bh = Math.max(Ui.dp(3), h * 0.03f), bg = Math.max(Ui.dp(6), h * 0.07f);
+            // the capsule fills the card: up to 92 % of the width and, with the bar under it, 88 % of the height
+            float ph = Math.min(h * 0.88f - bg - bh, w * 0.92f / 2.6f), pw = Math.min(w * 0.92f, ph * 2.6f);
+            float top = topOf(h, ph + bg + bh);
+            r.set((w - pw) / 2, top, (w + pw) / 2, top + ph);
             p.setColor(0xFFFFFFFF);
-            p.setShader(new LinearGradient(0, r.top, 0, r.bottom, Ui.mix(Ui.PANEL2, Ui.accent, 0.22f), Ui.mix(Ui.PANEL2, Ui.accent, 0.08f), Shader.TileMode.CLAMP));
+            int base = Ui.solid(Ui.PANEL2);
+            p.setShader(new LinearGradient(0, r.top, 0, r.bottom, Ui.mix(base, Ui.accent, 0.22f), Ui.mix(base, Ui.accent, 0.08f), Shader.TileMode.CLAMP));
             c.drawRoundRect(r, ph / 2, ph / 2, p);
             p.setShader(null);
             String time = hh + ":" + mm;
             p.setTypeface(Ui.bold);
-            p.setTextSize(fit(p, time, pw * 0.7f, ph * 0.58f));
+            p.setTextSize(fitInk(p, time, pw - ph * 0.9f, ph * 0.6f));
             p.setColor(ink);
-            centred(c, p, time, r.centerX(), r.centerY());
+            drawTop(c, p, time, r.centerX(), r.centerY() - inkH(p, time) / 2);
             float minutes = t.get(Calendar.HOUR_OF_DAY) * 60 + t.get(Calendar.MINUTE);
-            float by = r.bottom + h * 0.1f, bh = Math.max(Ui.dp(3), h * 0.025f);
+            float by = r.bottom + bg;
             RectF bar = new RectF(r.left + ph * 0.3f, by, r.right - ph * 0.3f, by + bh);
             p.setColor(Ui.alpha(Ui.accent, 0.2f));
             c.drawRoundRect(bar, bh / 2, bh / 2, p);
@@ -427,40 +560,67 @@ final class Faces {
         private void standby(Canvas c, float w, float h, String hh, String mm, Calendar t) {
             String time = hh + ":" + mm;
             boolean side = w > h * 1.9f;
-            float timeW = side ? w * 0.72f : w;
-            float timeH = side ? h * 0.92f : h * 0.72f;
-            p.setColor(Ui.accent);
-            p.setTextSize(fit(p, time, timeW, timeH));
-            Paint.FontMetrics f = p.getFontMetrics();
-            p.setTextAlign(Paint.Align.LEFT);
-            float y = side ? h / 2 - (f.ascent + f.descent) / 2 : timeH * 0.5f - (f.ascent + f.descent) / 2;
-            c.drawText(time, side ? 0 : (w - p.measureText(time)) / 2, y, p);
-            // the day ("SAL 6") and the temperature
             String day = new SimpleDateFormat("EEE", Locale.getDefault()).format(new Date()).toUpperCase(Locale.getDefault()).replace(".", "");
             String num = String.valueOf(t.get(Calendar.DAY_OF_MONTH));
             Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
             s.setTypeface(Ui.bold);
-            float size = Math.max(Ui.dp(14), Math.min(side ? h * 0.16f : h * 0.11f, Ui.dp(34)));
-            s.setTextSize(size);
-            float x = side ? w * 0.76f : (w - s.measureText(day + " " + num)) / 2;
-            float yy = side ? h * 0.38f : h * 0.86f;
-            s.setColor(Ui.accent);
-            c.drawText(day, x, yy, s);
-            s.setColor(ink);
-            c.drawText(" " + num, x + s.measureText(day), yy, s);
-            if (temp.length() > 0) {
-                if (side) c.drawText(temp, x, yy + size * 1.25f, s);
-                else c.drawText("  " + temp, x + s.measureText(day + " " + num), yy, s);
+            p.setTextAlign(Paint.Align.LEFT);
+            s.setTextAlign(Paint.Align.LEFT);
+            if (side) {
+                // the time on the left (70 % of the height), the day and the temperature in a column beside it
+                float size = fitInk(p, time, w * 0.68f, h * 0.70f);
+                p.setTextSize(size);
+                float tw = p.measureText(time), th = inkH(p, time), y = topOf(h, th);
+                float ss = Math.max(Ui.dp(12), size * 0.24f);
+                s.setTextSize(ss);
+                float colW = Math.max(s.measureText(day + " " + num), s.measureText(temp));
+                float gap = size * 0.18f, x0 = (w - tw - gap - colW) / 2;
+                p.setColor(Ui.accent);
+                c.drawText(time, x0, y + inkTop(p, time), p);
+                float lh = inkH(s, day + num), lg = ss * 0.45f, lines = temp.length() > 0 ? 2 : 1;
+                float yy = topOf(h, lh * lines + lg * (lines - 1)) + inkTop(s, day + num);
+                float x = x0 + tw + gap;
+                s.setColor(Ui.accent);
+                c.drawText(day, x, yy, s);
+                s.setColor(ink);
+                c.drawText(" " + num, x + s.measureText(day), yy, s);
+                if (temp.length() > 0) c.drawText(temp, x, yy + lh + lg, s);
+            } else {
+                String line = day + " " + num + (temp.length() > 0 ? "  " + temp : "");
+                float[] z = sizes(p, time, s, line, w, h, 0.2f, 0, 1f);
+                float th = inkH(p, time), lh = inkH(s, line), lg = z[0] * 0.14f, y = topOf(h, th + lg + lh);
+                p.setColor(Ui.accent);
+                c.drawText(time, (w - p.measureText(time)) / 2, y + inkTop(p, time), p);
+                float x = (w - s.measureText(line)) / 2, yy = y + th + lg + inkTop(s, line);
+                s.setColor(Ui.accent);
+                c.drawText(day, x, yy, s);
+                s.setColor(ink);
+                c.drawText(line.substring(day.length()), x + s.measureText(day), yy, s);
             }
         }
 
         private void stack(Canvas c, float w, float h, String hh, String mm) {
-            float lineH = h / 2;
-            p.setTextSize(Math.min(fit(p, "00", w, lineH * 0.98f), fit(p, hh, w, lineH * 0.98f)));
+            if (w > h * 2.2f) {
+                // too short to stack: hours and minutes side by side, same colours
+                float size = fitInk(p, hh + " " + mm, w * 0.88f, h * 0.70f);
+                p.setTextSize(size);
+                float hw = p.measureText(hh), sp = p.measureText(" "), mw = p.measureText(mm), ih = inkH(p, "00");
+                float x = (w - hw - sp - mw) / 2, base = topOf(h, ih) + inkTop(p, "00");
+                p.setTextAlign(Paint.Align.LEFT);
+                p.setColor(ink);
+                c.drawText(hh, x, base, p);
+                p.setColor(Ui.accent);
+                c.drawText(mm, x + hw + sp, base, p);
+                return;
+            }
+            // two lines filling 86 % of the height together, the gap between them 6 %
+            float lineH = h * 0.43f;
+            p.setTextSize(Math.min(fitInk(p, "00", w * 0.88f, lineH), fitInk(p, hh, w * 0.88f, lineH)));
+            float ih = inkH(p, "00"), gap = h * 0.06f, y = topOf(h, ih * 2 + gap);
             p.setColor(ink);
-            centred(c, p, hh, w / 2, lineH / 2 + Ui.dp(2));
+            drawTop(c, p, hh, w / 2, y);
             p.setColor(Ui.accent);
-            centred(c, p, mm, w / 2, lineH * 1.5f - Ui.dp(2));
+            drawTop(c, p, mm, w / 2, y + ih + gap);
         }
     }
 

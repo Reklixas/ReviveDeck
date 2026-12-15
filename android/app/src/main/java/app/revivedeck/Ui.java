@@ -722,6 +722,9 @@ final class Ui {
         return 0xFF000000 | (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
     }
 
+    /** A see-through style colour as it looks on the page: blended over BG by its own alpha (mix() drops alpha). */
+    static int solid(int color) { return mix(BG | 0xFF000000, color | 0xFF000000, ((color >>> 24) & 0xFF) / 255f); }
+
     static int alpha(int color, float a) { return (Math.round(a * 255) << 24) | (color & 0x00FFFFFF); }
 
     static GradientDrawable round(int color, float radiusDp) {
