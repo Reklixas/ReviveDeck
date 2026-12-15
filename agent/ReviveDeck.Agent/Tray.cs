@@ -7,6 +7,7 @@ namespace ReviveDeck;
 /// <summary>The tray icon: the agent's only window on the PC. Settings live in the browser page.</summary>
 internal sealed class TrayApp : ApplicationContext
 {
+    private bool _askShown;
     private readonly NotifyIcon _icon;
     private readonly Icon _image;
     private readonly ToolStripMenuItem _autostart;
@@ -56,7 +57,14 @@ internal sealed class TrayApp : ApplicationContext
             Visible = true,
         };
         _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenSettings(); };
-        _icon.BalloonTipClicked += (_, _) => OpenSettings(core.Updates.State.Available ? "#update" : "");
+        _icon.BalloonTipClicked += (_, _) => OpenSettings(_askShown ? "#pair" : core.Updates.State.Available ? "#update" : "");
+        _icon.BalloonTipClosed += (_, _) => _askShown = false;
+        // a tablet asks to pair: the answer is given on the settings page, which this balloon opens
+        core.Pairing.Asked += ask => _ui.Post(_ =>
+        {
+            _askShown = true;
+            _icon.ShowBalloonTip(15000, "Bir tablet eşleşmek istiyor", $"{ask.Device} ({ask.Ip}) bu bilgisayara bağlanmak istiyor. İzin vermek ya da reddetmek için tıkla.", ToolTipIcon.Info);
+        }, null);
 
         // updates: the tray says when one is out; the updater closes the app through the message loop
         core.ExitApp = () => _ui.Post(_ => ExitThread(), null);

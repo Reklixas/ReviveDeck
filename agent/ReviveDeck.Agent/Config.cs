@@ -153,6 +153,14 @@ public sealed class PairedDevice
     public string TokenHash { get; set; } = "";
     public DateTimeOffset PairedAt { get; set; }
     public DateTimeOffset? LastSeen { get; set; }
+    /// <summary>What the tablet says about itself on connecting and every few minutes.</summary>
+    public string? Model { get; set; }
+    public string? Android { get; set; }
+    public string? AppVersion { get; set; }
+    public int? Battery { get; set; }
+    public bool Charging { get; set; }
+    /// <summary>Wi-Fi signal in dBm (null on a cable or unknown).</summary>
+    public int? Wifi { get; set; }
 }
 
 public sealed class Shortcut

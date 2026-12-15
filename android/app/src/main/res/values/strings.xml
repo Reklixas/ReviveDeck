@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Revive Deck</string>
     <string name="pair_title">Connect to your PC</string>
-    <string name="pair_sub">Open Revive Deck on the PC, press “Pair a tablet” and enter the code shown there.</string>
+    <string name="pair_sub">PCs on this network are listed below: tap one and press “Allow” on the PC. Or enter the 6-digit code shown there, or scan its QR.</string>
     <string name="pair_lost">%1$s cannot be reached. The tablet keeps trying and goes back to it as soon as it answers, or you can pair another PC below.</string>
     <string name="pair_searching">Looking for PCs on this Wi-Fi…</string>
     <string name="pair_none">No PC found. Is the agent running, and is the tablet on the same Wi-Fi? You can type the PC\'s address instead.</string>

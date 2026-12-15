@@ -122,8 +122,20 @@ public sealed class Pairing
             _code = null; // one tablet per code
         }
 
+        var (token, deviceId) = Issue(device);
+        var cfg = _config.Current;
+        return new(true, null, new
+        {
+            token, deviceId, agentId = cfg.AgentId, name = cfg.DisplayName,
+            proof = Hmac(code, $"s|{nonce}|{_certs.Fingerprint}"),
+        });
+    }
+
+    /// <summary>A new paired device and its token.</summary>
+    private (string Token, string DeviceId) Issue(string? device)
+    {
         var token = Base64Url(RandomNumberGenerator.GetBytes(32));
-        var name = string.IsNullOrWhiteSpace(device) ? "Tablet" : device.Trim()[..Math.Min(device.Trim().Length, 60)];
+        var name = CleanName(device);
         var deviceId = SettingsStore.NewId();
         _config.Update(c => c.Devices.Add(new PairedDevice
         {
@@ -132,12 +144,85 @@ public sealed class Pairing
         LastPaired = name;
         LastPairedAt = DateTimeOffset.Now;
         Log.Info($"paired: {name}");
-        var cfg = _config.Current;
-        return new(true, null, new
+        return (token, deviceId);
+    }
+
+    private static string CleanName(string? device) =>
+        string.IsNullOrWhiteSpace(device) ? "Tablet" : device.Trim()[..Math.Min(device.Trim().Length, 60)];
+
+    // ------------------------------------------------------------------ pairing by asking the PC (no code)
+
+    /// <summary>A tablet that tapped this PC in its list and waits for "İzin Ver" here. Its id is a secret only the
+    /// tablet knows (it came back over the TLS connection pinned to our certificate), so only it can collect the token.</summary>
+    public sealed class Ask
+    {
+        public string Id { get; init; } = "";
+        public string Device { get; init; } = "";
+        public string Ip { get; init; } = "";
+        public DateTimeOffset At { get; init; }
+        /// <summary>0 waiting, 1 allowed, 2 refused.</summary>
+        public int State { get; set; }
+        public object? Body { get; set; }
+    }
+
+    private readonly List<Ask> _asks = [];
+    public static readonly TimeSpan AskLifetime = TimeSpan.FromMinutes(2);
+    /// <summary>A new ask came in (for the tray balloon).</summary>
+    public event Action<Ask>? Asked;
+
+    /// <summary>The first 8 characters of the certificate fingerprint as "AB12 CD34", shown on both screens.</summary>
+    public string ShortFingerprint => _certs.Fingerprint[..4] + " " + _certs.Fingerprint[4..8];
+
+    public string? NewAsk(string? device, string ip)
+    {
+        Ask ask;
+        lock (_gate)
         {
-            token, deviceId, agentId = cfg.AgentId, name = cfg.DisplayName,
-            proof = Hmac(code, $"s|{nonce}|{_certs.Fingerprint}"),
-        });
+            _asks.RemoveAll(a => DateTimeOffset.Now - a.At > AskLifetime || a.Ip == ip);
+            if (_asks.Count(a => a.State == 0) >= 3) return null; // a flood from the network stays small
+            ask = new Ask { Id = Base64Url(RandomNumberGenerator.GetBytes(18)), Device = CleanName(device), Ip = ip, At = DateTimeOffset.Now };
+            _asks.Add(ask);
+        }
+        Log.Info($"pair ask: {ask.Device} ({ip})");
+        Asked?.Invoke(ask);
+        return ask.Id;
+    }
+
+    public List<Ask> Waiting()
+    {
+        lock (_gate) return _asks.Where(a => a.State == 0 && DateTimeOffset.Now - a.At <= AskLifetime).ToList();
+    }
+
+    public bool Answer(string id, bool allow)
+    {
+        Ask? ask;
+        lock (_gate)
+        {
+            ask = _asks.FirstOrDefault(a => a.Id == id && a.State == 0 && DateTimeOffset.Now - a.At <= AskLifetime);
+            if (ask is null) return false;
+            ask.State = allow ? 1 : 2;
+        }
+        if (allow)
+        {
+            var (token, deviceId) = Issue(ask.Device);
+            var cfg = _config.Current;
+            ask.Body = new { state = "ok", token, deviceId, agentId = cfg.AgentId, name = cfg.DisplayName };
+        }
+        else Log.Info($"pair ask refused: {ask.Device}");
+        return true;
+    }
+
+    /// <summary>What the asking tablet sees: wait, no, gone, or (once) the token.</summary>
+    public object Poll(string id)
+    {
+        lock (_gate)
+        {
+            var ask = _asks.FirstOrDefault(a => a.Id == id);
+            if (ask is null || (ask.State == 0 && DateTimeOffset.Now - ask.At > AskLifetime)) return new { state = "gone" };
+            if (ask.State == 0) return new { state = "wait" };
+            _asks.Remove(ask); // the answer is handed over once
+            return ask.State == 2 ? new { state = "no" } : ask.Body!;
+        }
     }
 
     private static string Hmac(string key, string message) =>

@@ -222,9 +222,14 @@ final class Net {
 
     static final class Found {
         final String host, id, name;
+        /** The first 16 characters of the PC's certificate fingerprint ("" from older PCs). */
+        final String fp;
         final int port;
-        Found(String host, int port, String id, String name) { this.host = host; this.port = port; this.id = id; this.name = name; }
+        Found(String host, int port, String id, String name, String fp) { this.host = host; this.port = port; this.id = id; this.name = name; this.fp = fp; }
     }
+
+    /** "AB12 CD34": the start of a fingerprint as both screens show it. */
+    static String shortFp(String fp) { return fp == null || fp.length() < 8 ? "" : fp.substring(0, 4).toUpperCase() + " " + fp.substring(4, 8).toUpperCase(); }
 
     /** Broadcasts "RDECK?" and collects answers for about 1.2 s. Call off the main thread. */
     static List<Found> discover(Context context) {
@@ -266,7 +271,7 @@ final class Net {
                     String id = o.optString("id");
                     boolean dup = false;
                     for (Found f : result) if (f.id.equals(id)) dup = true;
-                    if (!dup) result.add(new Found(host, o.optInt("port", DECK_PORT), id, o.optString("name", host)));
+                    if (!dup) result.add(new Found(host, o.optInt("port", DECK_PORT), id, o.optString("name", host), o.optString("fp", "")));
                 } catch (Exception ignored) { }
             }
         } catch (IOException ignored) {
@@ -298,20 +303,27 @@ final class Net {
         PairException(String reason) { super(reason); this.reason = reason; }
     }
 
-    /** See docs/PROTOCOL.md. Call off the main thread. */
-    static Pairing pair(String host, int port, String code) throws PairException {
-        String base = "https://" + host + ":" + port;
-        // 1. See which certificate the PC presents.
+    /** The certificate the PC presents on /api/hello (its fingerprint). Call off the main thread. */
+    static String seeCertificate(String host, int port) throws PairException {
         PinnedTrust capture = new PinnedTrust(null);
-        String fp;
         try {
-            Response r = client(capture, false).newCall(new Request.Builder().url(base + "/api/hello").build()).execute();
+            Response r = client(capture, false).newCall(new Request.Builder().url("https://" + host + ":" + port + "/api/hello").build()).execute();
             r.close();
-            fp = capture.seen;
-            if (fp == null || !r.isSuccessful()) throw new PairException("unreachable");
+            if (capture.seen == null || !r.isSuccessful()) throw new PairException("unreachable");
+            return capture.seen;
         } catch (IOException e) {
             throw new PairException("unreachable");
         }
+    }
+
+    static Pairing pair(String host, int port, String code) throws PairException { return pair(host, port, code, null); }
+
+    /** See docs/PROTOCOL.md. {@code fpStart}: the start of the fingerprint the QR holds, or null. Call off the main thread. */
+    static Pairing pair(String host, int port, String code, String fpStart) throws PairException {
+        String base = "https://" + host + ":" + port;
+        // 1. See which certificate the PC presents.
+        String fp = seeCertificate(host, port);
+        if (fpStart != null && fpStart.length() > 0 && !fp.toUpperCase().startsWith(fpStart.toUpperCase())) throw new PairException("bad-proof");
 
         // 2. Prove we know the code, bound to that certificate, over a connection pinned to it.
         String nonce = hex(random(16));
@@ -349,6 +361,67 @@ final class Net {
             throw e;
         } catch (Exception e) {
             throw new PairException("unreachable");
+        }
+    }
+
+    // ------------------------------------------------------------------ pairing by asking the PC (no code)
+
+    /** A question waiting on the PC: the id only this tablet knows, and the certificate it was asked over. */
+    static final class Ask {
+        final String host, fp, id;
+        final int port;
+        Ask(String host, int port, String fp, String id) { this.host = host; this.port = port; this.fp = fp; this.id = id; }
+    }
+
+    /** Asks the PC to pair; the user answers there. Call off the main thread. */
+    static Ask ask(String host, int port) throws PairException {
+        String fp = seeCertificate(host, port);
+        JSONObject body = new JSONObject();
+        try { body.put("device", deviceName()); } catch (Exception ignored) { }
+        try {
+            Response r = client(new PinnedTrust(fp), false).newCall(new Request.Builder()
+                    .url("https://" + host + ":" + port + "/api/pair/ask")
+                    .post(RequestBody.create(MediaType.parse("application/json"), body.toString()))
+                    .build()).execute();
+            String text = r.body() != null ? r.body().string() : "";
+            int status = r.code();
+            r.close();
+            if (status == 404) throw new PairException("old-pc");
+            if (status == 429) throw new PairException("busy");
+            JSONObject o = new JSONObject(text);
+            if (!r.isSuccessful() || o.optString("id").length() == 0) throw new PairException("unreachable");
+            return new Ask(host, port, fp, o.getString("id"));
+        } catch (PairException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new PairException("unreachable");
+        }
+    }
+
+    /** The PC's answer so far: null while it waits; the pairing once allowed. Call off the main thread. */
+    static Pairing askResult(Ask a) throws PairException {
+        try {
+            Response r = client(new PinnedTrust(a.fp), false).newCall(new Request.Builder()
+                    .url("https://" + a.host + ":" + a.port + "/api/pair/ask/" + a.id).build()).execute();
+            String text = r.body() != null ? r.body().string() : "";
+            r.close();
+            JSONObject o = new JSONObject(text);
+            String st = o.optString("state");
+            if ("wait".equals(st)) return null;
+            if ("no".equals(st)) throw new PairException("denied");
+            if (!"ok".equals(st)) throw new PairException("expired");
+            Pairing p = new Pairing();
+            p.host = a.host;
+            p.port = a.port;
+            p.fp = a.fp;
+            p.token = o.getString("token");
+            p.agentId = o.optString("agentId");
+            p.name = o.optString("name", a.host);
+            return p;
+        } catch (PairException e) {
+            throw e;
+        } catch (Exception e) {
+            return null; // a dropped poll: try again
         }
     }
 

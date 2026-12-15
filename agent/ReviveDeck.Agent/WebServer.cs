@@ -57,7 +57,7 @@ public sealed class WebServer
     /// <summary>
     /// The settings port answers only to this PC's browser: the Host header must be localhost (stops DNS rebinding),
     /// and every change needs the X-RD header, which other web sites cannot send without asking first (CSRF).
-    /// The tablet port only has the three tablet paths.
+    /// The tablet port only has the tablet paths.
     /// </summary>
     private static async Task GateAsync(HttpContext ctx, Func<Task> next)
     {
@@ -71,7 +71,8 @@ public sealed class WebServer
             await next();
             return;
         }
-        if (port == Program.DeckPort && path is "/api/hello" or "/api/pair" or "/ws" or "/update.apk") { await next(); return; }
+        if (port == Program.DeckPort && (path is "/api/hello" or "/api/pair" or "/api/pair/ask" or "/ws" or "/update.apk"
+            || (path.StartsWith("/api/pair/ask/", StringComparison.Ordinal) && HttpMethods.IsGet(ctx.Request.Method)))) { await next(); return; }
         ctx.Response.StatusCode = 404;
     }
 
@@ -93,6 +94,20 @@ public sealed class WebServer
             var result = _core.Pairing.Claim(body?.Nonce, body?.Device, body?.Proof);
             return result.Ok ? Results.Json(result.Body) : Results.Json(new { error = result.Error }, statusCode: 403);
         });
+
+        // pairing without a code: the tablet asks, the user allows it on the PC, the tablet collects its token
+        app.MapPost("/api/pair/ask", async (HttpRequest req) =>
+        {
+            if (req.HttpContext.Connection.LocalPort != Program.DeckPort) return Results.NotFound();
+            PairRequest? body;
+            try { body = await req.ReadFromJsonAsync<PairRequest>(Json.Options); }
+            catch { return Results.BadRequest(); }
+            var ip = req.HttpContext.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "?";
+            var id = _core.Pairing.NewAsk(body?.Device, ip);
+            return id is null ? Results.Json(new { error = "busy" }, statusCode: 429) : Results.Json(new { id });
+        });
+        app.MapGet("/api/pair/ask/{id}", (HttpContext ctx, string id) =>
+            ctx.Connection.LocalPort != Program.DeckPort ? Results.NotFound() : Results.Json(_core.Pairing.Poll(id)));
 
         app.MapGet("/update.apk", (HttpContext ctx) => ApkFor(ctx));
 
@@ -149,11 +164,14 @@ public sealed class WebServer
                 addresses = LanAddresses(),
                 port = Program.DeckPort,
                 fingerprint = _core.Certs.Fingerprint,
-                pairing = code is { } c ? new { code = c.Code, secondsLeft = (int)Math.Max(0, (c.Expires - DateTimeOffset.Now).TotalSeconds) } : null,
+                fpShort = _core.Pairing.ShortFingerprint,
+                asks = _core.Pairing.Waiting().Select(a => new { a.Id, a.Device, a.Ip }),
+                pairing = code is { } c ? new { code = c.Code, link = PairLink(LanAddresses(), c.Code), secondsLeft = (int)Math.Max(0, (c.Expires - DateTimeOffset.Now).TotalSeconds) } : null,
                 lastPaired = _core.Pairing.LastPaired,
                 devices = cfg.Devices.Select(d => new
                 {
-                    d.Id, d.Name, d.PairedAt, d.LastSeen,
+                    d.Id, d.Name, d.PairedAt, d.LastSeen, d.Model, d.Android, d.AppVersion, d.Battery, d.Charging, d.Wifi,
+                    own = cfg.DeviceLayouts.ContainsKey(d.Id),
                     online = connected.Any(x => x.DeviceId == d.Id),
                     rtt = connected.FirstOrDefault(x => x.DeviceId == d.Id)?.Rtt,
                     address = connected.FirstOrDefault(x => x.DeviceId == d.Id)?.Address,
@@ -189,6 +207,54 @@ public sealed class WebServer
             return Results.Json(new { code, secondsLeft = (int)(expires - DateTimeOffset.Now).TotalSeconds });
         });
         app.MapPost("/api/pair/cancel", () => { _core.Pairing.Cancel(); return Results.Ok(); });
+        app.MapPost("/api/pair/answer", (string id, bool allow) => _core.Pairing.Answer(id, allow) ? Results.Ok() : Results.NotFound());
+
+        app.MapPut("/api/devices/{id}", async (HttpRequest req, string id) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(Json.Options); } catch { return Results.BadRequest(); }
+            var name = b.TryGetProperty("name", out var n) ? (n.GetString() ?? "").Trim() : "";
+            if (name.Length == 0) return Results.BadRequest();
+            name = name[..Math.Min(name.Length, 60)];
+            _core.Config.Update(c => { if (c.Devices.FirstOrDefault(d => d.Id == id) is { } d) d.Name = name; }, notifyTablets: false);
+            return Results.Ok();
+        });
+
+        // the new tablet wizard: adb over USB
+        app.MapGet("/api/adb", async () =>
+        {
+            var adb = Adb.Find();
+            if (adb is null) return Results.Json(new { adb = (string?)null, devices = Array.Empty<object>(), apk = _core.Updates.ApkPath is { } a && File.Exists(a) });
+            var list = await Adb.DevicesAsync(adb);
+            return Results.Json(new { adb, devices = list.Select(d => new { serial = d.Serial, state = d.State, model = d.Model }), apk = _core.Updates.ApkPath is { } p && File.Exists(p) });
+        });
+        app.MapPost("/api/adb/install", async (string serial) =>
+        {
+            if (Adb.Find() is not { } adb) return Results.Json(new { ok = false, text = "adb bulunamadı" });
+            if (_core.Updates.ApkPath is not { } apk || !File.Exists(apk)) return Results.Json(new { ok = false, text = "Tablet uygulaması (APK) exe'nin yanında bulunamadı" });
+            var (ok, text) = await Adb.RunAsync(adb, ["-s", serial, "install", "-r", apk]);
+            ok = ok && text.Contains("Success");
+            if (ok)
+            {
+                // wireless updates later need "unknown sources" on Android 4-7 (some tablets crash opening that page)
+                await Adb.RunAsync(adb, ["-s", serial, "shell", "settings", "put", "global", "install_non_market_apps", "1"], 20);
+                await Adb.RunAsync(adb, ["-s", serial, "shell", "settings", "put", "secure", "install_non_market_apps", "1"], 20);
+                await Adb.RunAsync(adb, ["-s", serial, "shell", "am", "start", "-n", "app.revivedeck/.MainActivity"], 20);
+            }
+            Log.Info($"adb install on {serial}: {(ok ? "ok" : text)}");
+            return Results.Json(new { ok, text = text.Length > 600 ? text[^600..] : text });
+        });
+        // pairing over the cable: the tablet app opens the same link the QR holds, so nothing is typed
+        app.MapPost("/api/adb/pair", async (string serial) =>
+        {
+            if (Adb.Find() is not { } adb) return Results.Json(new { ok = false, text = "adb bulunamadı" });
+            var hosts = LanAddresses();
+            if (hosts.Count == 0) return Results.Json(new { ok = false, text = "Bu bilgisayarın ağ adresi bulunamadı" });
+            var (code, _) = _core.Pairing.Start();
+            var link = PairLink(hosts, code);
+            var (ok, text) = await Adb.RunAsync(adb, ["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", $"'{link}'", "app.revivedeck"], 20);
+            return Results.Json(new { ok = ok && !text.Contains("Error"), text });
+        });
 
         app.MapDelete("/api/devices/{id}", (string id) =>
         {
@@ -681,6 +747,11 @@ public sealed class WebServer
     }
 
     /// <summary>The addresses a tablet on the same network can use, best first (adapters with a gateway).</summary>
+    /// <summary>The link the pairing QR holds (and the wizard sends over USB): addresses, port, code, the first 16
+    /// characters of the certificate fingerprint. Kept under 106 characters, the QR's limit.</summary>
+    public string PairLink(List<string> hosts, string code) =>
+        $"revivedeck://pair?h={string.Join(',', hosts.Take(2))}&p={Program.DeckPort}&c={code}&f={_core.Certs.Fingerprint[..16]}";
+
     public static List<string> LanAddresses()
     {
         var list = new List<(string Ip, bool Gateway)>();

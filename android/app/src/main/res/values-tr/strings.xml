@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pair_title">Bilgisayarına bağlan</string>
-    <string name="pair_sub">Bilgisayarda Revive Deck ayarlarını aç, “Tablet eşleştir”e bas ve orada görünen kodu gir.</string>
+    <string name="pair_sub">Bu ağdaki bilgisayarlar aşağıda: birine dokun ve bilgisayarda çıkan soruya “İzin Ver” de. İstersen bilgisayardaki 6 haneli kodu gir ya da QR\'ı okut.</string>
     <string name="pair_lost">%1$s bilgisayarına ulaşılamıyor. Tablet denemeye devam ediyor, bilgisayar yanıt verince ona geri döner. İstersen aşağıdan başka bir bilgisayarla eşleştir.</string>
     <string name="pair_searching">Bu Wi-Fi ağında bilgisayar aranıyor…</string>
     <string name="pair_none">Bilgisayar bulunamadı. Agent çalışıyor mu, tablet aynı Wi-Fi\'da mı? Bilgisayarın adresini elle de yazabilirsin.</string>

@@ -21,7 +21,7 @@ The tablet sends the ASCII datagram `RDECK?` to the broadcast address on UDP 478
 Every agent answers to the sender with JSON:
 
 ```json
-{ "rd": 1, "id": "<agent id>", "name": "GAMING-PC", "port": 47801 }
+{ "rd": 1, "id": "<agent id>", "name": "GAMING-PC", "port": 47801, "fp": "<first 16 hex of the certificate fingerprint>" }
 ```
 
 ## Pairing (no QR code, no camera)
@@ -48,6 +48,27 @@ Every agent answers to the sender with JSON:
    The agent stores only the SHA-256 of the token.
 
 Limits: 10 wrong proofs cancel the code. A paired tablet can be removed on the settings page at once.
+
+### Pairing by asking the PC (no code)
+
+1. The tablet taps a PC found by discovery, records its certificate (`/api/hello`) and, pinned to it, sends
+   `POST /api/pair/ask` `{ "device": "Vestel tablet" }`. The agent answers `{ "id": "<secret>" }` (429 when three
+   questions already wait). The tablet shows the first 8 characters of the fingerprint (`AB12 CD34`).
+2. The PC shows a tray balloon and, on the settings page, "<device> wants to pair" with the same short fingerprint.
+   Nothing pairs until the user presses **İzin Ver** there.
+3. The tablet polls `GET /api/pair/ask/<id>` (pinned) every 1.5 s: `{state:"wait"}`, `{state:"no"}`, `{state:"gone"}`
+   (expired after 2 minutes) or, once, `{state:"ok", token, deviceId, agentId, name}`. Only the tablet knows the id.
+
+### Pairing link (QR and USB)
+
+`revivedeck://pair?h=<ip>[,<ip2>]&p=47801&c=<code>&f=<first 16 hex of the fingerprint>` runs the code pairing above
+with no typing; the tablet also checks that the certificate starts with `f`. The settings page shows it as a QR (read
+by a barcode scanner app on the tablet) and the new tablet wizard sends it over USB (`adb shell am start -d`).
+
+### Device info
+
+`devinfo` (tablet → agent, on connect and every 5 minutes): `model`, `android`, `ver`, `batt` (0-100 or -1), `chg`,
+`wifi` (dBm, 0 when unknown).
 
 ## Live channel
 

@@ -2,6 +2,24 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.32] - 2026-12-15
+
+### Added
+- **Pairing without a code**: the tablet's pairing screen lists the PCs it finds on the network with the start of
+  their certificate fingerprint; a tap asks the PC, which shows a tray balloon and, on the settings page, a themed
+  "wants to pair" window with İzin Ver / Reddet. Nothing pairs until the user allows it there; both screens show the
+  same short fingerprint (e.g. 9E85 4D7D). At most three questions wait at once and each expires after 2 minutes.
+- **Pairing QR**: Ayarlar › Cihazlar › "+ Cihaz Eşleştir" shows a QR next to the 6-digit code (our own small QR
+  encoder, about 6 KB, no library). It holds a revivedeck://pair link with the addresses, port, code and the start of
+  the fingerprint; the tablet checks the certificate against it. "QR Okut" on the tablet appears when it has a camera
+  and a barcode scanner app, which reads the code (no camera library in the app, so its size stays the same).
+- **New Tablet Wizard** (Ayarlar › Cihazlar): connect over USB with steps for USB debugging, install the app from the
+  page (adb, also turns on "unknown sources" for wireless updates), pair with one click over the cable or wirelessly,
+  then choose the shared layout or the tablet's own. When adb is missing it says how to get Platform-Tools.
+- **Device cards**: each paired tablet shows its model, Android version, app version, battery (and charging), Wi-Fi
+  signal and last seen; the tablet sends these on connecting and every 5 minutes. Rename, own layout on/off and
+  remove are on the card.
+
 ## [0.9.31] - 2026-12-15
 
 ### Added

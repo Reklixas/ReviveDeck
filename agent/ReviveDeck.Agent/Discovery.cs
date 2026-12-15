@@ -8,10 +8,11 @@ namespace ReviveDeck;
 public sealed class Discovery
 {
     private readonly SettingsStore _config;
+    private readonly CertStore _certs;
     private UdpClient? _udp;
     private CancellationTokenSource? _cts;
 
-    public Discovery(SettingsStore config) => _config = config;
+    public Discovery(SettingsStore config, CertStore certs) { _config = config; _certs = certs; }
 
     public void Start()
     {
@@ -45,7 +46,7 @@ public sealed class Discovery
                 var result = await udp.ReceiveAsync(ct);
                 if (Encoding.ASCII.GetString(result.Buffer).Trim() != "RDECK?") continue;
                 var cfg = _config.Current;
-                var reply = Json.Bytes(new { rd = 1, id = cfg.AgentId, name = cfg.DisplayName, port = Program.DeckPort });
+                var reply = Json.Bytes(new { rd = 1, id = cfg.AgentId, name = cfg.DisplayName, port = Program.DeckPort, fp = _certs.Fingerprint[..16] });
                 await udp.SendAsync(reply, result.RemoteEndPoint, ct);
             }
             catch (OperationCanceledException) { return; }

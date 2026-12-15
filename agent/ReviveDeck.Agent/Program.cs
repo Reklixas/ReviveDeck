@@ -91,7 +91,7 @@ public sealed class AgentCore
         Shortcuts = new ShortcutRunner(Config);
         Hub = new DeckHub(this);
         Sys = new HardwareWatch();
-        Discovery = new Discovery(Config);
+        Discovery = new Discovery(Config, Certs);
         Weather = new WeatherService(Config);
         Football = new FootballService(Config);
         F1 = new F1Service(Config);
