@@ -54,7 +54,7 @@ public sealed class DeckHub
             client.Enqueue(await LayoutAsync(client.Device.Id));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
-            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market" }) client.Enqueue(InfoBytes(kind));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage" }) client.Enqueue(InfoBytes(kind));
             foreach (var (lid, ldata) in _core.Football.Logos)
                 if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
             client.Enqueue(InfoBytes("football"));
@@ -347,6 +347,14 @@ public sealed class DeckHub
         foreach (var c in _clients.Values) c.Enqueue(bytes);
     }
 
+    /// <summary>A one-off message to every tablet.</summary>
+    public void Broadcast(object message)
+    {
+        if (_clients.IsEmpty) return;
+        var bytes = Json.Bytes(message);
+        foreach (var c in _clients.Values) c.Enqueue(bytes);
+    }
+
     public int ClientCount => _clients.Count;
 
     /// <summary>The music's 24 bands, to every tablet (no ack, no queue build-up: an old frame is simply replaced).</summary>
@@ -409,6 +417,10 @@ public sealed class DeckHub
                 return Json.Bytes(new { t = "lyrics", key = _core.Lyrics.Key, lines = _core.Lyrics.Lines });
             case "netq":
                 return Json.Bytes(_core.Net.Message());
+            case "usage":
+                return Json.Bytes(_core.Usage.Message());
+            case "usageicons":
+                return Json.Bytes(new { t = "usageicons", icons = _core.Usage.IconsSnapshot() });
             case "market":
                 return Json.Bytes(_core.Market.Message());
             case "welcome":

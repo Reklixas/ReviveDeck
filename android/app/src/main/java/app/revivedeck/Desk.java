@@ -65,9 +65,14 @@ final class Desk {
         private final List<String> lines;
         private final Runnable close;
         private final long start = SystemClock.uptimeMillis();
+        private final String title;
+        /** Stays until tapped (the weekly summary) instead of fading after 8 seconds. */
+        private final boolean hold;
 
-        Welcome(Context c, List<String> lines, Runnable close) {
+        Welcome(Context c, String title, boolean hold, List<String> lines, Runnable close) {
             super(c);
+            this.title = title;
+            this.hold = hold;
             this.lines = lines;
             this.close = close;
         }
@@ -80,8 +85,8 @@ final class Desk {
 
         @Override protected void onDraw(Canvas c) {
             long t = SystemClock.uptimeMillis() - start;
-            if (t >= SHOW_MS) { close.run(); return; }
-            float a = Math.min(ConnectUi.ease(t / (float) FADE_MS), ConnectUi.ease((SHOW_MS - t) / (float) FADE_MS));
+            if (!hold && t >= SHOW_MS) { close.run(); return; }
+            float a = hold ? ConnectUi.ease(Math.min(1, t / (float) FADE_MS)) : Math.min(ConnectUi.ease(t / (float) FADE_MS), ConnectUi.ease((SHOW_MS - t) / (float) FADE_MS));
             float w = getWidth();
             int accent = Ui.hue();
             float lh = Ui.dp(26), cw = Math.min(w - Ui.dp(32), Ui.dp(440)), ch = Ui.dp(58) + lines.size() * lh;
@@ -95,7 +100,7 @@ final class Desk {
             p.setTextSize(Ui.dp(17));
             p.setColor(Ui.TEXT);
             float x = card.left + Ui.dp(22), y = card.top + Ui.dp(34);
-            c.drawText("Sen Yokken", x, y, p);
+            c.drawText(title, x, y, p);
             p.setTypeface(Ui.regular);
             p.setTextSize(Ui.dp(15));
             for (String line : lines) {
@@ -107,10 +112,12 @@ final class Desk {
             }
             // a thin bar that runs out with the time left
             p.setColor(Ui.alpha(accent, 0.7f));
-            float bw = (card.width() - Ui.dp(44)) * (1 - t / (float) SHOW_MS);
-            c.drawRect(x, card.bottom - Ui.dp(10), x + bw, card.bottom - Ui.dp(8), p);
+            if (!hold) {
+                float bw = (card.width() - Ui.dp(44)) * (1 - t / (float) SHOW_MS);
+                c.drawRect(x, card.bottom - Ui.dp(10), x + bw, card.bottom - Ui.dp(8), p);
+            }
             c.restoreToCount(save);
-            postInvalidateDelayed(33);
+            if (!hold || t < FADE_MS) postInvalidateDelayed(33);
         }
     }
 }

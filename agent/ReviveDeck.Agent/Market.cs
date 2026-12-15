@@ -227,6 +227,7 @@ public sealed class MarketService
     {
         var rules = Rules(_core.Config.Current.Market.Alarms);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var changed = false;
         lock (_gate)
         {
             foreach (var r in rules)
@@ -238,16 +239,23 @@ public sealed class MarketService
                 if (crossed && !was)
                 {
                     _fired[r.Text] = true;
+                    changed = true;
                     _alerts.RemoveAll(a => a.Id == r.Text);
                     _alerts.Add(new Alert(r.Text, $"{NameOf(r.Code)} {(r.Above ? "↑" : "↓")} {r.Value.ToString("#,0.##", Tr)}", now));
                     Log.Info($"market: alarm {r.Text}");
                 }
-                else if (was && back) { _fired[r.Text] = false; _alerts.RemoveAll(a => a.Id == r.Text); }
+                else if (was && back) { _fired[r.Text] = false; changed = true; _alerts.RemoveAll(a => a.Id == r.Text); }
             }
             var keep = rules.Select(r => r.Text).ToHashSet();
             _alerts.RemoveAll(a => !keep.Contains(a.Id));
+            // which rules rang is kept, so a restart of the PC does not ring them again
+            if (changed)
+                try { System.IO.File.WriteAllText(Fired, JsonSerializer.Serialize(_fired.Where(kv => kv.Value).Select(kv => kv.Key))); }
+                catch (Exception ex) { Log.Warn($"market: {ex.Message}"); }
         }
     }
+
+    private static string Fired => Path.Combine(DeckPaths.Data, "market-alarms.json");
 
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
     private static string NameOf(string code) => Gold.TryGetValue(code, out var g) ? g.Name : Names.GetValueOrDefault(code, code);
@@ -303,6 +311,8 @@ public sealed class MarketService
     {
         try
         {
+            if (System.IO.File.Exists(Fired))
+                foreach (var f in JsonSerializer.Deserialize<List<string>>(System.IO.File.ReadAllText(Fired)) ?? []) _fired[f] = true;
             if (!System.IO.File.Exists(File)) return;
             var d = JsonSerializer.Deserialize<Dictionary<string, List<double[]>>>(System.IO.File.ReadAllText(File));
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

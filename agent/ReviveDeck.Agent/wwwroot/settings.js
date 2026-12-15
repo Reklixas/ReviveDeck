@@ -476,3 +476,77 @@ loadLook().catch(() => {});
 function paintRange(r) { const min = +r.min || 0, max = +r.max || 100; r.style.setProperty("--p", ((r.value - min) / (max - min)) * 100 + "%"); }
 document.addEventListener("input", (e) => { if (e.target.matches && e.target.matches("input[type=range]")) paintRange(e.target); });
 setInterval(() => document.querySelectorAll("input[type=range]").forEach(paintRange), 1000);
+
+// ------------------------------------------------------------------ usage report
+
+const UCOL = ["#4F8CFF", "#B36BFF", "#3DD6A3", "#FFB020", "#8A94A6"];
+let usage = null;
+const hm = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} sa ${Math.floor((s % 3600) / 60)} dk` : `${Math.floor(s / 60)} dk`);
+
+async function usageLoad() {
+  try { usage = await api("/api/usage"); } catch { return; }
+  usageDraw();
+}
+
+function usageSave() {
+  const cats = Object.assign({}, usage.categories, usage.catsSet || {});
+  const ex = usage.apps.filter((a) => a.excluded).map((a) => a.key);
+  return api("/api/usage", { method: "PUT", body: {
+    enabled: usage.enabled, categories: cats, exclude: ex, goals: usage.goals,
+    summaryDay: +$("uSumDay").value, summaryHour: +$("uSumHour").value,
+  } }).then((u) => { usage = u; usageDraw(); });
+}
+
+function usageDraw() {
+  const u = usage;
+  $("uOn").checked = $("uOnW").checked = u.enabled;
+  const max = Math.max(3600, ...u.days.map((d) => d.cats.reduce((a, b) => a + b, 0)));
+  $("uBars").innerHTML = u.days.map((d) => {
+    const tot = d.cats.reduce((a, b) => a + b, 0);
+    const day = new Date(d.date + "T12:00").toLocaleDateString("tr-TR", { weekday: "short" });
+    const parts = d.cats.map((s, i) => s ? `<span style="height:${(s / max) * 100}%;background:${UCOL[i]}" title="${u.cats[i]}: ${hm(s)}"></span>` : "").join("");
+    return `<div class="ubar"><div class="stack">${parts}</div><b>${tot ? hm(tot) : "–"}</b><span class="lbl">${day}${d.focus ? " · " + d.focus : ""}</span></div>`;
+  }).join("");
+  $("uLegend").innerHTML = u.cats.map((c, i) => `<span><i style="background:${UCOL[i]}"></i>${c}</span>`).join("") + `<span>· sayı: odak puanı</span>`;
+  $("uNoApps").hidden = u.apps.length > 0;
+  $("uApps").innerHTML = u.apps.map((a, i) => `<div class="uapp ${a.excluded ? "off" : ""}"><span class="uname">${esc(a.name)} <span class="muted">${esc(a.key)}</span></span>
+    <span class="utime">${hm(a.s)}</span>
+    <select data-i="${i}" class="ucat">${u.cats.map((c) => `<option ${c === a.cat ? "selected" : ""}>${c}</option>`).join("")}</select>
+    <label class="check"><input type="checkbox" data-i="${i}" class="uex" ${a.excluded ? "checked" : ""}> Hariç</label></div>`).join("");
+  document.querySelectorAll(".ucat").forEach((el) => (el.onchange = () => {
+    const a = u.apps[+el.dataset.i];
+    a.cat = el.value;
+    (u.catsSet = u.catsSet || {})[a.key] = el.value;
+    usageSave();
+  }));
+  document.querySelectorAll(".uex").forEach((el) => (el.onchange = () => { u.apps[+el.dataset.i].excluded = el.checked; usageSave(); }));
+  const targets = u.cats.map((c) => [c, c]).concat(u.apps.filter((a) => !a.excluded).map((a) => [a.key, a.name]));
+  $("uGoals").innerHTML = u.goals.map((g, i) => `<div class="ugoal">
+    <select data-i="${i}" class="gt">${targets.map(([v, n]) => `<option value="${esc(v)}" ${v === g.target ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+    <select data-i="${i}" class="gm">${[...new Set([15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, g.minutes])].sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === g.minutes ? "selected" : ""}>${m < 60 ? m + " dk" : m % 60 ? Math.floor(m / 60) + " sa " + (m % 60) + " dk" : m / 60 + " sa"}</option>`).join("")}</select>
+    <button class="btn ghost" data-i="${i}" title="Sil">✕</button></div>`).join("");
+  document.querySelectorAll("#uGoals .gt").forEach((el) => (el.onchange = () => { u.goals[+el.dataset.i].target = el.value; usageSave(); }));
+  document.querySelectorAll("#uGoals .gm").forEach((el) => (el.onchange = () => { u.goals[+el.dataset.i].minutes = +el.value; usageSave(); }));
+  document.querySelectorAll("#uGoals button").forEach((el) => (el.onclick = () => { u.goals.splice(+el.dataset.i, 1); usageSave(); }));
+  $("uSumDay").value = String(u.summaryDay);
+  $("uSumHour").value = String(u.summaryHour);
+}
+
+$("uSumHour").innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`).join("");
+$("uOn").onchange = () => { usage.enabled = $("uOn").checked; usageSave(); };
+$("uOnW").onchange = async () => {
+  if (!usage) usage = await api("/api/usage");
+  usage.enabled = $("uOnW").checked;
+  usageSave();
+};
+api("/api/usage").then((u) => { usage = usage || u; $("uOnW").checked = u.enabled; }).catch(() => {});
+$("uAddGoal").onclick = () => { usage.goals.push({ target: "Oyun", minutes: 180 }); usageSave(); };
+$("uSumDay").onchange = $("uSumHour").onchange = () => usageSave();
+$("uSumNow").onclick = () => api("/api/usage/summary", { method: "POST" }).then(() => toast("Özet kartı tablete gönderildi"));
+$("uClear").onclick = () => {
+  if (!confirm("Tüm kullanım kayıtları silinsin mi? Bu geri alınamaz.")) return;
+  api("/api/usage/clear", { method: "POST" }).then(usageLoad);
+};
+document.querySelector('#stabs button[data-s="usage"]').addEventListener("click", usageLoad);
+if (document.querySelector('.spane[data-pane="usage"]') && !document.querySelector('.spane[data-pane="usage"]').hidden) usageLoad();
+setInterval(() => { if (!document.querySelector('.spane[data-pane="usage"]').hidden && document.activeElement?.tagName !== "SELECT") usageLoad(); }, 60000);

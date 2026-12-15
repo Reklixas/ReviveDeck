@@ -143,6 +143,13 @@
           <p class="muted" id="dStatus"></p>
         </div>
       </details>
+      <details class="svc" data-widgets="usage">
+        <summary><span>Uygulama Kullanım Raporu</span><span class="pill" id="uPill"></span></summary>
+        <div class="svc-body">
+          <label class="check"><input type="checkbox" id="uOnW"> Açık: öndeki programın adı ve süresi kaydedilir</label>
+          <p class="muted">Pencere başlıkları kaydedilmez. Kategoriler, hedefler ve haftalık özet: Ayarlar › Kullanım.</p>
+        </div>
+      </details>
       <details class="svc" data-widgets="market">
         <summary><span>Piyasa: Portföy ve Alarmlar</span><span class="pill" id="mPill"></span></summary>
         <div class="svc-body">
@@ -208,6 +215,7 @@
       <button data-s="devices"><span class="vi" data-icon="devices"></span>Cihazlar</button>
       <button data-s="look"><span class="vi" data-icon="palette"></span>Görünüm</button>
       <button data-s="tablet"><span class="vi" data-icon="tablet_android"></span>Tablet</button>
+      <button data-s="usage"><span class="vi" data-icon="hourglass_top"></span>Kullanım</button>
       <button data-s="backup"><span class="vi" data-icon="save"></span>Yedekleme</button>
     </div>
 
@@ -352,6 +360,41 @@
           <label class="check"><input type="checkbox" id="tRefresh"> Gece Ekran Tazeleme</label>
           <div class="row"><label>Saat <input type="time" id="tRefreshAt"></label></div>
           <p class="muted">Her gece bu saatte 30 saniyelik yumuşak bir renk döngüsü (siyah, kırmızı, yeşil, mavi, beyaz). Dokununca hemen panele döner.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="usage" hidden>
+      <div class="sgrid">
+        <div class="sblock wide">
+          <h3>Uygulama Kullanım Raporu</h3>
+          <label class="check"><input type="checkbox" id="uOn"> Açık: öndeki programın adı ve süresi kaydedilir</label>
+          <p class="muted">Sadece sen bilgisayarın başındayken (ya da tam ekran oyundayken) sayılır. Pencere başlıkları asla kaydedilmez; günlük kayıtlar bu bilgisayarda en fazla 60 gün tutulur.</p>
+          <div class="ubars" id="uBars"></div>
+          <div class="ulegend" id="uLegend"></div>
+          <p class="muted"><b>Odak puanı (0-100):</b> İş kategorisinde 25 dakikadan uzun kesintisiz geçen her dakika puan kazandırır (günde 4 saat = 100), çalışırken her 10 program değişimi 1 puan düşürür.</p>
+        </div>
+        <div class="sblock wide">
+          <h3>Programlar (Son 7 Gün)</h3>
+          <div class="uapps" id="uApps"></div>
+          <p class="muted empty" id="uNoApps">Henüz kayıt yok. Açtıktan sonra kullandığın programlar burada görünür.</p>
+        </div>
+        <div class="sblock">
+          <h3>Günlük Hedefler</h3>
+          <div id="uGoals" class="ugoals"></div>
+          <button class="btn" id="uAddGoal"><span class="vi" data-icon="add"></span>Hedef Ekle</button>
+          <p class="muted">Aşılınca tablette uyarı çıkar ve Ekran Süresi kartının yüzü üzülür.</p>
+        </div>
+        <div class="sblock">
+          <h3>Haftalık Özet</h3>
+          <div class="row">
+            <select id="uSumDay"><option value="-1">Kapalı</option><option value="0">Pazar</option><option value="1">Pazartesi</option><option value="2">Salı</option><option value="3">Çarşamba</option><option value="4">Perşembe</option><option value="5">Cuma</option><option value="6">Cumartesi</option></select>
+            <select id="uSumHour"></select>
+            <button class="btn ghost" id="uSumNow">Şimdi Göster</button>
+          </div>
+          <p class="muted">Seçilen gün ve saatte tablette bir kez özet kartı açılır; dokununca kapanır.</p>
+          <h3>Geçmişi Temizle</h3>
+          <button class="btn danger" id="uClear"><span class="vi" data-icon="delete_sweep"></span>Tüm Kayıtları Sil</button>
         </div>
       </div>
     </div>

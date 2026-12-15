@@ -35,6 +35,7 @@ const WTYPES = {
   water: { name: "Su Hatırlatıcı", mi: "water_drop", group: "Bilgi", size: [2, 2] },
   market: { name: "Piyasa", mi: "finance", group: "Bilgi", size: [3, 3] },
   screen: { name: "Ekran Süresi", mi: "desktop_windows", group: "Bilgi", size: [3, 2] },
+  usage: { name: "Uygulama Kullanımı", mi: "donut_large", group: "Bilgi", size: [3, 2] },
   todo: { name: "Yapılacaklar", mi: "checklist", group: "Bilgi", size: [3, 3] },
   photo: { name: "Fotoğraf Çerçevesi", mi: "photo_library", group: "Bilgi", size: [3, 3] },
   quote: { name: "Söz", mi: "format_quote", group: "Bilgi", size: [4, 2] },
@@ -128,6 +129,10 @@ const WOPTS = {
     { key: "break", label: "Mola (dakika)", type: "number", placeholder: "5" },
   ],
   worldclock: [{ key: "zones", label: "Saat dilimleri (virgülle)", type: "text", placeholder: "Europe/London, America/New_York, Asia/Tokyo" }],
+  usage: [
+    { key: "range", label: "Açılışta", type: "seg", choices: [["", "Bugün"], ["week", "7 Gün"]], help: "Karta dokununca Bugün ile 7 Gün arasında geçer." },
+    { key: "goals", label: "Hedef durumları", type: "check", def: true },
+  ],
   market: [
     { key: "assets", label: "Varlıklar (sırasıyla, virgülle)", type: "text", placeholder: "USD, EUR, GRAM, CEYREK, BTC",
       help: "Döviz: USD, EUR, GBP, CHF, JPY, SAR… · Altın: GRAM, CEYREK, YARIM, TAM, ONS (dolar), GUMUS · Kripto: BTC, ETH, SOL, XRP, DOGE… ya da CoinGecko adı. Yazdığın sırayla görünür. Altın fiyatları ons ve kurdan hesaplanır, yaklaşıktır (kuyumcu fiyatı değil)." },

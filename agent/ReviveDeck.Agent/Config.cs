@@ -35,6 +35,8 @@ public sealed class DeckSettings
     public List<TodoItem> Todos { get; set; } = [];
     /// <summary>The market card's portfolio and alarms (kept on this PC only).</summary>
     public MarketConfig Market { get; set; } = new();
+    /// <summary>The app usage report: off until turned on (nothing is recorded while off).</summary>
+    public UsageConfig Usage { get; set; } = new();
 
     /// <summary>The grid and pages a device shows: its own when it has them, otherwise the shared ones.</summary>
     public (PageGrid Grid, List<Page> Pages) LayoutFor(string? deviceId) =>
@@ -174,6 +176,26 @@ public sealed class WeatherConfig
     /// <summary>The city text Lat/Lon were looked up for; another text means a new lookup.</summary>
     public string? ResolvedFor { get; set; }
     public string? DisplayName { get; set; }
+}
+
+public sealed class UsageConfig
+{
+    public bool Enabled { get; set; }
+    /// <summary>A program's category chosen by hand (program name, e.g. "chrome", to "İş", "Oyun", "Sosyal", "Eğlence" or "Diğer").</summary>
+    public Dictionary<string, string> Categories { get; set; } = new();
+    /// <summary>Programs never recorded.</summary>
+    public List<string> Exclude { get; set; } = [];
+    public List<UsageGoal> Goals { get; set; } = [];
+    /// <summary>The weekly summary's day (0 Sunday … 6 Saturday; -1 off) and hour.</summary>
+    public int SummaryDay { get; set; }
+    public int SummaryHour { get; set; } = 20;
+}
+
+/// <summary>A daily limit for a category or one program.</summary>
+public sealed class UsageGoal
+{
+    public string Target { get; set; } = "";
+    public int Minutes { get; set; }
 }
 
 public sealed class MarketConfig
