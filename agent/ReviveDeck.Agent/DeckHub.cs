@@ -127,6 +127,40 @@ public sealed class DeckHub
                 }, notifyTablets: false);
                 break;
 
+            case "vault":
+                // the password vault: only paired tablets reach this socket; each one is unlocked on its own
+                var vdev = client.Device.Id;
+                try
+                {
+                    switch (Str(msg, "a"))
+                    {
+                        case "unlock":
+                            var (verr, vval) = _core.Vault.Unlock(vdev, Str(msg, "p") ?? "");
+                            Log.Info($"vault: unlock from {client.Device.Name}: {verr ?? "ok"}");
+                            client.Enqueue(Json.Bytes(_core.Vault.State(vdev, verr, vval)));
+                            break;
+                        case "lock":
+                            _core.Vault.Lock(vdev);
+                            client.Enqueue(Json.Bytes(_core.Vault.State(vdev)));
+                            break;
+                        case "show":
+                            var vid = Str(msg, "id") ?? "";
+                            var pw = _core.Vault.Show(vdev, vid);
+                            client.Enqueue(pw is null ? Json.Bytes(_core.Vault.State(vdev)) : Json.Bytes(new { t = "vaultpw", id = vid, pw }));
+                            break;
+                        case "type":
+                            var typed = _core.Vault.Type(vdev, Str(msg, "id") ?? "", Str(msg, "f") == "pass");
+                            client.Enqueue(Ack(n, typed ? null : "locked"));
+                            if (!typed) client.Enqueue(Json.Bytes(_core.Vault.State(vdev)));
+                            break;
+                        default:
+                            client.Enqueue(Json.Bytes(_core.Vault.State(vdev)));
+                            break;
+                    }
+                }
+                catch (Exception ex) { Log.Warn($"vault: {ex.Message}"); client.Enqueue(Json.Bytes(new { t = "vault", has = true, open = false, err = "error" })); }
+                break;
+
             case "agentok":
                 // only paired tablets reach this socket; the request id must match a waiting request
                 var aid = Str(msg, "id") ?? "";

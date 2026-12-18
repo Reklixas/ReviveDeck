@@ -644,7 +644,7 @@ final class Ui {
         return l <= 0.36f ? c | 0xFF000000 : mix(c | 0xFF000000, 0xFF000000, Math.min(0.7f, (l - 0.36f) / Math.max(0.01f, l)));
     }
 
-    private static float lum(int c) { return (((c >> 16) & 0xFF) + ((c >> 8) & 0xFF) + (c & 0xFF)) / 765f; }
+    static float lum(int c) { return (((c >> 16) & 0xFF) + ((c >> 8) & 0xFF) + (c & 0xFF)) / 765f; }
 
     static final int DANGER = 0xFFFF5D6C;
 

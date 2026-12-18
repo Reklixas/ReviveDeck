@@ -1154,6 +1154,11 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             case "notify":
                 notifyBanner(m);
                 break;
+            case "vault":
+            case "vaultpw":
+                // never kept for replay: a password or an open list stays only in the card that asked
+                for (Widgets.Widget w : widgets) w.update(type, m);
+                return;
             case "agentdone":
                 // a Claude Code session finished: one buzz wherever the tablet is
                 if (Ui.haptics) root.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);

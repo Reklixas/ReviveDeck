@@ -79,6 +79,7 @@ public static class Layouts
         ["notify"] = (1, 1),
         ["mail"] = (1, 1),
         ["agents"] = (2, 2),
+        ["vault"] = (2, 2),
     };
 
     /// <summary>A Material Symbols name ("home", "home-fill"): lower-case letters, digits, "_" and "-" only ("" when anything else).</summary>
