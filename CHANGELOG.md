@@ -2,6 +2,14 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.37] - 2026-12-18
+
+### Fixed
+- Android 4.1–4.2 tablets (e.g. Novo10 Hero): Google's icons, the album cover and the music card's background no
+  longer come out blank. These Android versions draw icons and rounded shapes on the GPU through alpha textures that
+  many cheap tablets' graphics drivers leave empty; the app now draws in software there. Android 4.3 and newer keep
+  GPU drawing as before.
+
 ## [0.9.36] - 2026-12-18
 
 ### Fixed
