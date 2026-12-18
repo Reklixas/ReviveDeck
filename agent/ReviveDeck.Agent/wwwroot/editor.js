@@ -36,6 +36,7 @@ const WTYPES = {
   water: { name: "Su Hatırlatıcı", mi: "water_drop", group: "Bilgi", size: [2, 2] },
   market: { name: "Piyasa", mi: "finance", group: "Bilgi", size: [3, 3] },
   screen: { name: "Ekran Süresi", mi: "desktop_windows", group: "Bilgi", size: [3, 2] },
+  agents: { name: "Ajan Paneli", mi: "smart_toy", group: "Yapay Zeka", size: [3, 3] },
   mail: { name: "Posta Kutusu", mi: "mail", group: "Bilgi", size: [3, 2] },
   usage: { name: "Uygulama Kullanımı", mi: "donut_large", group: "Bilgi", size: [3, 2] },
   todo: { name: "Yapılacaklar", mi: "checklist", group: "Bilgi", size: [3, 3] },

@@ -216,6 +216,7 @@
       <button data-s="look"><span class="vi" data-icon="palette"></span>Görünüm</button>
       <button data-s="tablet"><span class="vi" data-icon="tablet_android"></span>Tablet</button>
       <button data-s="work"><span class="vi" data-icon="work"></span>Çalışma Modu</button>
+      <button data-s="agent"><span class="vi" data-icon="smart_toy"></span>Ajan Paneli</button>
       <button data-s="mail"><span class="vi" data-icon="mail"></span>Posta</button>
       <button data-s="notify"><span class="vi" data-icon="notifications"></span>Bildirimler</button>
       <button data-s="usage"><span class="vi" data-icon="hourglass_top"></span>Kullanım</button>
@@ -387,6 +388,31 @@
         <div class="sblock wide">
           <h3>Kısayol Paketleri</h3>
           <div id="wmPacks" class="wmpacks"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="spane" data-pane="agent" hidden>
+      <div class="sgrid">
+        <div class="sblock wide">
+          <h3>Claude Code Bağlantısı</h3>
+          <p id="agState" class="muted"></p>
+          <p class="muted">Bağlanınca Claude Code oturumlarının durumu tablette görünür, izin istekleri tabletten onaylanabilir. Tablete yalnız proje klasörünün adı, durum, süre ve araç adı gider; prompt ve kod gitmez. Claude Code olayları yalnız bu bilgisayardan (127.0.0.1), rastgele bir anahtarla kabul edilir.</p>
+          <div class="row"><button class="btn accent" id="agLink"><span class="vi" data-icon="link"></span>Claude Code'a Bağla</button><button class="btn ghost" id="agUnlink">Bağlantıyı Kaldır</button></div>
+          <div id="agPreview" hidden>
+            <p><b id="agPrevTitle"></b></p>
+            <p class="muted" id="agPrevFile"></p>
+            <pre id="agPrevText" class="agpre"></pre>
+            <p class="muted">Var olan hook'ların ve diğer ayarların değişmez. Uygulamadan önce dosyanın tarihli bir yedeği aynı klasöre alınır.</p>
+            <div class="row"><button class="btn accent" id="agApply">Onayla ve Uygula</button><button class="btn ghost" id="agCancel">Vazgeç</button></div>
+          </div>
+        </div>
+        <div class="sblock wide">
+          <h3>İzin İstekleri</h3>
+          <label class="check"><input type="checkbox" id="agOn"> İzin isteklerini tablete gönder</label>
+          <label class="check"><input type="checkbox" id="agCmd"> Kartta komutu göster (ör. "Bash: npm test")</label>
+          <div class="row"><span>Tablet yanıt vermezse karar Claude Code ekranına kalsın:</span><select id="agTime"><option value="30">30 sn sonra</option><option value="60">60 sn sonra</option><option value="120">2 dk sonra</option><option value="300">5 dk sonra</option></select></div>
+          <p class="muted">Revive Deck hiçbir zaman kendiliğinden izin vermez. Silme, git push, kayıt defteri ve sistem klasörleri gibi riskli işlemler tablette iki adımda onaylanır: önce "Eminim", sonra "İzin Ver".</p>
         </div>
       </div>
     </div>

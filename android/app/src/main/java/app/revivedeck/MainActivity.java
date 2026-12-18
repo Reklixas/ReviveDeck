@@ -1001,7 +1001,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
             widgets.add(w);
         }
-        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist", "mail"}) {
+        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist", "mail", "agents"}) {
             JSONObject m = last.get(type);
             if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
         }
@@ -1126,6 +1126,10 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 break;
             case "notify":
                 notifyBanner(m);
+                break;
+            case "agentdone":
+                // a Claude Code session finished: one buzz wherever the tablet is
+                if (Ui.haptics) root.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
                 break;
             case "mail":
                 last.put(type, m);

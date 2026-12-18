@@ -67,6 +67,8 @@ public sealed class WebServer
         {
             var host = ctx.Request.Host.Host;
             if (host is not ("localhost" or "127.0.0.1")) { ctx.Response.StatusCode = 403; return; }
+            // Claude Code's hooks: their own random key instead of X-RD (checked in the handler)
+            if (path == AgentBridge.Path_) { await next(); return; }
             if (!HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers["X-RD"] != "1") { ctx.Response.StatusCode = 403; return; }
             await next();
             return;
@@ -493,6 +495,42 @@ public sealed class WebServer
         });
 
         // Çalışma Modu
+        app.MapPost(AgentBridge.Path_, async (HttpContext ctx) =>
+        {
+            if (!System.Net.IPAddress.IsLoopback(ctx.Connection.RemoteIpAddress ?? System.Net.IPAddress.None)) return Results.StatusCode(403);
+            if (!_core.Agent.KeyMatches(ctx.Request.Headers[AgentBridge.KeyHeader])) return Results.StatusCode(401);
+            JsonElement e;
+            try { e = await ctx.Request.ReadFromJsonAsync<JsonElement>(); } catch { return Results.BadRequest(); }
+            var answer = await _core.Agent.OnEventAsync(e, ctx.RequestAborted);
+            return answer is null ? Results.Ok() : Results.Json(answer);
+        });
+        app.MapGet("/api/agent", () =>
+        {
+            var a = _core.Config.Current.Agent;
+            return Results.Json(new { a.Enabled, a.ShowCommand, a.Timeout, linked = _core.Agent.Linked(), stale = _core.Agent.Stale(), file = AgentBridge.SettingsFile }, Json.Options);
+        });
+        app.MapPut("/api/agent", async (HttpRequest req) =>
+        {
+            AgentConfig? b;
+            try { b = await req.ReadFromJsonAsync<AgentConfig>(Json.Options); } catch { return Results.BadRequest(); }
+            if (b is null) return Results.BadRequest();
+            _core.Config.Update(c => { c.Agent.Enabled = b.Enabled; c.Agent.ShowCommand = b.ShowCommand; c.Agent.Timeout = Math.Clamp(b.Timeout, 15, 300); }, notifyTablets: false);
+            _core.Hub.BroadcastInfo("agents");
+            return Results.Ok();
+        });
+        // what "Claude Code'a Bağla" / "Bağlantıyı Kaldır" would write: shown to the user before anything changes
+        app.MapGet("/api/agent/preview", (bool link) =>
+        {
+            try { return Results.Json(new { file = AgentBridge.SettingsFile, hooks = link ? _core.Agent.HooksToAdd().ToJsonString(new JsonSerializerOptions { WriteIndented = true }) : null, after = _core.Agent.Preview(link) }); }
+            catch (Exception ex) { return Results.Json(new { error = "settings.json okunamadı: " + ex.Message }); }
+        });
+        // only after the user confirmed the preview on the settings page
+        app.MapPost("/api/agent/apply", (bool link) =>
+        {
+            try { return Results.Json(new { backup = _core.Agent.Write(link), linked = _core.Agent.Linked() }); }
+            catch (Exception ex) { return Results.Json(new { error = ex.Message }); }
+        });
+
         app.MapGet("/api/mail", () =>
         {
             var m = _core.Config.Current.Mail;

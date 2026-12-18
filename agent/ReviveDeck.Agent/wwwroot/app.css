@@ -555,3 +555,6 @@ p.ok { display: flex; align-items: center; gap: 6px; }
 .mlrow { display: grid; grid-template-columns: 12px 1fr auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .mlrow .dot { width: 12px; height: 12px; border-radius: 50%; }
 .mlform { display: grid; gap: 8px; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* agent panel */
+.agpre { max-height: 320px; overflow: auto; background: var(--panel2, rgba(0,0,0,.25)); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 12px; white-space: pre; }
