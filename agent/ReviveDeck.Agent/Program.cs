@@ -147,6 +147,7 @@ public sealed class AgentCore
 #endif
         Notify = new NotifyService(this);
 #if DEBUG
+        ScreenTime.SelfTest();
         NotifyService.SelfTest();
 #endif
         Notify.Changed += () => Hub.BroadcastInfo("notifylist");

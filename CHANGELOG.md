@@ -2,6 +2,18 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.41] - 2026-12-18
+
+### Changed
+- **Ekran Süresi card redesigned**: no more face. The whole card turns pastel green, yellow, orange and red (mixed
+  from the theme's card colour, readable in light and dark themes) with one word for the state: Zinde (under 30 min),
+  Dikkat (30–60), Yorgun (60–90), Mola (90 and over), following common ergonomic advice. Every step up beeps on the
+  tablet; orange beeps twice and red three times, and the card flashes. The beep can be turned off in the card's
+  settings ("Uyarı sesi").
+- **Mola Veriyorum / Geri Döndüm**: a pressed break sets the count to zero only after the PC has had no keyboard or
+  mouse input for two minutes; pressing it while still working changes nothing. When the PC is used again after such
+  a break, the count starts fresh and green by itself, even if "Geri Döndüm" was forgotten.
+
 ## [0.9.40] - 2026-12-18
 
 ### Added
