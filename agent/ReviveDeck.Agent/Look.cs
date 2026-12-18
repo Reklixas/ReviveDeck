@@ -34,7 +34,7 @@ public sealed partial class LookService
         {
             Style = Pick(l.Style, "classic", "classic", "aurora", "nature", "fire", "onyx", "summer", "winter", "love", "purple", "ocean",
                 "sunset", "forest", "desert", "glacier", "volcano", "tropical", "thunder", "moonlight", "sakura", "autumn", "cyberpunk", "matrix", "hologram", "quantum", "circuit", "neon", "stealth", "digital", "galaxy", "nebula", "eclipse", "cosmos", "crystal", "mystic", "phoenix", "dragon", "titanium", "obsidian", "royal", "monochrome",
-                "metro", "tokyo", "manhattan", "bauhaus", "artdeco", "concrete", "venice", "alpine", "vhs", "arcade", "polaroid", "cassette", "synthwave", "vintage", "pixel", "disco", "carbon", "copper", "chrome", "marble", "velvet", "ceramic", "amber", "pearl", "vinyl", "jazz", "blues", "opera", "electric", "rhythm", "samurai", "steampunk", "noir", "casino", "lunar", "safari", "royalty", "alchemy", "cobalt", "mirage"),
+                "metro", "tokyo", "manhattan", "bauhaus", "artdeco", "concrete", "venice", "alpine", "vhs", "arcade", "polaroid", "cassette", "synthwave", "vintage", "pixel", "disco", "carbon", "copper", "chrome", "marble", "velvet", "ceramic", "amber", "pearl", "vinyl", "jazz", "blues", "opera", "electric", "rhythm", "samurai", "steampunk", "noir", "casino", "lunar", "safari", "royalty", "alchemy", "cobalt", "mirage", "liquid", "liquidlight"),
             Cards = Pick(l.Cards, "rounded", "rounded", "glass", "flat"),
             Menu = Pick(l.Menu, "left", "top", "left", "right", "bottom", "hidden"),
             Theme = Pick(l.Theme, "dark", "dark", "light", "auto"),

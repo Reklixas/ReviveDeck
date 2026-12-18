@@ -2,6 +2,19 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.45] - 2026-12-18
+
+### Added
+- **Liquid Glass styles** (Ayarlar → Görünüm → Tema stili): "Liquid Glass Koyu" and "Liquid Glass Açık"
+  (Glassmorphism 2.0). The dark one is frosted glass over a deep night with cyan and magenta light; the light one is
+  milky glass over a pastel blue, lavender and pink wash. Each is its own dark or light theme, whatever the theme mode.
+- **Tablet**: every widget card is drawn as liquid glass: a see-through fill, a soft sheen from the top left, an
+  iridescent edge and a bright rim along the top. No live blur, and the shaders are made once per card size, so old
+  tablets stay smooth. The background, side menu and open page tab follow the style in both themes.
+- **Settings page**: matching sheets with real backdrop blur and saturation, gradient (masked) borders, a lit top
+  edge, pill buttons and glass widget previews in the layout editor. The light sheet also turns the page's fixed
+  dark shades light.
+
 ## [0.9.44] - 2026-12-18
 
 ### Fixed

@@ -1,0 +1,150 @@
+/* Revive Deck · Liquid Glass Açık (Ayarlar → Görünüm → Tema stili): Glassmorphism 2.0 in daylight.
+   Milky frosted glass over a pastel blue, lavender and pink wash, an iridescent edge and a bright top rim.
+   The settings page is dark by default: this sheet also turns its fixed dark shades light. Only looks. */
+
+:root {
+  --accent: #7c6cf2 !important; /* the style's own colour: the picked accent is used only in Classic */
+  --accent-ink: #ffffff;
+  --bg: #ede8f7;
+  --panel: rgba(255, 255, 255, .62);
+  --panel2: rgba(255, 255, 255, .55);
+  --line: rgba(124, 108, 242, .20);
+  --text: #1c1830;
+  --muted: #5f5978;
+  --danger: #d92d43;
+  --radius: 22px;
+  --lq-violet: #7c6cf2;
+  --lq-pink: #ec4899;
+  --lq-blue: #0ea5e9;
+  --lq-amber: #f59e0b;
+  --lq-fill: linear-gradient(145deg, rgba(255, 255, 255, .80), rgba(255, 255, 255, .52));
+  --lq-edge: linear-gradient(135deg, #fff, rgba(196, 181, 253, .85) 35%, rgba(249, 168, 212, .8) 65%, rgba(147, 197, 253, .85));
+  --lq-blur: blur(20px) saturate(160%);
+  --lq-depth: 0 16px 40px rgba(91, 74, 160, .16), 0 2px 6px rgba(91, 74, 160, .08), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255, 255, 255, .5);
+  color-scheme: light;
+}
+
+body {
+  background:
+    radial-gradient(760px 520px at 96% 0%, rgba(255, 180, 200, .65), transparent 62%),
+    radial-gradient(760px 560px at 0% 100%, rgba(144, 200, 255, .60), transparent 62%),
+    radial-gradient(600px 420px at 55% 45%, rgba(233, 221, 248, .7), transparent 65%),
+    linear-gradient(160deg, #cde3f7 0%, #e9ddf8 50%, #f9dde6 100%);
+  background-attachment: fixed;
+}
+
+/* ---------------------------------------------------------------- the glass itself */
+.card, .sblock, details.svc, .pc, .views, .wd-in, .toast, dialog {
+  background: var(--lq-fill) !important;
+  border: 1px solid transparent !important;
+  box-shadow: var(--lq-depth);
+  color: var(--text);
+}
+.card, .pc, .views, .toast, dialog { backdrop-filter: var(--lq-blur); -webkit-backdrop-filter: var(--lq-blur); }
+.card, .sblock, details.svc, .pc, .views { position: relative; }
+.sblock, details.svc { background: rgba(255, 255, 255, .55) !important; box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(91, 74, 160, .06); }
+.toast { border: 1px solid #fff !important; }
+.card::before, .sblock::before, details.svc::before, .pc::before, .views::before, .wd-in::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--lq-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+dialog { border: 1px solid #fff !important; }
+.card { border-radius: var(--radius); }
+.card h2 { color: #2a2350; letter-spacing: .6px; text-transform: none; font-size: 17px; }
+.card h2::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: middle;
+  background: linear-gradient(135deg, var(--lq-violet), var(--lq-pink)); box-shadow: 0 0 10px rgba(124, 108, 242, .6);
+}
+
+/* ---------------------------------------------------------------- sidebar */
+@media (min-width: 1100px) {
+  /* the page list in the sidebar is a plain column, not a glass pill */
+  header.top .views { background: transparent !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  header.top .views::before { display: none; }
+  header.top {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(245, 240, 255, .50)) !important;
+    backdrop-filter: var(--lq-blur); -webkit-backdrop-filter: var(--lq-blur);
+    border-right: 1px solid rgba(255, 255, 255, .9);
+    box-shadow: 8px 0 30px rgba(91, 74, 160, .08);
+  }
+  header.top .vtab:not(.on):hover { background: rgba(255, 255, 255, .6); }
+}
+
+.logo rect { fill: rgba(255, 255, 255, .8); stroke: #fff; }
+.logo polyline { stroke: var(--lq-violet); filter: drop-shadow(0 0 4px rgba(124, 108, 242, .5)); }
+h1 { font-size: 24px; background: linear-gradient(90deg, #2a2350, #7c6cf2 60%, #ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ver { color: #7a7494; }
+
+.vtab.on {
+  background: linear-gradient(135deg, #8b7cf6, #a78bfa 45%, #f472b6);
+  color: #fff; box-shadow: 0 8px 24px rgba(139, 124, 246, .40), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+.vtab.on .mi { color: #fff; }
+
+/* ---------------------------------------------------------------- Live: glass stat cards in four pastels */
+.meter { position: relative; overflow: hidden; border-radius: 18px; padding: 16px; border: 1px solid #fff;
+  box-shadow: inset 0 1px 0 #fff, 0 6px 18px rgba(91, 74, 160, .10); }
+.meter::after {
+  content: ""; position: absolute; left: -20%; top: -60%; width: 90%; height: 120%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .7), transparent); pointer-events: none;
+}
+.meter:nth-child(1) { background: linear-gradient(140deg, rgba(124, 108, 242, .32), rgba(255, 255, 255, .55)); }
+.meter:nth-child(2) { background: linear-gradient(140deg, rgba(236, 72, 153, .28), rgba(255, 255, 255, .55)); }
+.meter:nth-child(3) { background: linear-gradient(140deg, rgba(14, 165, 233, .28), rgba(255, 255, 255, .55)); }
+.meter:nth-child(4) { background: linear-gradient(140deg, rgba(245, 158, 11, .28), rgba(255, 255, 255, .55)); }
+.meter .k { color: #2a2350; }
+.meter i { background: rgba(124, 108, 242, .16); }
+.meter u { background: linear-gradient(90deg, var(--lq-violet), var(--lq-pink)); }
+.meter small { color: #5f5978; }
+
+/* ---------------------------------------------------------------- controls: pills of glass */
+.btn { background: rgba(255, 255, 255, .7); border-color: #fff; color: var(--text); border-radius: 999px;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(91, 74, 160, .10); }
+.btn:hover { background: #fff; }
+.btn.accent, .btn.pill.on, .seg button.on {
+  background: linear-gradient(135deg, #8b7cf6, #6d5ff0 50%, #ec4899); color: #fff !important; border-color: transparent;
+  box-shadow: 0 6px 20px rgba(124, 108, 242, .38), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.btn.danger { background: rgba(255, 255, 255, .6); border-color: rgba(217, 45, 67, .35); }
+.seg { background: rgba(255, 255, 255, .45); border-color: #fff; border-radius: 999px; }
+.seg button { border-radius: 999px; color: var(--text); }
+.stabs button.on { border-color: var(--lq-violet); box-shadow: 0 0 0 1px var(--lq-violet) inset, 0 6px 18px rgba(124, 108, 242, .22); }
+.stabs button.on .mi, .btn.pal .mi, .wd-icon .mi, .ed-inspector h3 .mi { color: var(--lq-violet); }
+input:not([type=checkbox]):not([type=range]), select, textarea {
+  background: rgba(255, 255, 255, .75) !important; border-color: rgba(124, 108, 242, .22) !important; color: var(--text) !important;
+  box-shadow: inset 0 1px 2px rgba(91, 74, 160, .10);
+}
+input[type=checkbox] { background: rgba(124, 108, 242, .18); }
+input[type=checkbox]:checked { background: linear-gradient(90deg, var(--lq-violet), var(--lq-pink)); }
+
+.tile { border-color: #fff; border-radius: 18px; box-shadow: inset 0 1px 0 #fff, 0 4px 14px rgba(91, 74, 160, .10); }
+.tile:hover { box-shadow: 0 12px 30px rgba(124, 108, 242, .25), inset 0 1px 0 #fff; }
+.tile .move button { background: rgba(28, 24, 48, .55); }
+
+/* ---------------------------------------------------------------- the page's fixed dark shades, made light */
+.pill, .seg, .fontprev, .wallprev, .ip-grid button, .meter i { background: rgba(255, 255, 255, .6); }
+.pill { color: var(--muted); }
+.pill.ok { color: #138a4b; }
+.place-list { background: rgba(255, 255, 255, .92) !important; backdrop-filter: var(--lq-blur); }
+.agpre { background: rgba(255, 255, 255, .6); }
+.dchip { background: rgba(124, 108, 242, .10); }
+.wiz-steps span.on { color: #fff; }
+.wizout.bad { color: #c0262f; }
+.todo-del:hover { color: #c0262f; }
+.code { text-shadow: 0 0 18px rgba(124, 108, 242, .35); }
+.swatches button.sel { border-color: #1c1830; }
+dialog::backdrop { background: rgba(120, 100, 170, .25); backdrop-filter: blur(10px); }
+
+/* ---------------------------------------------------------------- editor: the tablet's widgets as glass */
+.ed-canvas { background: radial-gradient(60% 70% at 100% 0%, rgba(255, 180, 200, .6), transparent),
+  radial-gradient(60% 70% at 0% 100%, rgba(144, 200, 255, .55), transparent), #e9ddf8 !important; border-color: #fff; }
+.ed-canvas .cell { border-right-color: rgba(124, 108, 242, .10); border-bottom-color: rgba(124, 108, 242, .10); }
+.wd-in { position: relative; border-radius: 16px; }
+.wd-in::before { inset: 0; }
+.wd.sel .wd-in { box-shadow: 0 0 0 2px var(--lq-violet) inset, 0 0 18px rgba(124, 108, 242, .35); }
+.wd.bad .wd-in { background: linear-gradient(145deg, rgba(255, 93, 108, .35), rgba(255, 255, 255, .6)) !important; }
+.drop { border-color: var(--lq-violet); background: rgba(124, 108, 242, .10); }
+.pal-group { color: #5b4ab0; }
+footer, footer a { color: #7a7494; }
