@@ -2,6 +2,13 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.36] - 2026-12-18
+
+### Fixed
+- Notifications (WhatsApp especially) no longer show boxes on the tablet: emoji, their joiners and variation
+  selectors, and WhatsApp's invisible direction marks are removed on the PC before they are sent, since Android 4.x
+  has no font for them. A program whose name starts with an emoji no longer gets a box as its letter icon.
+
 ## [0.9.35] - 2026-12-18
 
 ### Added

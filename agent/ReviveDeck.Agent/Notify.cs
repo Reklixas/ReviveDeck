@@ -25,6 +25,38 @@ public sealed class NotifyService
     public event Action<Item>? Arrived;
     public event Action? Changed, IconsChanged;
 
+    private static readonly System.Text.RegularExpressions.Regex Spaces = new(@"\s{2,}", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Text the tablet's fonts can draw: Android 4.x has no emoji font (4.1 none at all), so emoji, their joiners and
+    /// variation selectors, and WhatsApp's invisible direction marks would show as boxes. They are dropped here.
+    /// </summary>
+    public static string? Plain(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return null;
+        var b = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s)
+        {
+            if (char.IsSurrogate(ch)) continue;                       // every emoji outside the BMP
+            if (ch is >= '\u2600' and <= '\u27BF') continue;           // misc symbols, dingbats
+            if (ch is >= '\u2B00' and <= '\u2BFF') continue;           // stars, arrows used as emoji
+            if (ch is >= '\u2300' and <= '\u23FF') continue;           // watch, hourglass, play buttons
+            if (ch is >= '\uFE00' and <= '\uFE0F' or '\u20E3') continue;  // variation selectors, keycap
+            if (ch is >= '\u200B' and <= '\u200F' or >= '\u2028' and <= '\u202E' or >= '\u2060' and <= '\u206F' or '\uFEFF') continue; // zero-width, direction marks
+            b.Append(char.IsControl(ch) ? ' ' : ch);
+        }
+        var t = Spaces.Replace(b.ToString(), " ").Trim(' ', '·', ':', '-');
+        return t.Length == 0 ? null : t;
+    }
+
+    public static void SelfTest()
+    {
+        Debug.Assert(Plain("Ali \U0001F44D\uFE0F tamam") == "Ali tamam");
+        Debug.Assert(Plain("\u2068Ayşe\u2069: Merhaba \u2764\uFE0F") == "Ayşe: Merhaba");
+        Debug.Assert(Plain("\U0001F389") is null);
+        Debug.Assert(Plain("Fiyat 5 € © ok") == "Fiyat 5 € © ok");
+    }
+
     public sealed record Item(uint Id, string App, string? Title, string? Text, long At)
     {
         public bool Read { get; set; }
@@ -83,7 +115,7 @@ public sealed class NotifyService
         {
             if (!_seen.Add(n.Id) || !_primed) continue; // the ones already there when it started are not news
             string app;
-            try { app = n.AppInfo.DisplayInfo.DisplayName; } catch { continue; }
+            try { app = Plain(n.AppInfo.DisplayInfo.DisplayName) ?? ""; } catch { continue; }
             if (string.IsNullOrWhiteSpace(app) || app.StartsWith("Revive Deck", StringComparison.OrdinalIgnoreCase)) continue;
             lock (_recent) { _recent.Remove(app); _recent.Insert(0, app); if (_recent.Count > 20) _recent.RemoveAt(20); }
             var rule = cfg.Apps.FirstOrDefault(a => a.Name.Equals(app, StringComparison.OrdinalIgnoreCase));
@@ -93,6 +125,7 @@ public sealed class NotifyService
             {
                 var binding = n.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric);
                 var lines = binding?.GetTextElements().Select(t => t.Text).Where(t => !string.IsNullOrWhiteSpace(t)).ToList() ?? [];
+                lines = lines.Select(Plain).OfType<string>().ToList();
                 title = lines.FirstOrDefault();
                 text = lines.Count > 1 ? string.Join(" · ", lines.Skip(1)) : null;
             }
