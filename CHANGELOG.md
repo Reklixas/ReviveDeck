@@ -2,6 +2,12 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.38] - 2026-12-18
+
+### Changed
+- The ms in the tablet's top bar is coloured by the connection's speed: green under 30 ms, yellow under 80, orange
+  under 150 and red above (darker shades in light mode, so it stays readable).
+
 ## [0.9.37] - 2026-12-18
 
 ### Fixed

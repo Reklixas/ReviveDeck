@@ -647,6 +647,15 @@ final class Ui {
     private static float lum(int c) { return (((c >> 16) & 0xFF) + ((c >> 8) & 0xFF) + (c & 0xFF)) / 765f; }
 
     static final int DANGER = 0xFFFF5D6C;
+
+    /**
+     * The round trip to the PC on home Wi-Fi: green under 30 ms, yellow under 80, orange under 150, red above; darkened
+     * in light mode so it stays readable on white.
+     */
+    static int rttColor(int ms) {
+        int c = ms < 30 ? 0xFF3DD68C : ms < 80 ? 0xFFF5C518 : ms < 150 ? 0xFFFF8A3D : DANGER;
+        return light ? deep(c) : c;
+    }
     static final int WARN = 0xFFFFB020;
     static int accent = 0xFF3DFFA8;
 

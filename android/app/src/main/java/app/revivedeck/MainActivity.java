@@ -1323,6 +1323,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         else statusDot.setBackgroundDrawable(Ui.round(s == DeckClient.ONLINE ? DOT_ONLINE : DOT_OFFLINE, 5));
         if (s == DeckClient.ONLINE) status.setText(rtt >= 0 ? rtt + " ms" : getString(R.string.state_online));
         else status.setText(s == DeckClient.CONNECTING ? getString(R.string.state_connecting) : "");
+        status.setTextColor(s == DeckClient.ONLINE && rtt >= 0 ? Ui.rttColor(rtt) : Ui.MUTED);
         // small and quiet: this app's version, and the PC's when they differ
         String mine = appVersion();
         boolean differs = agentVersion.length() > 0 && !agentVersion.equals(mine);
