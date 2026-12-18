@@ -1,0 +1,132 @@
+/* Revive Deck · Liquid Glass Koyu (Ayarlar → Görünüm → Tema stili): Glassmorphism 2.0 on a deep night.
+   Frosted see-through surfaces (blur + saturation), an iridescent edge, a bright rim along the top where the
+   light falls, and soft depth. Only looks: every control stays the same. */
+
+:root {
+  --accent: #22d3ee !important; /* the style's own colour: the picked accent is used only in Classic */
+  --accent-ink: #04141a;
+  --bg: #0b0b1a;
+  --panel: rgba(200, 208, 255, .07);
+  --panel2: rgba(200, 208, 255, .10);
+  --line: rgba(224, 230, 255, .18);
+  --text: #f4f6ff;
+  --muted: #a9b0cc;
+  --radius: 22px;
+  --lq-cyan: #22d3ee;
+  --lq-violet: #a855f7;
+  --lq-pink: #f472b6;
+  --lq-blue: #60a5fa;
+  --lq-fill: linear-gradient(145deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04));
+  --lq-edge: linear-gradient(135deg, rgba(255, 255, 255, .55), rgba(103, 232, 249, .40) 35%, rgba(167, 139, 250, .30) 65%, rgba(244, 114, 182, .45));
+  --lq-blur: blur(18px) saturate(170%);
+  --lq-depth: 0 18px 40px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
+}
+
+body {
+  background:
+    radial-gradient(800px 520px at 8% -5%, rgba(34, 211, 238, .30), transparent 62%),
+    radial-gradient(760px 520px at 98% 100%, rgba(217, 70, 239, .30), transparent 62%),
+    radial-gradient(700px 480px at 70% 20%, rgba(96, 165, 250, .14), transparent 60%),
+    linear-gradient(180deg, #1a1440 0%, #0b0b1a 55%, #07060f 100%);
+  background-attachment: fixed;
+}
+
+/* ---------------------------------------------------------------- the glass itself */
+/* the iridescent edge is a masked gradient border on ::before, so the fill stays see-through */
+.card, .sblock, details.svc, .pc, .views, .wd-in, .toast, dialog {
+  background: var(--lq-fill) !important;
+  border: 1px solid transparent !important;
+  box-shadow: var(--lq-depth);
+}
+/* the blur only on the outer surfaces: nested backdrop filters cost the browser a lot for nothing */
+.card, .pc, .views, .toast, dialog { backdrop-filter: var(--lq-blur); -webkit-backdrop-filter: var(--lq-blur); }
+.card, .sblock, details.svc, .pc, .views { position: relative; }
+.sblock, details.svc { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); }
+.toast { border: 1px solid rgba(255, 255, 255, .22) !important; }
+.card::before, .sblock::before, details.svc::before, .pc::before, .views::before, .wd-in::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--lq-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+dialog { border: 1px solid rgba(255, 255, 255, .25) !important; }
+.card { border-radius: var(--radius); }
+.card h2 { color: #e8ecff; letter-spacing: .6px; text-transform: none; font-size: 17px; }
+.card h2::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: middle;
+  background: linear-gradient(135deg, var(--lq-cyan), var(--lq-violet)); box-shadow: 0 0 12px var(--lq-cyan);
+}
+
+/* ---------------------------------------------------------------- sidebar */
+@media (min-width: 1100px) {
+  /* the page list in the sidebar is a plain column, not a glass pill */
+  header.top .views { background: transparent !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  header.top .views::before { display: none; }
+  header.top {
+    background: linear-gradient(180deg, rgba(26, 20, 64, .55), rgba(11, 11, 26, .65)) !important;
+    backdrop-filter: var(--lq-blur); -webkit-backdrop-filter: var(--lq-blur);
+    border-right: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, .06);
+  }
+  header.top .vtab:not(.on):hover { background: rgba(255, 255, 255, .08); }
+}
+
+.logo rect { fill: rgba(255, 255, 255, .10); stroke: rgba(255, 255, 255, .35); }
+.logo polyline { stroke: var(--lq-cyan); }
+h1 { font-size: 24px; background: linear-gradient(90deg, #fff, #c7d2fe 60%, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.vtab.on {
+  background: linear-gradient(135deg, var(--lq-cyan), var(--lq-violet) 60%, var(--lq-pink));
+  color: #fff; box-shadow: 0 8px 26px rgba(168, 85, 247, .45), inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+.vtab.on .mi { color: #fff; }
+
+/* ---------------------------------------------------------------- Live: glass stat cards in four lights */
+.meter { position: relative; overflow: hidden; border-radius: 18px; padding: 16px; border: 1px solid rgba(255, 255, 255, .18);
+  backdrop-filter: var(--lq-blur); -webkit-backdrop-filter: var(--lq-blur); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.meter::after {
+  content: ""; position: absolute; left: -20%; top: -60%; width: 90%; height: 120%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .22), transparent); pointer-events: none;
+}
+.meter:nth-child(1) { background: linear-gradient(140deg, rgba(34, 211, 238, .38), rgba(34, 211, 238, .08)); }
+.meter:nth-child(2) { background: linear-gradient(140deg, rgba(168, 85, 247, .38), rgba(168, 85, 247, .08)); }
+.meter:nth-child(3) { background: linear-gradient(140deg, rgba(244, 114, 182, .38), rgba(244, 114, 182, .08)); }
+.meter:nth-child(4) { background: linear-gradient(140deg, rgba(96, 165, 250, .38), rgba(96, 165, 250, .08)); }
+.meter .k { color: rgba(255, 255, 255, .88); }
+.meter i { background: rgba(0, 0, 0, .28); }
+.meter u { background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, .7); }
+.meter small { color: rgba(255, 255, 255, .78); }
+
+/* ---------------------------------------------------------------- controls: pills of glass */
+.btn { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16); border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); backdrop-filter: blur(10px); }
+.btn:hover { background: rgba(255, 255, 255, .15); }
+.btn.accent, .btn.pill.on, .seg button.on {
+  background: linear-gradient(135deg, #67e8f9, var(--lq-cyan) 40%, var(--lq-violet)); color: #fff; border-color: transparent;
+  box-shadow: 0 6px 22px rgba(34, 211, 238, .40), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.seg { background: rgba(0, 0, 0, .28); border-color: rgba(255, 255, 255, .12); border-radius: 999px; }
+.seg button { border-radius: 999px; }
+.stabs button.on { border-color: var(--lq-cyan); box-shadow: 0 0 0 1px var(--lq-cyan) inset, 0 6px 18px rgba(34, 211, 238, .25); }
+.stabs button.on .mi, .btn.pal .mi, .wd-icon .mi, .ed-inspector h3 .mi { color: var(--lq-cyan); }
+input:not([type=checkbox]):not([type=range]), select, textarea {
+  background: rgba(0, 0, 0, .30) !important; border-color: rgba(255, 255, 255, .14) !important; color: var(--text);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
+}
+input[type=checkbox]:checked { background: linear-gradient(90deg, var(--lq-cyan), var(--lq-violet)); }
+
+.tile { border-color: rgba(255, 255, 255, .16); border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+.tile:hover { box-shadow: 0 12px 30px rgba(168, 85, 247, .30), inset 0 1px 0 rgba(255, 255, 255, .3); }
+
+/* ---------------------------------------------------------------- editor: the tablet's widgets as glass */
+.ed-canvas { background: radial-gradient(60% 70% at 10% 0%, rgba(34, 211, 238, .22), transparent),
+  radial-gradient(60% 70% at 100% 100%, rgba(217, 70, 239, .22), transparent), #0b0b1a; border-color: var(--line); }
+.wd-in { position: relative; border-radius: 16px; }
+.wd-in::before { inset: 0; } /* the card clips its overflow */
+.wd.sel .wd-in { box-shadow: 0 0 0 2px var(--lq-cyan) inset, 0 0 18px rgba(34, 211, 238, .35); }
+.wd.bad .wd-in { background: linear-gradient(145deg, rgba(255, 93, 108, .30), rgba(255, 93, 108, .10)) !important; }
+.drop { border-color: var(--lq-cyan); background: rgba(34, 211, 238, .10); }
+.fontprev, .wallprev, .ip-grid button, .pill { background: rgba(0, 0, 0, .3); }
+.pal-group { color: #c7d2fe; }
+dialog::backdrop { background: rgba(7, 6, 15, .55); backdrop-filter: blur(10px); }
+footer, footer a { color: #8088a8; }

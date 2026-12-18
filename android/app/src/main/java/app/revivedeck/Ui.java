@@ -4,6 +4,9 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -542,7 +545,28 @@ final class Ui {
             new int[] {0xE6251A19, 0xF016100F}, 0xF6CAC6, 0x4DFAE0DE, 0xFFA87470, 0xFF37928A,
             new int[] {0xFFF0A6A0, 0xFF4FD1C5, 0xFFF6D49B, 0xFFB794F4});
 
-    private static final Skin[] SKINS = {AURORA, NATURE, FIRE, ONYX, SUMMER, WINTER, LOVE, PURPLE, OCEAN,
+    /**
+     * Liquid Glass (Glassmorphism 2.0), dark: frosted see-through cards over a deep night with cyan and magenta light,
+     * an iridescent edge and a bright top rim (see {@link LiquidGlass}).
+     */
+    static final Skin LIQUID = new Skin("liquid",
+            new int[] {0xFF0B0B1A, 0x26B8C4FF, 0x33B8C4FF, 0x4DC9D2FF, 0xFFF4F6FF, 0xFFA9B0CC},
+            new int[] {0xFFEDE8F7, 0xFFFFFFFF, 0xFFF3EFFB, 0xFFDCD3EE, 0xFF1C1830, 0xFF6E6886},
+            new int[] {0xFF1A1440, 0xFF0B0B1A, 0xFF07060F}, 0x5522D3EE, 0.1f, 0.05f, 0x50D946EF, 0.95f, 0.95f,
+            new int[] {0xE6120F2A, 0xF00B0B1A}, 0xC8D0FF, 0x4DE0E6FF, 0xFF22D3EE, 0xFFA855F7,
+            new int[] {0xFF22D3EE, 0xFFA855F7, 0xFFF472B6, 0xFF60A5FA});
+    /** Liquid Glass, light: milky glass on a pastel blue, lavender and pink wash. Always light. */
+    static final Skin LIQUIDLIGHT = new Skin("liquidlight",
+            new int[] {0xFFEDE8F7, 0xFFFFFFFF, 0xFFF3EFFB, 0xFFDCD3EE, 0xFF1C1830, 0xFF6E6886},
+            new int[] {0xFFEDE8F7, 0xFFFFFFFF, 0xFFF3EFFB, 0xFFDCD3EE, 0xFF1C1830, 0xFF6E6886},
+            new int[] {0xFFCDE3F7, 0xFFE9DDF8, 0xFFF9DDE6}, 0x77FFB4C8, 0.95f, 0.1f, 0x6690C8FF, 0.05f, 0.95f,
+            new int[] {0xB3FFFFFF, 0x99F5F0FF}, 0xFFFFFF, 0x99FFFFFF, 0xFF8B7CF6, 0xFFF472B6,
+            new int[] {0xFF7C6CF2, 0xFFEC4899, 0xFF0EA5E9, 0xFFF59E0B});
+
+    /** One of the two Liquid Glass styles. */
+    static boolean liquid() { return skin == LIQUID || skin == LIQUIDLIGHT; }
+
+    private static final Skin[] SKINS = {LIQUID, LIQUIDLIGHT, AURORA, NATURE, FIRE, ONYX, SUMMER, WINTER, LOVE, PURPLE, OCEAN,
             SUNSET, FOREST, DESERT, GLACIER, VOLCANO, TROPICAL, THUNDER, MOONLIGHT, SAKURA, AUTUMN, CYBERPUNK, MATRIX, HOLOGRAM, QUANTUM, CIRCUIT, NEON, STEALTH, DIGITAL, GALAXY, NEBULA, ECLIPSE, COSMOS, CRYSTAL, MYSTIC, PHOENIX, DRAGON, TITANIUM, OBSIDIAN, ROYAL, MONOCHROME,
             METRO, TOKYO, MANHATTAN, BAUHAUS, ARTDECO, CONCRETE, VENICE, ALPINE, VHS, ARCADE, POLAROID, CASSETTE, SYNTHWAVE, VINTAGE, PIXEL, DISCO, CARBON, COPPER, CHROME, MARBLE, VELVET, CERAMIC, AMBER, PEARL, VINYL, JAZZ, BLUES, OPERA, ELECTRIC, RHYTHM, SAMURAI, STEAMPUNK, NOIR, CASINO, LUNAR, SAFARI, ROYALTY, ALCHEMY, COBALT, MIRAGE};
 
@@ -699,6 +723,7 @@ final class Ui {
             l.setLayerInset(1, 0, 0, px, px);
             return l;
         }
+        if (liquid() && custom == 0) return new LiquidGlass(dp(Math.max(radiusDp, 22)));
         if (skin == ONYX && custom == 0) {
             // Onyx: a solid black card, big round corners and a hairline edge
             GradientDrawable g = new GradientDrawable();
@@ -722,6 +747,63 @@ final class Ui {
             return g;
         }
         return card(custom != 0 ? custom : PANEL, radiusDp, custom == 0);
+    }
+
+    /**
+     * A Liquid Glass card (Glassmorphism 2.0), drawn cheaply enough for old tablets: no live blur, but a milky
+     * see-through fill, a soft sheen from the top left, an iridescent edge (white, cyan, violet, pink) and a bright
+     * rim along the top where the light falls. The shaders are made once per size, never per frame.
+     */
+    static final class LiquidGlass extends android.graphics.drawable.Drawable {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF(), in = new RectF();
+        private final float rad;
+
+        LiquidGlass(float rad) {
+            this.rad = rad;
+            edge.setStyle(Paint.Style.STROKE);
+            rim.setStyle(Paint.Style.STROKE);
+            for (Paint p : new Paint[] {fill, sheen, edge, rim}) p.setColor(0xFFFFFFFF); // the shader's alpha counts in full
+        }
+
+        @Override protected void onBoundsChange(android.graphics.Rect b) {
+            float sw = Math.max(1f, dp(1.2f));
+            r.set(b);
+            r.inset(sw / 2f, sw / 2f);
+            in.set(r);
+            in.inset(sw, sw);
+            edge.setStrokeWidth(sw);
+            rim.setStrokeWidth(sw);
+            float w = Math.max(1, r.width()), h = Math.max(1, r.height());
+            float k = cardAlpha < 255 ? Math.max(0.6f, cardAlpha / 255f) : 1f; // a wallpaper behind: a little clearer
+            int t = glass(light ? 0.80f * k : 0.15f * k), e = glass(light ? 0.52f * k : 0.05f * k);
+            fill.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, t, e, Shader.TileMode.CLAMP));
+            sheen.setShader(new RadialGradient(r.left + w * 0.18f, r.top, Math.max(w, h) * 0.75f,
+                    alpha(0xFFFFFF, light ? 0.55f : 0.14f), 0x00FFFFFF, Shader.TileMode.CLAMP));
+            int[] iris = light
+                    ? new int[] {alpha(0xFFFFFF, 1f), alpha(0xC4B5FD, 0.75f), alpha(0xF9A8D4, 0.70f), alpha(0x93C5FD, 0.75f), alpha(0xFFFFFF, 0.95f)}
+                    : new int[] {alpha(0xFFFFFF, 0.55f), alpha(0x67E8F9, 0.40f), alpha(0xA78BFA, 0.30f), alpha(0xF472B6, 0.45f), alpha(0xFFFFFF, 0.30f)};
+            edge.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, iris, null, Shader.TileMode.CLAMP));
+            rim.setShader(new LinearGradient(0, in.top, 0, in.top + Math.min(h * 0.4f, dp(40)),
+                    alpha(0xFFFFFF, light ? 0.95f : 0.45f), 0x00FFFFFF, Shader.TileMode.CLAMP));
+        }
+
+        /** The glass's own tint (the style's), at this alpha. */
+        private static int glass(float a) { return alpha(skin != null ? skin.glass : 0xFFFFFF, Math.min(1f, a)); }
+
+        @Override public void draw(Canvas c) {
+            float cr = corner(rad);
+            c.drawRoundRect(r, cr, cr, fill);
+            c.drawRoundRect(r, cr, cr, sheen);
+            float ci = Math.max(0, cr - edge.getStrokeWidth());
+            c.drawRoundRect(in, ci, ci, rim);
+            c.drawRoundRect(r, cr, cr, edge);
+        }
+
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** a → b by t (0…1), colour by colour channel. */

@@ -337,7 +337,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             sidebar = new LinearLayout(this);
             sidebar.setOrientation(LinearLayout.VERTICAL);
             sidebar.setPadding(Ui.dp(12), Ui.dp(16), Ui.dp(12), Ui.dp(14));
-            if (Ui.skin != null && !Ui.light)
+            if (Ui.skin != null && (!Ui.light || Ui.liquid()))
                 sidebar.setBackgroundDrawable(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                         Ui.skin.side));
             else sidebar.setBackgroundColor(Ui.cardAlpha < 255 ? Ui.alpha(Ui.PANEL, Ui.cardAlpha / 255f) : Ui.PANEL);
@@ -542,7 +542,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     /** The wallpaper (already blurred and darkened by the PC) or the background colour behind everything. */
     private void applyBackground() {
         int bg = Ui.parseColor(look.optString("bg"), Ui.BG);
-        if (Ui.skin != null && !Ui.light && look.optString("bg").length() == 0) {
+        if (Ui.skin != null && (!Ui.light || Ui.liquid()) && look.optString("bg").length() == 0) {
             // the style's background: a gradient with two soft lights (Aurora: blue and violet, Nature: leaf green
             // and sunlight, Fire: an ember glow rising from the bottom and red at the top)
             Ui.Skin k = Ui.skin;
@@ -574,6 +574,9 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
 
     /** Light or dark now? Auto follows the times set on the PC, or the weather place's sunrise and sunset. */
     private boolean wantLight() {
+        // the two Liquid Glass styles are a dark and a light theme of their own
+        if ("liquidlight".equals(look.optString("style"))) return true;
+        if ("liquid".equals(look.optString("style"))) return false;
         String theme = look.optString("theme", "dark");
         JSONObject care = look.optJSONObject("care"), night = look.optJSONObject("night");
         if (care != null && care.optBoolean("nightDark") && night != null) {
@@ -963,7 +966,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             t.inline = true;
             if (iconOnly) { t.label = ""; t.inline = false; }
             boolean on = i == page;
-            if (Ui.skin != null && !Ui.light) {
+            if (Ui.skin != null && (!Ui.light || Ui.liquid())) {
                 // styled looks: the open page in the style's gradient
                 t.color = on ? Ui.skin.tabFrom : side ? 0x00000000 : Ui.PANEL2;
                 t.gradientTo = on ? Ui.skin.tabTo : 0;
