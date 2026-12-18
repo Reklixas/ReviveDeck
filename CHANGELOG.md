@@ -2,6 +2,17 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.40] - 2026-12-18
+
+### Added
+- **Kaydırma Kilidi** (page menu hidden): holding an empty spot turns it on or off. While it is on, swiping no
+  longer changes the page, so sliders, the music bar and the touchpad get every drag; taps and drags inside widgets
+  work as before. A short note at the bottom says "Kaydırma Kilidi Açık" or "Kapalı" and fades after two seconds.
+  The lock is kept across restarts.
+
+### Changed
+- With the page menu hidden, the menu now opens with two quick taps on an empty spot (holding is the swipe lock).
+
 ## [0.9.39] - 2026-12-18
 
 ### Changed
