@@ -578,6 +578,7 @@ async function workLoad() {
 function workDraw() {
   $("wmOn").checked = work.enabled;
   $("wmBar").checked = work.bar;
+  $("wmBrowsers").checked = work.browsers;
   $("wmNever").innerHTML = work.never.length ? `<span class="muted">Hiç gösterilmeyenler (dokununca geri gelir):</span>` + work.never.map((n) => `<span class="chip" data-n="${esc(n)}">${esc(n)} ✕</span>`).join("") : "";
   document.querySelectorAll("#wmNever .chip").forEach((c) => (c.onclick = () => api("/api/workmode", { method: "PUT", body: { never: work.never.filter((x) => x !== c.dataset.n) } }).then(workLoad)));
   let html = "", group = null;
@@ -633,6 +634,7 @@ function workDraw() {
 }
 
 $("wmOn").onchange = () => api("/api/workmode", { method: "PUT", body: { enabled: $("wmOn").checked } }).then(workLoad);
+$("wmBrowsers").onchange = () => api("/api/workmode", { method: "PUT", body: { browsers: $("wmBrowsers").checked } }).then(workLoad);
 $("wmBar").onchange = () => api("/api/workmode", { method: "PUT", body: { bar: $("wmBar").checked } }).then(workLoad);
 $("wmNewProc").onfocus = async () => {
   if ($("wmNewProc").options.length > 1) return;

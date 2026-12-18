@@ -40,7 +40,8 @@ final class WorkPanel extends ViewGroup {
         super(c);
         this.host = host;
         this.actions = actions;
-        card = Ui.widgetCard(0, 24);
+        // opaque (the page under it never shows through a glass card) and a shade off the tiles, so they stand out
+        card = Ui.widgetCard(Ui.light ? Ui.mix(Ui.BG | 0xFF000000, 0xFF000000, 0.03f) : Ui.BG | 0xFF000000, 24);
         setBackgroundDrawable(card);
         head = new Head(c);
         addView(head);

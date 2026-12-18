@@ -381,7 +381,8 @@
           <h3>Çalışma Modu</h3>
           <label class="check"><input type="checkbox" id="wmOn"> Açık: öne gelen programın kısayol paneli tablette açılır</label>
           <label class="check"><input type="checkbox" id="wmBar"> Tabletin üst çubuğunda Çalışma Modu anahtarı</label>
-          <p class="muted">Tuşlar yalnızca panelin ait olduğu programa gider: program önde değilse önce öne getirilir, getirilemezse hiçbir şey gönderilmez. Yönetici olarak çalışan programlara tuş gönderilemez (tablette uyarı çıkar). Tarayıcı ya da bu ayar sayfası öne gelince panel değişmez.</p>
+          <label class="check"><input type="checkbox" id="wmBrowsers"> Tarayıcılarda da kısayolları göster (Chrome, Edge, Firefox, Brave, Opera, Vivaldi)</label>
+          <p class="muted">Tuşlar yalnızca panelin ait olduğu programa gider: program önde değilse önce öne getirilir, getirilemezse hiçbir şey gönderilmez. Yönetici olarak çalışan programlara tuş gönderilemez (tablette uyarı çıkar). Program kapanınca paneli tüm tabletlerde hemen kapanır. Bu ayar sayfası öne gelince panel değişmez.</p>
           <div class="row"><input id="wmNewName" placeholder="Yeni paket adı" maxlength="40" style="flex:1"><select id="wmNewProc" style="flex:1"><option value="">Açık programlardan seç…</option></select><button class="btn" id="wmNew"><span class="vi" data-icon="add"></span>Paket Oluştur</button></div>
           <div id="wmNever" class="wmnever"></div>
         </div>

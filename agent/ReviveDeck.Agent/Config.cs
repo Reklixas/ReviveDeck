@@ -197,6 +197,8 @@ public sealed class WorkModeConfig
     public bool Used { get; set; }
     /// <summary>The switch in the tablet's top bar.</summary>
     public bool Bar { get; set; } = true;
+    /// <summary>Shortcuts for browsers (the browser pack): off unless turned on.</summary>
+    public bool Browsers { get; set; }
     /// <summary>Packs whose usual state is flipped (a pack on by default turned off, or the browser pack turned on).</summary>
     public List<string> Toggled { get; set; } = [];
     /// <summary>Programs whose panel the user asked never to see again.</summary>

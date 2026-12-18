@@ -2,6 +2,17 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.39] - 2026-12-18
+
+### Changed
+- Çalışma Modu: when the program is closed on the PC, its shortcut panel disappears at once on every tablet (it used
+  to stay while the desktop or the taskbar was in front, and the tablet waited 2.5 s).
+- Browsers no longer bring up shortcuts unless "Tarayıcılarda da kısayolları göster" is turned on in
+  Ayarlar › Çalışma Modu (off by default, also for anyone who had turned the browser pack on before); a browser in
+  front closes the previous program's panel. Firefox and Opera joined the browser pack.
+- The shortcut panel has an opaque card a shade off its tiles in every theme, so the page under it never shows
+  through and the tiles, icons and labels stay sharp.
+
 ## [0.9.38] - 2026-12-18
 
 ### Changed

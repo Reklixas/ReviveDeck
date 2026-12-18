@@ -110,33 +110,45 @@ public sealed class WorkMode
     public bool IsOn(WorkPack p)
     {
         var cfg = _core.Config.Current.WorkMode;
+        if (p.Id == "browser") return cfg.Browsers;
         return cfg.Toggled.Contains(p.Id) ? p.Off : !p.Off;
     }
 
     private WorkPack? PackFor(string key) =>
         key.Length == 0 ? null : Packs().FirstOrDefault(p => p.Procs.Any(x => x.Equals(key, StringComparison.OrdinalIgnoreCase)));
 
-    private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase) { "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "msedgewebview2" };
 
     private void OnForeground()
     {
         var cfg = _core.Config.Current.WorkMode;
         if (!cfg.Enabled) return;
         var key = Foreground.Key;
-        // its own settings page, a browser without its pack, the taskbar: the panel stays as it is
-        if (key.Length == 0 || key.StartsWith("revivedeck", StringComparison.OrdinalIgnoreCase)) return;
+        // its own settings page or the taskbar: the panel stays while its program's window is still there
+        if (key.Length == 0 || key.StartsWith("revivedeck", StringComparison.OrdinalIgnoreCase)) { Tick(); return; }
         var pack = PackFor(key);
         if (pack is null || !IsOn(pack) || cfg.Never.Contains(key))
         {
-            if (Browsers.Contains(key)) return;
             if (_app.Length == 0) return;
             _app = "";
             Changed?.Invoke();
             return;
         }
         _hwnd = Foreground.Hwnd;
+        _closed = false;
         if (key == _app) return;
         _app = key;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Set when the panel's program was closed: the tablet hides it at once instead of after its short wait.</summary>
+    private bool _closed;
+
+    /// <summary>Once a second: the panel's program was closed, so its panel goes at once on every tablet.</summary>
+    public void Tick()
+    {
+        if (_app.Length == 0 || _hwnd == IntPtr.Zero || IsWindow(_hwnd)) return;
+        _app = "";
+        _closed = true;
         Changed?.Invoke();
     }
 
@@ -176,6 +188,7 @@ public sealed class WorkMode
             on = cfg.Enabled,
             bar = cfg.Used && cfg.Bar,
             app = pack is null ? null : _app,
+            closed = pack is null && _closed,
             name = pack?.Name,
             icon,
             keys = pack?.Keys.Select(k => new { n = k.Name, i = k.Icon }),
