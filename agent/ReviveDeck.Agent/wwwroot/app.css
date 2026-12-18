@@ -563,3 +563,18 @@ p.ok { display: flex; align-items: center; gap: 6px; }
 .mprows { display: grid; gap: 6px; margin: 4px 0 10px; }
 .mpcat { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 6px; }
 .mprow { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+
+/* password vault */
+#vault { margin-top: 16px; }
+.vgrid { display: grid; grid-template-columns: 260px 1fr; gap: 18px; margin-top: 10px; }
+@media (max-width: 760px) { .vgrid { grid-template-columns: 1fr; } }
+.vpat { display: grid; gap: 8px; align-content: start; justify-items: start; }
+.vpat canvas { width: 240px; height: 240px; border: 1px solid var(--line); border-radius: 14px; touch-action: none; cursor: crosshair; }
+.vform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.vform .row { grid-column: 1 / -1; }
+.vlist { display: grid; gap: 6px; margin-top: 8px; }
+.vrow { display: grid; grid-template-columns: 1fr 1fr 140px auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.vrow .t b { display: block; }
+.vrow .t span, .vrow .u { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrow code { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrow .acts { display: flex; gap: 2px; }

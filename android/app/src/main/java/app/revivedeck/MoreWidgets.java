@@ -43,6 +43,7 @@ final class MoreWidgets {
             case "notify": return new NotifyWidget(h, spec);
             case "mail": return new MailWidget(h, spec);
             case "agents": return new AgentWidget(h, spec);
+            case "vault": return new VaultWidget(h, spec);
             case "keyboard": return new KeyboardWidget(h, spec);
             case "mixer": return new MixerWidget(h, spec);
             case "mic": return new Mic(h, spec);

@@ -531,6 +531,48 @@ public sealed class WebServer
             catch (Exception ex) { return Results.Json(new { error = ex.Message }); }
         });
 
+        // Şifre Yöneticisi: lists carry no passwords; anything that reveals one is a POST (X-RD header, never a plain link)
+        app.MapGet("/api/vault", () =>
+        {
+            try { return Results.Json(new { has = _core.Vault.HasPattern(), autolock = _core.Config.Current.Vault.AutoLock, items = _core.Vault.List() }, Json.Options); }
+            catch (Exception ex) { return Results.Json(new { error = ex.Message }); }
+        });
+        app.MapPost("/api/vault/reveal", (string id) => Results.Json(new { pw = _core.Vault.Reveal(id) }));
+        app.MapPut("/api/vault/item", async (HttpRequest req) =>
+        {
+            VaultService.Entry? e;
+            try { e = await req.ReadFromJsonAsync<VaultService.Entry>(Json.Options); } catch { return Results.BadRequest(); }
+            if (e is null || (e.Title.Trim().Length == 0 && e.Url.Trim().Length == 0)) return Results.BadRequest(new { error = "title" });
+            _core.Vault.Put(e);
+            return Results.Ok();
+        });
+        app.MapDelete("/api/vault/item", (string id) => { _core.Vault.Delete(id); return Results.Ok(); });
+        app.MapPost("/api/vault/pattern", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(); } catch { return Results.BadRequest(); }
+            var p = b.TryGetProperty("p", out var pv) && pv.ValueKind == JsonValueKind.String ? pv.GetString() ?? "" : "";
+            if (!VaultService.ValidPattern(p)) return Results.BadRequest(new { error = "pattern" });
+            _core.Vault.SetPattern(p);
+            return Results.Ok();
+        });
+        app.MapPut("/api/vault/options", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(); } catch { return Results.BadRequest(); }
+            if (b.TryGetProperty("autolock", out var al) && al.TryGetInt32(out var s)) _core.Config.Update(c => c.Vault.AutoLock = Math.Clamp(s, 15, 900), notifyTablets: false);
+            return Results.Ok();
+        });
+        app.MapPost("/api/vault/import", async (HttpRequest req) =>
+        {
+            using var r = new StreamReader(req.Body, System.Text.Encoding.UTF8);
+            var text = await r.ReadToEndAsync();
+            if (text.Length > 5_000_000) return Results.BadRequest(new { error = "too big" });
+            try { var (a, u, s) = _core.Vault.Import(text); return Results.Json(new { added = a, updated = u, skipped = s }); }
+            catch (Exception ex) { return Results.Json(new { error = ex.Message }); }
+        });
+        app.MapPost("/api/vault/export", () => Results.Text(_core.Vault.Export(), "text/csv; charset=utf-8"));
+
         // the settings page's portfolio list: what can be added (grouped) and what is held
         app.MapGet("/api/market/catalog", () => Results.Json(new { assets = MarketService.Catalog(), rows = _core.Market.PortfolioRows() }, Json.Options));
 

@@ -207,6 +207,40 @@
     <ul class="todo-list" id="todoList"></ul>
     <div class="row end"><button class="btn ghost" id="todoClear" hidden><span class="vi" data-icon="delete_sweep"></span>Bitenleri Temizle</button></div>
   </section>
+
+  <section class="card" id="vault">
+    <div class="head">
+      <h2>Şifre Yöneticisi</h2>
+      <span class="muted" id="vCount"></span>
+    </div>
+    <p class="muted">Şifreler bu bilgisayarda, Windows hesabının anahtarıyla şifrelenmiş olarak saklanır (vault.dat); ayar dışa aktarımına girmez. Tablette "Şifreler" widget'ı desenle açılır, belirlenen süre dokunulmazsa ya da sayfa değişince kendiliğinden kilitlenir. Tablete şifre yalnız "Göster"e basınca gider; "Yaz" şifreyi tablete göndermeden bilgisayarda öndeki pencereye yazar.</p>
+    <div class="vgrid">
+      <div class="vpat">
+        <canvas id="vPad" width="240" height="240"></canvas>
+        <p id="vPatState" class="muted"></p>
+        <div class="row"><button class="btn" id="vPatNew"><span class="vi" data-icon="pattern"></span>Desen Belirle</button><button class="btn ghost" id="vPatCancel" hidden>Vazgeç</button></div>
+        <label>Otomatik kilit
+          <select id="vAuto"><option value="30">30 sn</option><option value="60">1 dk</option><option value="120">2 dk</option><option value="300">5 dk</option><option value="900">15 dk</option></select>
+        </label>
+      </div>
+      <div class="vmain">
+        <form class="vform" id="vForm">
+          <input id="vTitle" maxlength="120" placeholder="Başlık (ör. Gmail)" autocomplete="off">
+          <input id="vUrl" maxlength="500" placeholder="Adres (ör. https://mail.google.com)" autocomplete="off">
+          <input id="vUser" maxlength="200" placeholder="Kullanıcı adı / e-posta" autocomplete="off">
+          <input id="vPass" maxlength="500" type="password" placeholder="Şifre" autocomplete="new-password">
+          <div class="row"><button class="btn accent" type="submit" id="vSave"><span class="vi" data-icon="add"></span>Ekle</button><button class="btn ghost" type="button" id="vEditCancel" hidden>Vazgeç</button></div>
+        </form>
+        <div class="row">
+          <input id="vSearch" placeholder="Ara…" autocomplete="off" style="flex:1">
+          <label class="btn"><span class="vi" data-icon="upload"></span>CSV İçe Aktar<input type="file" id="vImport" accept=".csv,text/csv" hidden></label>
+          <button class="btn" id="vExport"><span class="vi" data-icon="download"></span>CSV Dışa Aktar</button>
+        </div>
+        <p class="muted">Chrome, Edge, Brave, Opera, Firefox, Safari ve Bitwarden'ın dışa aktardığı CSV dosyaları okunur. Bu dosyalar düz metindir: içe aktardıktan sonra silmeyi unutma, dışa aktarılan dosyayı da kimseyle paylaşma.</p>
+        <div id="vList" class="vlist"></div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <main id="viewSettings" hidden>
@@ -612,5 +646,6 @@
 <script src="pair.js"></script>
 <script src="editor.js"></script>
 <script src="settings.js"></script>
+<script src="vault.js"></script>
 </body>
 </html>

@@ -79,6 +79,7 @@ public sealed class AgentCore
     public NotifyService Notify { get; private set; } = null!;
     public MailService Mail { get; private set; } = null!;
     public AgentBridge Agent { get; private set; } = null!;
+    public VaultService Vault { get; private set; } = null!;
     public LyricsService Lyrics { get; private set; } = null!;
     /// <summary>Closes the app (set by the tray, which owns the message loop); the updater uses it to hand over.</summary>
     public Action ExitApp { get; set; } = () => Application.Exit();
@@ -134,6 +135,10 @@ public sealed class AgentCore
         Market = new MarketService(this);
         Usage = new UsageService(this);
         Work = new WorkMode(this);
+        Vault = new VaultService(this);
+#if DEBUG
+        VaultService.SelfTest();
+#endif
         Agent = new AgentBridge(this);
         Agent.Changed += () => Hub.BroadcastInfo("agents");
         Agent.Finished += project => Hub.Broadcast(new { t = "agentdone", project });

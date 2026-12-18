@@ -2,6 +2,22 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.43] - 2026-12-18
+
+### Added
+- **Şifre Yöneticisi** (under Yapılacaklar on the settings page): add, edit, search and delete passwords; "Göster"
+  shows one for 10 seconds. Everything is stored in vault.dat, encrypted with the Windows account's key (DPAPI); it
+  is never written to config.json or the settings export.
+- **CSV import and export**: Chrome, Edge, Brave, Opera, Firefox, Safari and Bitwarden exports are read by their
+  column names (name/title, url/login_uri/origin, username/login_username/email, password/login_password, notes);
+  an entry with the same site and user name gets the new password. The export is a CSV browsers can import. Both
+  warn that such files are plain text.
+- **Şifreler card** (group Bilgi, 2×2 and up): opens with a pattern (3 × 3 dots, set on the settings page by drawing
+  it twice). The PC checks it; after every 5 wrong tries it waits 30 seconds, doubling each round. Open, it lists
+  titles and user names; "Kullanıcı Adı" and "Şifre" type them into the PC's window in front (the password never
+  reaches the tablet), "Göster" shows it on the tablet for 10 seconds. It locks itself after the auto-lock time
+  without a touch (30 s – 15 min, default 1 min), when the page changes and when the screen goes off.
+
 ## [0.9.42] - 2026-12-18
 
 ### Added
