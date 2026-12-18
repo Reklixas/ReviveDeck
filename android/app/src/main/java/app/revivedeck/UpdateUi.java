@@ -106,7 +106,7 @@ final class UpdateUi {
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             int accent = Ui.hue();
-            int ink = Ui.TEXT, muted = Ui.MUTED;
+            int ink = Ui.TEXT, muted = Ui.mix(Ui.MUTED, Ui.TEXT, 0.35f); // stronger than plain muted: readable on every style
             // the dimmed screen behind
             c.drawColor(0xA6000000);
 
@@ -171,7 +171,7 @@ final class UpdateUi {
             c.drawText("Revive Deck v" + ver + mb, bx, ty + Ui.dp(26), p);
             c.drawText("Şu an v" + mine + " kullanıyorsun. Ayarların korunur.", bx, ty + Ui.dp(46), p);
             if (error != null) {
-                p.setColor(0xFFFF6B6B);
+                p.setColor(Ui.light ? 0xFFC62828 : 0xFFFF6B6B);
                 p.setTextSize(Ui.dp(12.5f));
                 String msg = error.length() > 60 ? error.substring(0, 57) + "…" : error;
                 c.drawText(msg, bx, ty + Ui.dp(68), p);

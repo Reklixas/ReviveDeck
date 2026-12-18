@@ -307,8 +307,8 @@ public sealed class DeckHub
                 {
                     try { await _core.Updates.CheckAsync(CancellationToken.None); } catch { }
                     var st = _core.Updates.State;
+                    if (ApkBytes() is { } apkOffer) client.Enqueue(apkOffer); // first, so the tablet knows its own state when the answer comes
                     client.Enqueue(Json.Bytes(new { t = "updcheck", available = st.Available, latest = st.Latest, current = st.Current, error = st.Error }));
-                    if (ApkBytes() is { } apkOffer) client.Enqueue(apkOffer); // a newer tablet app on the PC: offered again
                 });
                 break;
 

@@ -2,6 +2,23 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.44] - 2026-12-18
+
+### Fixed
+- **Update check on a private repo**: GitHub answers 404 without a token, which was read as "no release" and shown as
+  "up to date". The check now signs in with GH_TOKEN / GITHUB_TOKEN or the GitHub CLI's token and downloads release
+  files through the API; without one it says the release could not be found instead of "up to date".
+- **"Güncellemeleri Denetle"**: a second press waits for the running check instead of answering with old state;
+  requests ask for a fresh answer (no cache); network errors are shown with their reason.
+- **Tablet update popup**: it shows again on every new connection (a new PC app included) while the tablet is older;
+  closing it hides it only until the next connection. The tablet's own check opens the popup when its app is behind,
+  instead of saying "up to date". Popup text has more contrast in every style.
+
+### Changed
+- **Ekran Süresi card**: warm green, yellow, orange and red; an emoji above the word for each step (a cup of tea on a
+  break); the text is sized to the card so it always fits. "Mola Veriyorum" now starts the break at once and the card
+  waits for "Geri Döndüm"; the two-minute "Mola Bekleniyor" wait is gone.
+
 ## [0.9.43] - 2026-12-18
 
 ### Added

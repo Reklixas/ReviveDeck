@@ -68,12 +68,16 @@ public sealed class Updater
     public async Task CheckAsync(CancellationToken ct)
     {
         if (!Configured) { Set(State with { Status = "off", Error = null }); return; }
-        if (!await _gate.WaitAsync(0, ct)) return;
+        await _gate.WaitAsync(ct); // a second ask waits for the running one instead of answering with stale state
         try
         {
             Set(State with { Status = "checking", Error = null });
             using var latest = await GetJsonAsync($"https://api.github.com/repos/{Repo}/releases/latest", ct);
-            if (latest is null) { Set(State with { Status = "idle", Checked = Now() }); return; }
+            if (latest is null)
+            {
+                Set(State with { Status = "idle", Error = Token() is null ? "Sürüm bulunamadı (gizli depo: GitHub girişi gerekli)" : "GitHub'da sürüm bulunamadı", Checked = Now() });
+                return;
+            }
             var root = latest.RootElement;
             var tag = Str(root, "tag_name") ?? "";
             var ver = tag.TrimStart('v', 'V');
@@ -82,7 +86,7 @@ public sealed class Updater
             foreach (var a in Assets(root))
                 if (Str(a, "name") is { } n && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    _exeUrl = Str(a, "browser_download_url");
+                    _exeUrl = AssetUrl(a);
                     _exeDigest = Str(a, "digest");
                     _exeSize = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
                     break;
@@ -105,7 +109,7 @@ public sealed class Updater
         catch (Exception ex)
         {
             Log.Warn($"update check: {ex.Message}");
-            Set(State with { Status = "idle", Error = "GitHub'a ulaşılamadı", Checked = Now() });
+            Set(State with { Status = "idle", Error = "GitHub'a ulaşılamadı: " + ex.Message, Checked = Now() });
         }
         finally { _gate.Release(); }
     }
@@ -191,7 +195,7 @@ public sealed class Updater
             if (!File.Exists(file))
             {
                 var size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
-                await DownloadAsync(Str(a, "browser_download_url")!, file, size, Str(a, "digest"), null, ct);
+                await DownloadAsync(AssetUrl(a)!, file, size, Str(a, "digest"), null, ct);
             }
             UseApk(file, ver);
             return;
@@ -216,10 +220,51 @@ public sealed class Updater
 
     // ------------------------------------------------------------------ helpers
 
+    private static string? _token;
+    private static long _tokenAt;
+
+    /// <summary>
+    /// A GitHub token for a private repo: GH_TOKEN / GITHUB_TOKEN, else the signed-in GitHub CLI ("gh auth token").
+    /// It stays on this PC and is sent only to api.github.com. Looked up again every 10 minutes.
+    /// </summary>
+    private static string? Token()
+    {
+        if (Environment.TickCount64 - _tokenAt < 600_000 && _tokenAt != 0) return _token;
+        _tokenAt = Environment.TickCount64;
+        _token = Environment.GetEnvironmentVariable("GH_TOKEN") is { Length: > 0 } e1 ? e1
+            : Environment.GetEnvironmentVariable("GITHUB_TOKEN") is { Length: > 0 } e2 ? e2 : null;
+        if (_token is null)
+            try
+            {
+                using var p = Process.Start(new ProcessStartInfo("gh", "auth token")
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                });
+                if (p is not null)
+                {
+                    var t = p.StandardOutput.ReadToEnd().Trim();
+                    if (p.WaitForExit(5000) && p.ExitCode == 0 && t.Length > 0) _token = t;
+                }
+            }
+            catch { } // no GitHub CLI: public repos still work
+        return _token;
+    }
+
+    /// <summary>With a token, the API url (works for private repos); without, the public download link.</summary>
+    private static string? AssetUrl(JsonElement asset) =>
+        Token() is not null && Str(asset, "url") is { } api ? api : Str(asset, "browser_download_url");
+
+    private static void Auth(HttpRequestMessage req)
+    {
+        if (req.RequestUri?.Host == "api.github.com" && Token() is { } t) req.Headers.Authorization = new("Bearer", t);
+        req.Headers.CacheControl = new() { NoCache = true }; // always the live release, never a cached answer
+    }
+
     private static async Task<JsonDocument?> GetJsonAsync(string url, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
         req.Headers.Accept.ParseAdd("application/vnd.github+json");
+        Auth(req);
         using var res = await Web.Http.SendAsync(req, ct);
         if (res.StatusCode == System.Net.HttpStatusCode.NotFound) return null; // no release yet
         res.EnsureSuccessStatusCode();
@@ -234,7 +279,10 @@ public sealed class Updater
         using (var cts = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
             cts.CancelAfter(TimeSpan.FromMinutes(15));
-            using var res = await Web.Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Accept.ParseAdd("application/octet-stream"); // the API asset url answers with the file itself
+            Auth(req); // .NET drops the token on the redirect to the file host
+            using var res = await Web.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             res.EnsureSuccessStatusCode();
             var total = res.Content.Headers.ContentLength ?? size;
             await using var src = await res.Content.ReadAsStreamAsync(cts.Token);
