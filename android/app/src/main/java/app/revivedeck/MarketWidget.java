@@ -49,10 +49,14 @@ final class MarketWidget extends Widgets.Widget {
     MarketWidget(Widgets.Host h, JSONObject s) {
         super(h, s);
         String list = opt("assets").trim();
-        for (String a : (list.length() == 0 ? "USD,EUR,GRAM,CEYREK,BTC" : list).split(",")) {
+        for (String a : (list.length() == 0 ? "USD,EUR,GRAM,BTC,ETH,SOL,BNB,XRP" : list).split(",")) {
             String c = code(a);
             if (c.length() > 0 && !codes.contains(c) && codes.size() < 12) codes.add(c);
         }
+        // grouped: gold, currencies, silver, crypto (in the order written within each group)
+        java.util.Collections.sort(codes, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) { return catOrder(cat(a)) - catOrder(cat(b)); }
+        });
         showPf = on("portfolio", true);
         hide = on("hide", false);
         view = opt("view");
@@ -69,6 +73,13 @@ final class MarketWidget extends Widgets.Widget {
         if (w.equals("ceyrek")) return "CEYREK";
         if (w.equals("yarim")) return "YARIM";
         if (w.equals("tam")) return "TAM";
+        if (w.equals("ata") || w.equals("atai")) return "ATA";
+        if (w.equals("cumhuriyet") || w.equals("cumhuriyeti")) return "CUMHURIYET";
+        if (w.equals("resat") || w.equals("resati")) return "RESAT";
+        if (w.equals("gremse") || w.equals("gremsei")) return "GREMSE";
+        if (w.equals("besli") || w.equals("beslii")) return "BESLI";
+        if (w.equals("22 ayar") || w.equals("bilezik")) return "AYAR22";
+        if (w.equals("14 ayar")) return "AYAR14";
         if (w.equals("ons") || w.equals("xau")) return "ONS";
         if (w.equals("gumus") || w.equals("gram gumus") || w.equals("xag")) return "GUMUS";
         if (w.equals("dolar") || w.equals("$")) return "USD";
@@ -77,8 +88,31 @@ final class MarketWidget extends Widgets.Widget {
         return w.toUpperCase(Locale.US);
     }
 
-    private static boolean gold(String code) {
-        return code.equals("GRAM") || code.equals("CEYREK") || code.equals("YARIM") || code.equals("TAM") || code.equals("ONS") || code.equals("GUMUS");
+    private static final java.util.List<String> GOLD_CODES = java.util.Arrays.asList("GRAM", "CEYREK", "YARIM", "TAM", "ATA", "CUMHURIYET", "RESAT", "GREMSE", "BESLI", "AYAR22", "AYAR14", "ONS");
+    private static final java.util.List<String> FIAT = java.util.Arrays.asList("USD", "EUR", "GBP", "CHF", "JPY", "SAR", "AED", "RUB", "CNY", "CAD", "AUD");
+
+    /** "gold", "fx", "silver" or "crypto" (the PC says so too; this is for before its first message). */
+    static String cat(String code) {
+        if (GOLD_CODES.contains(code)) return "gold";
+        if (code.equals("GUMUS")) return "silver";
+        return FIAT.contains(code) ? "fx" : "crypto";
+    }
+
+    private static int catOrder(String cat) { return "gold".equals(cat) ? 0 : "fx".equals(cat) ? 1 : "silver".equals(cat) ? 2 : 3; }
+
+    private static final String[] CAT_NAMES = {"Altın", "Döviz", "Gümüş", "Kripto"};
+
+    /** Price estimated from the ounce and the lira (gold and silver): noted as approximate. */
+    private static boolean gold(String code) { return GOLD_CODES.contains(code) || code.equals("GUMUS"); }
+
+    /** The group's small icon and its colour, deepened on light themes so it stays readable. */
+    static void catIcon(Canvas c, Paint p, String cat, float cx, float cy, float size) {
+        String icon = "crypto".equals(cat) ? "currency_bitcoin" : "fx".equals(cat) ? "payments" : "toll-fill";
+        int col = "gold".equals(cat) ? 0xFFF5B83D : "silver".equals(cat) ? 0xFFB4BCC8 : "crypto".equals(cat) ? 0xFF9B87FF : Ui.hue();
+        if (Ui.light) col = Ui.deep(col);
+        if (!Icons.has(icon)) { p.setColor(col); c.drawCircle(cx, cy, size * 0.36f, p); return; }
+        p.setColor(col);
+        Icons.draw(c, icon, cx, cy, size, p);
     }
 
     /** 51,24 ₺ · 6.068 ₺ · 0,3341 ₺ · $3.683 */
@@ -94,6 +128,8 @@ final class MarketWidget extends Widgets.Widget {
 
     @Override void update(String type, JSONObject m) {
         if (!"market".equals(type)) return;
+        JSONObject ic = m.optJSONObject("icons");
+        if (ic != null) { java.util.Iterator<String> it = ic.keys(); while (it.hasNext()) { String k = it.next(); Icons.put(k, ic.optString(k)); } }
         items = new JSONObject();
         JSONArray list = m.optJSONArray("items");
         for (int i = 0; list != null && i < list.length(); i++) {
@@ -194,8 +230,24 @@ final class MarketWidget extends Widgets.Widget {
             boolean note = false;
             for (String code : codes) if (gold(code) && items.has(code)) note = true;
             float foot = (note ? Ui.dp(16) : 0) + (alertText.isEmpty() ? 0 : Ui.dp(18));
-            float rowH = Math.max(Ui.dp(34), Math.min(Ui.dp(48), (h - y - pad - foot) / Math.max(1, codes.size())));
+            int groups = 0;
+            String last = null;
+            for (String code : codes) { String k = cat(code); if (!k.equals(last)) { groups++; last = k; } }
+            float headH = Ui.dp(18);
+            boolean heads = groups > 1 && (h - y - pad - foot - groups * headH) / Math.max(1, codes.size()) >= Ui.dp(34);
+            float rowH = Math.max(Ui.dp(34), Math.min(Ui.dp(48), (h - y - pad - foot - (heads ? groups * headH : 0)) / Math.max(1, codes.size())));
+            last = null;
             for (String code : codes) {
+                String k = cat(code);
+                if (heads && !k.equals(last)) {
+                    if (y + headH + rowH > h - pad - foot + 1) break;
+                    p.setTypeface(Ui.bold);
+                    p.setTextSize(Ui.dp(10.5f));
+                    p.setColor(muted);
+                    c.drawText(CAT_NAMES[catOrder(k)].toUpperCase(new Locale("tr", "TR")), pad, y + headH - Ui.dp(5), p);
+                    y += headH;
+                }
+                last = k;
                 if (y + rowH > h - pad - foot + 1) break;
                 row(c, code, pad, y, w - pad, rowH);
                 y += rowH;
@@ -213,18 +265,23 @@ final class MarketWidget extends Widgets.Widget {
                 p.setTypeface(Ui.bold);
                 p.setTextSize(Ui.dp(12));
                 p.setColor(GOLD);
-                c.drawText(fit("🔔 " + join(alertText), p, w - pad * 2), pad, fy, p);
+                float bs = Ui.dp(14);
+                if (Icons.has("notifications")) Icons.draw(c, "notifications", pad + bs / 2, fy - bs * 0.35f, bs, p);
+                c.drawText(fit(join(alertText), p, w - pad * 2 - bs - Ui.dp(6)), pad + bs + Ui.dp(6), fy, p);
             }
         }
 
         private void row(Canvas c, String code, float x0, float y, float x1, float rh) {
             JSONObject o = items.optJSONObject(code);
             float mid = y + rh / 2;
+            float is = Ui.dp(18);
+            catIcon(c, p, o != null && o.has("cat") ? o.optString("cat") : cat(code), x0 + is / 2, mid, is);
+            float nameW = (x1 - x0) * 0.38f - is - Ui.dp(8);
+            x0 += is + Ui.dp(8);
             p.setTypeface(Ui.bold);
             p.setTextSize(Ui.dp(14));
             p.setColor(ink);
             String name = o == null ? code : o.optString("name", code);
-            float nameW = (x1 - x0) * 0.38f;
             c.drawText(fit(name, p, nameW), x0, mid - (p.ascent() + p.descent()) / 2, p);
             if (o == null) {
                 p.setTypeface(Ui.regular);
@@ -278,7 +335,11 @@ final class MarketWidget extends Widgets.Widget {
             p.setTextSize(Ui.dp(12));
             p.setColor(muted);
             String name = o == null ? code : o.optString("name", code);
-            c.drawText(fit(name + (codes.size() > 1 ? "  " + (index % codes.size() + 1) + "/" + codes.size() : ""), p, w - pad * 2), pad, pad - p.ascent(), p);
+            float is1 = Ui.dp(14);
+            catIcon(c, p, o != null && o.has("cat") ? o.optString("cat") : cat(code), pad + is1 / 2, pad + is1 / 2, is1);
+            p.setColor(muted);
+            float nx = pad + is1 + Ui.dp(6);
+            c.drawText(fit(name + (codes.size() > 1 ? "  " + (index % codes.size() + 1) + "/" + codes.size() : ""), p, w - nx - pad), nx, pad - p.ascent(), p);
             if (o == null) return;
             double price = o.optDouble("price");
             boolean hasChg = o.has("chg") && !o.isNull("chg");
@@ -303,9 +364,7 @@ final class MarketWidget extends Widgets.Widget {
             if (!alertText.isEmpty()) {
                 p.setTypeface(Ui.bold);
                 p.setColor(GOLD);
-                p.setTextAlign(Paint.Align.RIGHT);
-                c.drawText("🔔", w - pad, pad - p.ascent(), p);
-                p.setTextAlign(Paint.Align.LEFT);
+                if (Icons.has("notifications")) Icons.draw(c, "notifications", w - pad - Ui.dp(7), pad + Ui.dp(7), Ui.dp(14), p);
             }
             if (h > Ui.dp(90)) spark(c, o.optJSONArray("pts"), pad, py + Ui.dp(28), w - pad, h - pad * 0.7f, hasChg ? up(chg) : muted);
         }

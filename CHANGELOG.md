@@ -2,6 +2,24 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.42] - 2026-12-18
+
+### Added
+- More gold: Ata, Cumhuriyet, Reşat, Gremse and Beşli coins, and 22 and 14 carat grams (estimated from the ounce and
+  the lira like the others).
+- **Portfolio builder** (Piyasa: Portföy ve Alarmlar): pick an asset from a list grouped as Altın, Döviz, Gümüş and
+  Kripto, type the amount and press "Ekle"; holdings are listed under their group and removed with ×. The same asset
+  added again adds up. Older free-text portfolios are read as before.
+- The tablet's list is grouped (gold, currencies, silver, crypto) with the group's name when there is room, and each
+  row has a small icon: a gold coin, a banknote for currencies, a silver coin and a crypto coin, in colours that
+  suit the theme.
+
+### Changed
+- A new Piyasa card shows the dollar, the euro, gram gold, Bitcoin, Ethereum, Solana, BNB and XRP.
+
+### Fixed
+- The alarm line no longer starts with a bell emoji that Android 4.x draws as a box; a drawn bell icon is used.
+
 ## [0.9.41] - 2026-12-18
 
 ### Changed

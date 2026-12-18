@@ -44,6 +44,13 @@ public sealed class MarketService
         ["CEYREK"] = ("Çeyrek Altın", 1.75 * 0.916),
         ["YARIM"] = ("Yarım Altın", 3.5 * 0.916),
         ["TAM"] = ("Tam Altın", 7.0 * 0.916),
+        ["ATA"] = ("Ata Altın", 7.216 * 0.916),
+        ["CUMHURIYET"] = ("Cumhuriyet Altını", 7.216 * 0.916),
+        ["RESAT"] = ("Reşat Altın", 7.216 * 0.916),
+        ["GREMSE"] = ("Gremse Altın", 17.54 * 0.916),
+        ["BESLI"] = ("Beşli Altın", 36.08 * 0.916),
+        ["AYAR22"] = ("22 Ayar Gram", 0.916),
+        ["AYAR14"] = ("14 Ayar Gram", 0.585),
     };
 
     private static readonly Dictionary<string, string> CoinIds = new(StringComparer.OrdinalIgnoreCase)
@@ -58,7 +65,27 @@ public sealed class MarketService
         ["USD"] = "Dolar", ["EUR"] = "Euro", ["GBP"] = "Sterlin", ["CHF"] = "İsviçre Frangı", ["JPY"] = "Japon Yeni",
         ["SAR"] = "Riyal", ["AED"] = "Dirhem", ["RUB"] = "Ruble", ["CNY"] = "Yuan", ["CAD"] = "Kanada Doları", ["AUD"] = "Avustralya Doları",
         ["ONS"] = "Ons Altın", ["GUMUS"] = "Gram Gümüş", ["BTC"] = "Bitcoin", ["ETH"] = "Ethereum",
+        ["SOL"] = "Solana", ["XRP"] = "XRP", ["BNB"] = "BNB", ["DOGE"] = "Dogecoin", ["ADA"] = "Cardano", ["AVAX"] = "Avalanche",
+        ["USDT"] = "Tether", ["TRX"] = "TRON", ["DOT"] = "Polkadot", ["LTC"] = "Litecoin", ["LINK"] = "Chainlink",
+        ["SHIB"] = "Shiba Inu", ["TON"] = "Toncoin",
     };
+
+    /// <summary>Currencies the settings page offers (the TCMB / exchange-rate list).</summary>
+    private static readonly string[] Fiat = ["USD", "EUR", "GBP", "CHF", "JPY", "SAR", "AED", "RUB", "CNY", "CAD", "AUD"];
+
+    /// <summary>"gold", "fx", "silver" or "crypto": the group a code is listed under, and its icon on the tablet.</summary>
+    internal static string Cat(string code) =>
+        Gold.ContainsKey(code) || code == "ONS" ? "gold" : code == "GUMUS" ? "silver"
+        : Fiat.Contains(code) || (code.Length == 3 && Names.ContainsKey(code) && !CoinIds.ContainsKey(code)) ? "fx" : "crypto";
+
+    /// <summary>Everything the settings page's asset list offers, grouped: gold, currencies, silver, crypto.</summary>
+    public static List<object> Catalog() =>
+        Gold.Keys.Append("ONS").Concat(Fiat).Append("GUMUS").Concat(CoinIds.Keys)
+            .Select(c => (object)new { code = c, name = NameOf(c), cat = Cat(c) }).ToList();
+
+    /// <summary>The portfolio as the settings page lists it: one row per holding, the amount as written.</summary>
+    public List<object> PortfolioRows() =>
+        Portfolio(_core.Config.Current.Market.Portfolio).Select(p => (object)new { code = p.Code, name = NameOf(p.Code), cat = Cat(p.Code), amount = p.Amount }).ToList();
 
     /// <summary>"gram altın", "çeyrek", "dolar", "btc"… → the asset code.</summary>
     internal static string Code(string word)
@@ -68,9 +95,16 @@ public sealed class MarketService
         return w switch
         {
             "gram" or "ga" or "gr" or "g" => "GRAM",
-            "ceyrek" => "CEYREK",
-            "yarim" => "YARIM",
+            "ceyrek" or "ceyreki" => "CEYREK",
+            "yarim" or "yarimi" => "YARIM",
             "tam" => "TAM",
+            "ata" or "atai" => "ATA",
+            "cumhuriyet" or "cumhuriyeti" => "CUMHURIYET",
+            "resat" or "resati" => "RESAT",
+            "gremse" or "gremsei" => "GREMSE",
+            "besli" or "beslii" => "BESLI",
+            "22 ayar" or "22 ayar gram" or "bilezik" => "AYAR22",
+            "14 ayar" or "14 ayar gram" => "AYAR14",
             "ons" or "xau" => "ONS",
             "gumus" or "gram gumus" or "xag" => "GUMUS",
             "dolar" or "$" => "USD",
@@ -131,8 +165,11 @@ public sealed class MarketService
         return set;
     }
 
+    /// <summary>A new card: the dollar, the euro, gram gold and the best-known coins.</summary>
+    public const string DefaultAssets = "USD,EUR,GRAM,BTC,ETH,SOL,BNB,XRP";
+
     public static IEnumerable<string> Assets(string? opt) =>
-        (string.IsNullOrWhiteSpace(opt) ? "USD,EUR,GRAM,CEYREK,BTC" : opt).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Code).Take(12);
+        (string.IsNullOrWhiteSpace(opt) ? DefaultAssets : opt).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Code).Take(12);
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -273,6 +310,7 @@ public sealed class MarketService
                 name = NameOf(kv.Key),
                 price = kv.Value.Price,
                 usd = kv.Key == "ONS",
+                cat = Cat(kv.Key),
                 chg = kv.Value.Change is { } c ? Math.Round(c, 2) : (double?)null,
                 ago = now - kv.Value.At,
                 pts = Spark(kv.Key),
@@ -290,7 +328,7 @@ public sealed class MarketService
                 }
                 pf = new { total = Math.Round(total), chg = before > 0 ? Math.Round((total / before - 1) * 100, 2) : 0 };
             }
-            return new { t = "market", items, pf, alerts = _alerts.ToList(), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+            return new { t = "market", items, pf, icons = IconSet.Pick(["toll-fill", "payments", "currency_bitcoin", "notifications"]), alerts = _alerts.ToList(), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
         }
     }
 

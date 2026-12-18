@@ -558,3 +558,8 @@ p.ok { display: flex; align-items: center; gap: 6px; }
 
 /* agent panel */
 .agpre { max-height: 320px; overflow: auto; background: var(--panel2, rgba(0,0,0,.25)); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 12px; white-space: pre; }
+
+/* market portfolio */
+.mprows { display: grid; gap: 6px; margin: 4px 0 10px; }
+.mpcat { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+.mprow { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }

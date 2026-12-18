@@ -442,6 +442,51 @@ $("dSave").onclick = async () => {
 $("oEnabled").onchange = () => saveSettings({ obs: { enabled: $("oEnabled").checked } });
 for (const id of ["oHost", "oPort"]) $(id).oninput = () => ($(id).dataset.dirty = "1");
 $("mPortfolio").oninput = $("mAlarms").oninput = (e) => (e.target.dataset.dirty = "1");
+// ---- portfolio: pick an asset, type the amount, "Ekle"; held assets listed under their group
+const MCATS = [["gold", "Altın", "toll"], ["fx", "Döviz", "payments"], ["silver", "Gümüş", "toll"], ["crypto", "Kripto", "currency_bitcoin"]];
+let mRows = [];
+const mNum = (v) => v.toLocaleString("tr-TR", { maximumFractionDigits: 8, useGrouping: false });
+async function marketLoad() {
+  let d;
+  try { d = await api("/api/market/catalog"); } catch { return; }
+  mRows = d.rows || [];
+  const sel = $("mAsset");
+  if (!sel.options.length)
+    sel.innerHTML = MCATS.map(([k, n]) => `<optgroup label="${n}">` + d.assets.filter((a) => a.cat === k).map((a) => `<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("") + "</optgroup>").join("");
+  marketRows();
+}
+function marketRows() {
+  $("mRows").innerHTML = MCATS.map(([k, n, icon]) => {
+    const rows = mRows.map((r, i) => ({ ...r, i })).filter((r) => r.cat === k);
+    if (!rows.length) return "";
+    return `<div class="mpcat"><span class="vi" data-icon="${icon}"></span>${n}</div>` + rows.map((r) =>
+      `<div class="mprow"><span>${esc(r.name)}</span><b>${esc(mNum(r.amount))}</b><button class="btn ghost small" data-mdel="${r.i}" title="Kaldır"><span class="vi" data-icon="close"></span></button></div>`).join("");
+  }).join("") || '<p class="muted">Henüz varlık yok. Aşağıdan seçip miktarını yaz, Ekle\'ye bas.</p>';
+  $("mRows").querySelectorAll(".vi[data-icon]").forEach((el) => (el.innerHTML = iconSvg(el.dataset.icon, 16)));
+}
+async function marketWrite() {
+  $("mPortfolio").value = mRows.map((r) => mNum(r.amount) + " " + r.code).join("\n");
+  delete $("mPortfolio").dataset.dirty;
+  await saveSettings({ market: { portfolio: $("mPortfolio").value } });
+  $("mPill").textContent = "Kaydedildi";
+  marketLoad();
+}
+$("mAdd").onclick = () => {
+  const amount = Number($("mAmount").value.trim().replace(/\./g, "").replace(",", "."));
+  if (!(amount > 0)) { toast("Geçerli bir miktar yaz (ör. 2 ya da 0,5)"); return; }
+  const code = $("mAsset").value;
+  const same = mRows.find((r) => r.code === code);
+  if (same) same.amount += amount; else mRows.push({ code, amount, cat: "", name: code });
+  $("mAmount").value = "";
+  marketWrite();
+};
+$("mRows").onclick = (e) => {
+  const b = e.target.closest("[data-mdel]");
+  if (!b) return;
+  mRows.splice(+b.dataset.mdel, 1);
+  marketWrite();
+};
+document.querySelector('details[data-widgets="market"]').addEventListener("toggle", (e) => { if (e.target.open) marketLoad(); });
 $("mSave").onclick = async () => {
   delete $("mPortfolio").dataset.dirty; delete $("mAlarms").dataset.dirty;
   await saveSettings({ market: { portfolio: $("mPortfolio").value, alarms: $("mAlarms").value } });

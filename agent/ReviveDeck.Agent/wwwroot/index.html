@@ -153,9 +153,10 @@
       <details class="svc" data-widgets="market">
         <summary><span>Piyasa: Portföy ve Alarmlar</span><span class="pill" id="mPill"></span></summary>
         <div class="svc-body">
-          <label>Portföy (her satıra bir varlık)
-            <textarea id="mPortfolio" rows="4" placeholder="3 gram altın&#10;2 çeyrek&#10;500 USD&#10;0,01 BTC"></textarea>
-          </label>
+          <label>Portföy</label>
+          <div id="mRows" class="mprows"></div>
+          <div class="row"><select id="mAsset" style="flex:1"></select><input id="mAmount" placeholder="Miktar" inputmode="decimal" style="width:120px"><button class="btn" id="mAdd"><span class="vi" data-icon="add"></span>Ekle</button></div>
+          <textarea id="mPortfolio" hidden></textarea>
           <p class="muted">Sadece bu bilgisayarda saklanır; tablete yalnızca toplam değer ve günlük değişim gider.</p>
           <label>Alarmlar (her satıra bir kural)
             <textarea id="mAlarms" rows="3" placeholder="USD > 52&#10;BTC < 2.500.000&#10;gram altın > 6.500"></textarea>
