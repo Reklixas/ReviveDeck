@@ -449,9 +449,12 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         };
         LinearLayout.LayoutParams pageLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         if (hidden) {
-            // full screen: no menu, no header; swipe between pages, hold an empty spot for the menu
+            // full screen: no menu, no header; swipe between pages, hold an empty spot for the swipe lock,
+            // tap an empty spot twice for the menu
             col.addView(pageView, pageLp);
-            pageView.longPress = new Runnable() { @Override public void run() { showMenu(); } };
+            pageView.locked = MoreWidgets.prefs(this).getBoolean("swipeLock", false);
+            pageView.longPress = new Runnable() { @Override public void run() { toggleSwipeLock(); } };
+            pageView.doubleTap = new Runnable() { @Override public void run() { showMenu(); } };
         } else if (bottom) {
             col.addView(pageView, pageLp);
             col.addView(header);
@@ -500,6 +503,19 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     };
 
     /** "Ana", "Oyun"…: the page just opened, for 1.6 s, when there is no menu to show it. */
+    /** Kaydırma Kilidi (menu hidden only): on, swiping no longer changes the page; a short note says so. */
+    private void toggleSwipeLock() {
+        if (pageView == null) return;
+        pageView.locked = !pageView.locked;
+        MoreWidgets.prefs(this).edit().putBoolean("swipeLock", pageView.locked).apply();
+        if (pageToast == null) return;
+        pageToast.set(pageView.locked ? "Kaydırma Kilidi Açık · Menü İçin Çift Dokun" : "Kaydırma Kilidi Kapalı", pageView.locked ? "lock" : null, Ui.hue());
+        pageToast.setTranslationY(Ui.dp(10));
+        pageToast.animate().alpha(1f).translationY(0).setDuration(180).start();
+        main.removeCallbacks(hideToast);
+        main.postDelayed(hideToast, 2200);
+    }
+
     private void toastPage() {
         if (pageToast == null || !menu().equals("hidden")) return;
         JSONObject p = pages.optJSONObject(page);

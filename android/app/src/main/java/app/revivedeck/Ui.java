@@ -1773,8 +1773,14 @@ final class Ui {
         // (tiles, sliders and the touchpad keep it: they act on touch-down)
         interface Swipe { void onSwipe(int direction); }
         Swipe swipe;
-        /** Holding an empty spot (menu hidden): opens the tablet menu. */
+        /** Holding an empty spot (menu hidden): turns the swipe lock on or off. */
         Runnable longPress;
+        /** Two quick taps on an empty spot (menu hidden): opens the tablet menu. */
+        Runnable doubleTap;
+        /** Swipe lock: no page change by swiping, so sliders and the like get every drag. */
+        boolean locked;
+        private long lastTapAt;
+        private float lastTapX, lastTapY;
         private final Runnable fireLong = new Runnable() {
             @Override public void run() { if (longPress != null && !swiping) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); longPress.run(); } }
         };
@@ -1789,6 +1795,7 @@ final class Ui {
                     downX = e.getX(); downY = e.getY(); downAt = e.getEventTime(); swiping = false;
                     return false;
                 case MotionEvent.ACTION_MOVE:
+                    if (locked) return false;
                     float dx = e.getX() - downX, dy = e.getY() - downY;
                     if (Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 1.5f) { swiping = true; return true; }
                     return false;
@@ -1802,11 +1809,11 @@ final class Ui {
                 case MotionEvent.ACTION_DOWN:
                     downX = e.getX(); downY = e.getY(); downAt = e.getEventTime(); swiping = false;
                     if (longPress != null) postDelayed(fireLong, 700);
-                    return swipe != null || longPress != null;
+                    return swipe != null || longPress != null || doubleTap != null;
                 case MotionEvent.ACTION_MOVE:
                     float mx = e.getX() - downX, my = e.getY() - downY;
                     if (Math.abs(mx) > slop || Math.abs(my) > slop) removeCallbacks(fireLong);
-                    if (!swiping && Math.abs(mx) > slop * 2 && Math.abs(mx) > Math.abs(my) * 1.5f) swiping = true;
+                    if (!locked && !swiping && Math.abs(mx) > slop * 2 && Math.abs(mx) > Math.abs(my) * 1.5f) swiping = true;
                     if (swiping) setTranslationX(mx * 0.35f); // the page follows the finger a little
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -1816,6 +1823,11 @@ final class Ui {
                     boolean far = Math.abs(dx) > getWidth() * 0.18f, fast = Math.abs(dx) / ms > 0.6f * density && Math.abs(dx) > dp(40);
                     if (swiping && swipe != null && (far || fast) && Math.abs(dx) > Math.abs(dy)) swipe.onSwipe(dx < 0 ? 1 : -1);
                     else animate().translationX(0).setDuration(150).start();
+                    if (doubleTap != null && !swiping && ms < 300 && Math.abs(dx) < slop && Math.abs(dy) < slop) {
+                        long now = e.getEventTime();
+                        if (now - lastTapAt < 350 && Math.abs(e.getX() - lastTapX) < dp(40) && Math.abs(e.getY() - lastTapY) < dp(40)) { lastTapAt = 0; doubleTap.run(); }
+                        else { lastTapAt = now; lastTapX = e.getX(); lastTapY = e.getY(); }
+                    }
                     swiping = false;
                     return true;
                 case MotionEvent.ACTION_CANCEL:
