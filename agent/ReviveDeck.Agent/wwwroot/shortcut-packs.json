@@ -100,7 +100,7 @@
       ["Bölmeyi Böl", "alt+shift+d", "vertical_split"], ["Kopyala", "ctrl+shift+c", "content_copy"], ["Yapıştır", "ctrl+shift+v", "content_paste"], ["Bul", "ctrl+shift+f", "search"],
       ["Yakınlaştır", "ctrl+=", "zoom_in"], ["Uzaklaştır", "ctrl+-", "zoom_out"], ["Yakınlığı Sıfırla", "ctrl+0", "fit_screen"], ["Komut Paleti", "ctrl+shift+p", "terminal"],
       ["Ayarlar", "ctrl+comma", "settings"], ["Tam Ekran", "f11", "fullscreen"], ["Durdur (Ctrl+C)", "ctrl+c", "cancel"] ] },
-    { "id": "browser", "name": "Tarayıcı", "group": "Diğer", "procs": ["chrome", "msedge", "brave", "vivaldi"], "off": true, "keys": [
+    { "id": "browser", "name": "Tarayıcı", "group": "Diğer", "procs": ["chrome", "msedge", "brave", "vivaldi", "firefox", "opera", "opera_gx"], "off": true, "keys": [
       ["Yeni Sekme", "ctrl+t", "add"], ["Sekmeyi Kapat", "ctrl+w", "close"], ["Kapanan Sekmeyi Aç", "ctrl+shift+t", "tab"], ["Sonraki Sekme", "ctrl+tab", "arrow_forward"],
       ["Önceki Sekme", "ctrl+shift+tab", "arrow_back"], ["Geri", "alt+left", "chevron_left"], ["İleri", "alt+right", "chevron_right"], ["Yenile", "f5", "refresh"],
       ["Adres Çubuğu", "ctrl+l", "link"], ["Sayfada Bul", "ctrl+f", "search"], ["Yer İmi Ekle", "ctrl+d", "bookmark_add"], ["İndirilenler", "ctrl+j", "download"],

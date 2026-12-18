@@ -644,7 +644,7 @@ public sealed class WebServer
             var w = _core.Config.Current.WorkMode;
             return Results.Json(new
             {
-                w.Enabled, w.Bar, w.Never,
+                w.Enabled, w.Bar, w.Browsers, w.Never,
                 packs = _core.Work.Packs().Select(p => new
                 {
                     p.Id, p.Name, p.Group, p.Procs, p.Keys, on = _core.Work.IsOn(p), builtin = p.Builtin,
@@ -661,11 +661,13 @@ public sealed class WebServer
             _core.Config.Update(c =>
             {
                 if (b.TryGetProperty("bar", out var bar) && bar.ValueKind is JsonValueKind.True or JsonValueKind.False) c.WorkMode.Bar = bar.GetBoolean();
+                if (b.TryGetProperty("browsers", out var br) && br.ValueKind is JsonValueKind.True or JsonValueKind.False) c.WorkMode.Browsers = br.GetBoolean();
                 if (b.TryGetProperty("packOn", out var po) && po.ValueKind == JsonValueKind.Object && po.TryGetProperty("id", out var pid) && po.TryGetProperty("on", out var pon))
                 {
                     var id = pid.GetString() ?? "";
                     var pack = _core.Work.Packs().FirstOrDefault(p => p.Id == id);
-                    if (pack is not null)
+                    if (pack is not null && id == "browser") c.WorkMode.Browsers = pon.GetBoolean();
+                    else if (pack is not null)
                     {
                         c.WorkMode.Toggled.Remove(id);
                         if (pon.GetBoolean() == pack.Off) c.WorkMode.Toggled.Add(id); // differs from its usual state

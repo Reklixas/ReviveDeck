@@ -229,6 +229,7 @@ public sealed class AgentCore
                 if (ScreenTime.Tick()) Hub.BroadcastInfo("screen");
                 Presence.Tick();
                 if (Config.Current.Usage.Enabled || Config.Current.WorkMode.Enabled) Foreground.Poll();
+                Work.Tick();
                 Usage.Tick();
                 if (tick % 3 == 1)
                 {

@@ -762,6 +762,13 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         }
         String app = m.isNull("app") ? "" : m.optString("app");
         if (!m.optBoolean("on")) { main.removeCallbacks(workHide); workPanelOut(); return; }
+        if (app.length() == 0 && m.optBoolean("closed")) {
+            // the program was closed on the PC: its keys go at once
+            main.removeCallbacks(workHide);
+            workClosed = "";
+            workPanelOut();
+            return;
+        }
         if (app.length() == 0) {
             // the program went to the back: the panel waits a moment, so quick window changes do not make it flicker
             main.removeCallbacks(workHide);
