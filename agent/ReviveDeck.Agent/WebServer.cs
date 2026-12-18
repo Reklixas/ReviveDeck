@@ -531,6 +531,9 @@ public sealed class WebServer
             catch (Exception ex) { return Results.Json(new { error = ex.Message }); }
         });
 
+        // the settings page's portfolio list: what can be added (grouped) and what is held
+        app.MapGet("/api/market/catalog", () => Results.Json(new { assets = MarketService.Catalog(), rows = _core.Market.PortfolioRows() }, Json.Options));
+
         app.MapGet("/api/mail", () =>
         {
             var m = _core.Config.Current.Mail;

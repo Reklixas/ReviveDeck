@@ -147,8 +147,8 @@ const WOPTS = {
     { key: "goals", label: "Hedef durumları", type: "check", def: true },
   ],
   market: [
-    { key: "assets", label: "Varlıklar (sırasıyla, virgülle)", type: "text", placeholder: "USD, EUR, GRAM, CEYREK, BTC",
-      help: "Döviz: USD, EUR, GBP, CHF, JPY, SAR… · Altın: GRAM, CEYREK, YARIM, TAM, ONS (dolar), GUMUS · Kripto: BTC, ETH, SOL, XRP, DOGE… ya da CoinGecko adı. Yazdığın sırayla görünür. Altın fiyatları ons ve kurdan hesaplanır, yaklaşıktır (kuyumcu fiyatı değil)." },
+    { key: "assets", label: "Varlıklar (sırasıyla, virgülle)", type: "text", placeholder: "USD, EUR, GRAM, BTC, ETH, SOL, BNB, XRP",
+      help: "Boş bırakılırsa: Dolar, Euro, Gram Altın, BTC, ETH, SOL, BNB, XRP. Döviz: USD, EUR, GBP, CHF, JPY, SAR… · Altın: GRAM, CEYREK, YARIM, TAM, ATA, CUMHURIYET, RESAT, GREMSE, BESLI, AYAR22, AYAR14, ONS (dolar) · Gümüş: GUMUS · Kripto: BTC, ETH, SOL, BNB, XRP, DOGE, ADA… ya da CoinGecko adı. Tablette Altın, Döviz, Gümüş, Kripto sırasıyla gruplanır. Yazdığın sırayla görünür. Altın fiyatları ons ve kurdan hesaplanır, yaklaşıktır (kuyumcu fiyatı değil)." },
     { key: "view", label: "Görünüm", type: "seg", choices: [["", "Otomatik"], ["one", "Tek varlık büyük"], ["list", "Liste"]],
       help: "Otomatik: 1×1 ve 2×1'de ilk varlık büyük, daha büyükte liste. Tek görünümde dokununca sıradaki varlığa geçer; listede dokununca değişim ve grafik arasında geçer." },
     { key: "portfolio", label: "Portföy toplamını göster", type: "check", def: true },
