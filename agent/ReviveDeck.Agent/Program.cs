@@ -146,6 +146,9 @@ public sealed class AgentCore
         MailService.SelfTest();
 #endif
         Notify = new NotifyService(this);
+#if DEBUG
+        NotifyService.SelfTest();
+#endif
         Notify.Changed += () => Hub.BroadcastInfo("notifylist");
         Notify.IconsChanged += () => Hub.BroadcastInfo("notifyicons");
         Notify.Arrived += item => Hub.Broadcast(new { t = "notify", id = item.Id, app = item.App, title = item.Title, text = item.Text, at = item.At });
