@@ -773,3 +773,45 @@ $("mlSaveOpts").onclick = () => api("/api/mail", { method: "PUT", body: { import
   .then(() => { toast("Kaydedildi"); mailLoad(); });
 document.querySelector('#stabs button[data-s="mail"]').addEventListener("click", mailLoad);
 if (!document.querySelector('.spane[data-pane="mail"]').hidden) mailLoad();
+
+// ------------------------------------------------------------------ agent panel (Claude Code hooks)
+
+let agent = null, agentLink = null;
+
+async function agentLoad() {
+  try { agent = await api("/api/agent"); } catch { return; }
+  $("agState").textContent = agent.stale ? "Durum: bağlantı anahtarı eşleşmiyor; olaylar reddediliyor. \"Claude Code'a Bağla\" ile yenile."
+    : agent.linked ? "Durum: Claude Code'a bağlı (" + agent.file + ")" : "Durum: bağlı değil";
+  $("agLink").hidden = agent.linked && !agent.stale;
+  $("agUnlink").hidden = !agent.linked;
+  $("agOn").checked = agent.enabled;
+  $("agCmd").checked = agent.showCommand;
+  $("agTime").value = String(agent.timeout);
+}
+
+/** Shows exactly what would be written; nothing changes until "Onayla ve Uygula". */
+async function agentPreview(link) {
+  const p = await api("/api/agent/preview?link=" + link);
+  if (p.error) { toast(p.error); return; }
+  agentLink = link;
+  $("agPrevTitle").textContent = link ? "Eklenecek hook'lar (settings.json › hooks):" : "Kaldırma sonrası settings.json:";
+  $("agPrevFile").textContent = "Dosya: " + p.file;
+  $("agPrevText").textContent = link ? p.hooks : p.after;
+  $("agPreview").hidden = false;
+}
+
+$("agLink").onclick = () => agentPreview(true);
+$("agUnlink").onclick = () => agentPreview(false);
+$("agCancel").onclick = () => { $("agPreview").hidden = true; agentLink = null; };
+$("agApply").onclick = async () => {
+  if (agentLink === null) return;
+  const r = await api("/api/agent/apply?link=" + agentLink, { method: "POST" });
+  $("agPreview").hidden = true;
+  agentLink = null;
+  toast(r.error ? "Uygulanamadı: " + r.error : (r.linked ? "Bağlandı. Yeni Claude Code oturumları tablette görünür." : "Bağlantı kaldırıldı.") + (r.backup ? " Yedek: " + r.backup : ""));
+  agentLoad();
+};
+const agentSave = () => api("/api/agent", { method: "PUT", body: { enabled: $("agOn").checked, showCommand: $("agCmd").checked, timeout: +$("agTime").value } }).then(agentLoad);
+$("agOn").onchange = $("agCmd").onchange = $("agTime").onchange = agentSave;
+document.querySelector('#stabs button[data-s="agent"]').addEventListener("click", agentLoad);
+if (!document.querySelector('.spane[data-pane="agent"]').hidden) agentLoad();

@@ -110,6 +110,11 @@ final class MailWidget extends Widgets.Widget {
             int total = 0, stars = 0;
             for (JSONObject row : rows) { total += row.optInt("unread"); stars += row.optInt("star"); }
             if (!loaded || rows.isEmpty()) {
+                if (small()) {
+                    p.setColor(Ui.alpha(muted, 0.6f));
+                    if (Icons.has("mail")) Icons.draw(c, "mail", w / 2, h / 2, Math.min(w, h) * 0.42f, p);
+                    return;
+                }
                 center(c, w, h, loaded ? "Posta Hesabı Yok" : "Posta Kutusu", "PC ayarlarından ekle: Ayarlar › Posta");
                 return;
             }

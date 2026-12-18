@@ -54,7 +54,7 @@ public sealed class DeckHub
             client.Enqueue(await LayoutAsync(client.Device.Id));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
-            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode", "notifyicons", "notifylist", "mail" }) client.Enqueue(InfoBytes(kind));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode", "notifyicons", "notifylist", "mail", "agents" }) client.Enqueue(InfoBytes(kind));
             foreach (var (lid, ldata) in _core.Football.Logos)
                 if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
             client.Enqueue(InfoBytes("football"));
@@ -125,6 +125,15 @@ public sealed class DeckHub
                     d.Charging = Bool(info, "chg") == true;
                     d.Wifi = Int(info, "wifi") is { } wf && wf is < 0 and > -127 ? wf : null;
                 }, notifyTablets: false);
+                break;
+
+            case "agentok":
+                // only paired tablets reach this socket; the request id must match a waiting request
+                var aid = Str(msg, "id") ?? "";
+                var allow = msg.TryGetProperty("allow", out var av) && av.ValueKind == JsonValueKind.True;
+                var decided = _core.Agent.Decide(aid, allow);
+                Log.Info($"agent: answer from {client.Device.Name}: {(allow ? "allow" : "deny")} ({(decided ? "applied" : "expired")})");
+                client.Enqueue(Ack(n, decided ? null : "expired"));
                 break;
 
             case "mailopen":
@@ -464,6 +473,8 @@ public sealed class DeckHub
                 return Json.Bytes(_core.Net.Message());
             case "mail":
                 return Json.Bytes(_core.Mail.Message());
+            case "agents":
+                return Json.Bytes(_core.Agent.Message());
             case "notifyicons":
                 return Json.Bytes(new { t = "notifyicons", icons = _core.Notify.IconsSnapshot() });
             case "notifylist":

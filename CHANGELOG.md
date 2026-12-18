@@ -2,6 +2,26 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.35] - 2026-12-18
+
+### Added
+- **Ajan Paneli card** (group Yapay Zeka, 2×2 and up): Claude's quota rings on top, the Claude Code sessions under
+  them (project folder, Çalışıyor / İzin Bekliyor / Bitti / Hata, time since start, last tool) and, when Claude Code
+  asks for permission, a big card with İzin Ver / Reddet and a bar showing the time left. Risky actions (deleting,
+  git push, the registry, system folders…) need "Eminim" first. A finished session turns green and the tablet buzzes.
+- **Ayarlar › Ajan Paneli**: "Claude Code'a Bağla" shows the exact hooks that will be added to
+  ~/.claude/settings.json and writes them only after "Onayla ve Uygula" (a dated backup is kept; other hooks stay as
+  they are). "Bağlantıyı Kaldır" takes them out the same way. Options: send permission requests to the tablet, show
+  the command on the card, and how long to wait (30 s – 5 min) before Claude Code shows its own dialog.
+- Claude Code's events are accepted only from this PC (127.0.0.1) with a random local key; only metadata reaches the
+  tablet, never prompts or code. Revive Deck never allows anything by itself: with no answer the decision stays on
+  Claude Code's screen.
+
+### Fixed
+- If the hooks' key was lost (an older version saved the settings without it), it is taken back from settings.json;
+  a key that still does not match is shown on the settings page with a prompt to link again.
+- The 1×1 Posta Kutusu card shows a faded mail icon when no account is set up instead of cut-off text.
+
 ## [0.9.34] - 2026-12-15
 
 ### Added
