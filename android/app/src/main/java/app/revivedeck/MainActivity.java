@@ -93,6 +93,10 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // The GPU only from Android 4.3: 4.1-4.2 draw paths and rounded shapes through alpha textures that come out
+        // blank on many cheap tablets' GPUs (icons, covers and cards vanish); software drawing is always right there.
+        if (Build.VERSION.SDK_INT >= 18)
+            getWindow().setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         Ui.density = getResources().getDisplayMetrics().density;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         root = new FrameLayout(this);
