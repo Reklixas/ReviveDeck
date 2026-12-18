@@ -18,12 +18,11 @@ import org.json.JSONObject;
  * for the state. The steps follow common ergonomic advice (a short break every 30 minutes, a real one after an hour,
  * no more than 90 minutes in one go): under 30 minutes Zinde, under 60 Dikkat, under 90 Yorgun, then Mola. Each step
  * up beeps on the tablet; orange and red beep several times and make the card flash. "Mola Veriyorum" starts a break:
- * the PC sets the count to zero once it has been left alone for two minutes, and when it is used again after that the
- * count starts fresh by itself, even if "Geri Döndüm" was never pressed.
+ * the count is at zero and the card waits for "Geri Döndüm", after which the count starts fresh.
  */
 final class ScreenTimeWidget extends Widgets.Widget {
     private long since = System.currentTimeMillis(), today;
-    private boolean onBreak, rested, loaded;
+    private boolean onBreak, loaded;
     private final Face face;
     private final boolean sound;
     /** The step last seen (-1 before the first message, so connecting never beeps). */
@@ -35,8 +34,11 @@ final class ScreenTimeWidget extends Widgets.Widget {
     /** Minutes where each step starts: Dikkat, Yorgun, Mola. */
     static final int[] STEPS = {30, 60, 90};
     static final String[] WORDS = {"Zinde", "Dikkat", "Yorgun", "Mola"};
-    /** Green, yellow, orange, red: mixed with the theme to a pastel for the card. */
-    static final int[] COLOURS = {0xFF34C77B, 0xFFF2C230, 0xFFFF8A3D, 0xFFFF5D6C};
+    /** Green, yellow, orange, red (a warm wave palette): mixed with the theme to a pastel for the card. */
+    static final int[] COLOURS = {0xFF7CCB2B, 0xFFF8DC1F, 0xFFF7931C, 0xFFE52A12};
+    /** Above the word: one emoji per step, and a cup of tea on a break. */
+    static final String[] EMOJI = {"\uD83D\uDE0A", "\uD83D\uDE10", "\uD83D\uDE29", "\uD83D\uDE2B"};
+    static final String BREAK_EMOJI = "\u2615";
 
     ScreenTimeWidget(Widgets.Host h, JSONObject s) {
         super(h, s);
@@ -51,7 +53,6 @@ final class ScreenTimeWidget extends Widgets.Widget {
         if (m.has("ago")) since = System.currentTimeMillis() - m.optLong("ago");
         else if (m.has("since")) since = m.optLong("since");
         onBreak = m.has("brk") ? m.optBoolean("brk") : m.optBoolean("afk");
-        rested = m.optBoolean("rested");
         today = m.optLong("today");
         loaded = true;
         check();
@@ -127,8 +128,7 @@ final class ScreenTimeWidget extends Widgets.Widget {
             if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return true;
             if (!btn.contains(e.getX(), e.getY())) return true;
             onBreak = !onBreak;
-            if (!onBreak && rested) since = System.currentTimeMillis();
-            rested = false;
+            since = System.currentTimeMillis(); // a break starts at zero, and so does the count after it
             host.send("screen", "a", onBreak ? "break" : "back");
             if (Ui.haptics) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
             check();
@@ -147,23 +147,6 @@ final class ScreenTimeWidget extends Widgets.Widget {
             boolean wide = w > h * 1.6f;
             float bh = Math.min(Ui.dp(40), h * 0.26f);
 
-            // the word and the time
-            String word = onBreak ? (rested ? "Moladasın" : "Mola Bekleniyor") : WORDS[l];
-            String time = minutes < 60 ? minutes + " dk" : minutes / 60 + " sa " + minutes % 60 + " dk";
-            p.setTextAlign(Paint.Align.LEFT);
-            p.setTypeface(Ui.bold);
-            float big = Math.min(wide ? h * 0.36f : h * 0.24f, Ui.dp(40));
-            p.setTextSize(big);
-            p.setColor(strong);
-            float textW = wide ? w * 0.58f : w;
-            float y = wide ? h / 2f - Ui.dp(2) : Math.min(h * 0.40f, big + Ui.dp(6));
-            c.drawText(Ui.fit(p, word, textW), 0, y, p);
-            p.setTypeface(Ui.regular);
-            p.setTextSize(Math.min(big * 0.5f, Ui.dp(18)));
-            p.setColor(soft);
-            String sub = onBreak && !rested ? "PC'den uzaklaş, 2 dk sonra sayaç sıfırlanır" : time;
-            c.drawText(Ui.fit(p, sub, textW), 0, y + p.getTextSize() + Ui.dp(6), p);
-
             // Mola Veriyorum / Geri Döndüm
             String label = onBreak ? "Geri Döndüm" : "Mola Veriyorum";
             p.setTypeface(Ui.bold);
@@ -176,12 +159,41 @@ final class ScreenTimeWidget extends Widgets.Widget {
             p.setTextAlign(Paint.Align.CENTER);
             p.setColor(onBreak ? pastel(l, false) : strong);
             c.drawText(Ui.fit(p, label, btn.width() - Ui.dp(12)), btn.centerX(), btn.centerY() - (p.ascent() + p.descent()) / 2, p);
+            boolean bars = !wide && h > Ui.dp(120);
+
+            // the emoji, the word and the time, sized to the room they have so they never spill out
+            String word = onBreak ? "Moladasın" : WORDS[l];
+            String sub = onBreak ? "Geri Dönünce Sayaç Sıfırdan Başlar" : minutes < 60 ? minutes + " dk" : minutes / 60 + " sa " + minutes % 60 + " dk";
+            float textW = wide ? w - bw - Ui.dp(12) : w;
+            float room = wide ? h : btn.top - Ui.dp(bars ? 22 : 8);
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setTypeface(Ui.bold);
+            float big = Math.min(room * 0.24f, Ui.dp(32));
+            p.setTextSize(big);
+            float ww = p.measureText(word);
+            if (ww > textW) big *= textW / ww;
+            big = Math.max(big, Ui.dp(9));
+            float small = Math.max(Ui.dp(8), Math.min(big * 0.55f, Ui.dp(16)));
+            float emo = Math.min(big * 1.2f, room * 0.30f);
+            float gap = Math.max(Ui.dp(2), big * 0.15f);
+            float top = Math.max(0, (room - (emo + gap + big + gap + small)) / 2f);
+            p.setTextSize(emo);
+            p.setColor(strong); // only for fonts with plain emoji
+            c.drawText(onBreak ? BREAK_EMOJI : EMOJI[l], 0, top - p.ascent(), p);
+            top += emo + gap;
+            p.setTextSize(big);
+            c.drawText(word, 0, top - p.ascent() * 0.92f, p);
+            top += big + gap;
+            p.setTypeface(Ui.regular);
+            p.setTextSize(small);
+            p.setColor(soft);
+            c.drawText(Ui.fit(p, sub, textW), 0, top - p.ascent() * 0.92f, p);
 
             // the steps as four small bars, the current one filled
-            if (!wide && h > Ui.dp(120)) {
-                float gap = Ui.dp(4), bw4 = (w - gap * 3) / 4f, top = btn.top - Ui.dp(14);
+            if (bars) {
+                float bg = Ui.dp(4), bw4 = (w - bg * 3) / 4f, bt = btn.top - Ui.dp(14);
                 for (int i = 0; i < 4; i++) {
-                    r.set(i * (bw4 + gap), top, i * (bw4 + gap) + bw4, top + Ui.dp(5));
+                    r.set(i * (bw4 + bg), bt, i * (bw4 + bg) + bw4, bt + Ui.dp(5));
                     p.setColor(i <= l ? Ui.light ? Ui.mix(COLOURS[i], 0xFF000000, 0.15f) : COLOURS[i] : Ui.alpha(strong, 0.15f));
                     c.drawRoundRect(r, Ui.dp(3), Ui.dp(3), p);
                 }

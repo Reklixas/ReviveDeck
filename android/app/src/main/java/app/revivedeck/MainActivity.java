@@ -1096,7 +1096,8 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             case "updcheck":
                 if (about != null) {
                     String err = m.optString("error", "");
-                    if (m.optBoolean("available")) about.status("Yeni sürüm hazır: v" + m.optString("latest") + " · PC'de Güncelle'ye bas", false);
+                    if (AppUpdate.pending() != null) { about.status("Tablet için v" + AppUpdate.pending() + " hazır", false); showUpdatePopup(); }
+                    else if (m.optBoolean("available")) about.status("Yeni sürüm hazır: v" + m.optString("latest") + " · PC'de Güncelle'ye bas", false);
                     else if (err.length() > 0 && !"null".equals(err)) about.status("Denetlenemedi: " + err, false);
                     else about.status("Revive Deck güncel", false);
                 }

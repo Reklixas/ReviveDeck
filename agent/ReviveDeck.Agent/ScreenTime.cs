@@ -5,19 +5,15 @@ namespace ReviveDeck;
 /// <summary>
 /// How long the user has been at the PC without a real break, from the PC's own keyboard and mouse activity.
 /// Five minutes without input count as a break and start the count over. "Mola Veriyorum" on the tablet starts a break:
-/// the count goes back to zero only once the PC has had no input for two minutes after it (a break that is only
-/// pressed does not count); when input comes back after such a break, the count starts fresh by itself, even if
-/// "Geri Döndüm" was never pressed.
+/// the count is at zero until "Geri Döndüm" is pressed, then starts fresh.
 /// </summary>
 public sealed class ScreenTime
 {
-    private static readonly TimeSpan Break = TimeSpan.FromMinutes(5), PressedBreak = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan Break = TimeSpan.FromMinutes(5);
 
     private DateTimeOffset _since = DateTimeOffset.UtcNow;
     /// <summary>"Mola Veriyorum" pressed and not ended yet.</summary>
     private bool _break;
-    /// <summary>During a pressed break: the PC has been left alone long enough, the count is at zero.</summary>
-    private bool _rested;
     private bool _resting;
     private DateTime _day = DateTime.Today;
     private double _todaySeconds;
@@ -35,13 +31,7 @@ public sealed class ScreenTime
         if (DateTime.Today != _day) { _day = DateTime.Today; _todaySeconds = 0; }
         var idle = _idle();
         if (idle < TimeSpan.FromMinutes(1)) _todaySeconds += 1;
-        if (_break)
-        {
-            if (!_rested && idle >= PressedBreak) { _rested = true; _since = now; _lastSent = 0; return true; }
-            // back at the keyboard after a real break: the break ends by itself, fresh count
-            if (_rested && idle < TimeSpan.FromSeconds(3)) { _break = false; _rested = false; _since = now; _lastSent = 0; return true; }
-            if (_rested) { _since = now; return false; }
-        }
+        if (_break) { _since = now; return false; } // waits for "Geri Döndüm"
         if (idle >= Break)
         {
             // a real break: the count stays at zero until the PC is used again
@@ -61,13 +51,8 @@ public sealed class ScreenTime
 
     internal void Set(string action, DateTimeOffset now)
     {
-        if (action is "break" or "afk") { _break = true; _rested = false; }
-        else
-        {
-            if (_rested) _since = now; // a pressed break only counts when the PC was really left alone
-            _break = false;
-            _rested = false;
-        }
+        _break = action is "break" or "afk";
+        _since = now; // a break starts at zero, and so does the count after it
         _lastSent = -1;
     }
 
@@ -75,7 +60,7 @@ public sealed class ScreenTime
     {
         t = "screen",
         brk = _break,
-        rested = _rested,
+        rested = _break, // older tablets: "Moladasın"
         afk = _break, // older tablets
         since = _since.ToUnixTimeMilliseconds(),
         ago = (long)(DateTimeOffset.UtcNow - _since).TotalMilliseconds, // the tablet's own clock may be off
@@ -90,17 +75,11 @@ public sealed class ScreenTime
         st._since = t;
         st.Tick(t); st.Tick(t.AddMinutes(40));
         st.Set("break", t.AddMinutes(40));
-        st.Tick(t.AddMinutes(41)); // still typing: no reset
-        System.Diagnostics.Debug.Assert(t.AddMinutes(41) - st._since >= TimeSpan.FromMinutes(40));
-        st.Set("back", t.AddMinutes(41)); // pressed back without resting: no reset
-        System.Diagnostics.Debug.Assert(!st._break && st._since == t);
-        st.Set("break", t.AddMinutes(42));
-        idle = TimeSpan.FromMinutes(2);
-        st.Tick(t.AddMinutes(44)); // left alone: zero
-        System.Diagnostics.Debug.Assert(st._rested && st._since == t.AddMinutes(44));
-        idle = TimeSpan.Zero;
-        st.Tick(t.AddMinutes(47)); // input again, "Geri Döndüm" forgotten: fresh count, break over
-        System.Diagnostics.Debug.Assert(!st._break && st._since == t.AddMinutes(47));
+        st.Tick(t.AddMinutes(41)); // on a break, even with input: still at zero, still on the break
+        System.Diagnostics.Debug.Assert(st._break && st._since == t.AddMinutes(41));
+        st.Set("back", t.AddMinutes(45));
+        st.Tick(t.AddMinutes(50));
+        System.Diagnostics.Debug.Assert(!st._break && st._since == t.AddMinutes(45));
     }
 
     [StructLayout(LayoutKind.Sequential)]

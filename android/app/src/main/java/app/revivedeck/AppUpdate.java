@@ -43,8 +43,8 @@ final class AppUpdate {
     private static String shown;     // the version whose popup was already shown in this run
     private static boolean busy;
 
-    /** A new connection to the PC: nothing to reset; the header button stays while an update is pending. */
-    static void reconnected() {}
+    /** A new connection to the PC (a new PC app, too): a pending update shows its popup again. */
+    static void reconnected() { shown = null; }
 
     static String pending() { return pending; }
 
@@ -55,19 +55,13 @@ final class AppUpdate {
         if (compare(ver, mine) <= 0) { pending = null; return; }
         pending = ver;
         pendingSize = size;
-        boolean popup = !busy && !ver.equals(shown) && !ver.equals(prefs(a).getString("updateClosed", null));
+        boolean popup = !busy && !ver.equals(shown);
         if (popup) shown = ver;
         ((Listener) a).updateAvailable(ver, mine, size, popup);
     }
 
-    /** The popup was closed with its X: from now on only the header button offers this version. */
-    static void closed(Context c) {
-        if (pending != null) prefs(c).edit().putString("updateClosed", pending).commit();
-    }
-
-    private static android.content.SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("deck", Context.MODE_PRIVATE);
-    }
+    /** The popup was closed with its X: until the next connection only the header button offers this version. */
+    static void closed(Context c) {}
 
     /** "Hemen Güncelle": download the pending version from the PC, then open Android's installer. */
     static void start(final Activity a, final Net.Pairing pairing) {
