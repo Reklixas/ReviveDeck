@@ -307,8 +307,8 @@ public sealed class DeckHub
                 break;
 
             case "screen":
-                // the screen-time card: "afk" (step away, the count starts over) or "back"
-                _core.ScreenTime.Set(Str(msg, "a") == "afk");
+                // the screen-time card: "break" (Mola Veriyorum; older tablets "afk") or "back" (Geri Döndüm)
+                _core.ScreenTime.Set(Str(msg, "a") ?? "back");
                 BroadcastInfo("screen");
                 client.Enqueue(Ack(n, null));
                 break;

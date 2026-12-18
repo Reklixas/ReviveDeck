@@ -136,6 +136,9 @@ const WOPTS = {
     { key: "accounts", label: "Görünen hesaplar (adlarıyla, virgülle)", type: "text", placeholder: "Boş: hepsi", help: "Hesaplar Ayarlar › Posta'da eklenir. Örnek: Kişisel, İş" },
     { key: "sender", label: "Önemli göndericinin adını göster", type: "check", def: false, help: "Kapalıyken yalnız yıldız çıkar; açıkken PC sadece o mesajın gönderen satırını okur (konu ve içerik asla okunmaz)." },
   ],
+  screen: [
+    { key: "sound", label: "Uyarı sesi", type: "check", def: true, help: "Seviye her yükseldiğinde tablet bip sesi çıkarır; turuncu ve kırmızıda birkaç kez tekrarlar ve kart yanıp söner." },
+  ],
   notify: [
     { key: "text", label: "Bildirim metni", type: "check", def: true, help: "Kapalıyken listede yalnız başlık görünür. Hangi uygulamaların geleceği Ayarlar › Bildirimler'de seçilir." },
   ],
