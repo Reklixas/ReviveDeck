@@ -80,7 +80,7 @@ final class Faces {
             else if ("ring".equals(style)) secondsRing(c, w, ht, hh, mm, t);
             else if ("color".equals(style)) colour(c, w, ht, hh, mm, t);
             else if ("dots".equals(style)) dots(c, w, ht, t);
-            else if ("bold".equals(style)) Desk.bold(c, w, ht, 0, Ui.dp(10), t, "", palette, h24);
+            else if ("bold".equals(style)) Desk.bold(c, w, ht, 0, Ui.dp(10), t, "", palette, h24, 1.45f);
             else plain(c, w, ht, hh, mm, t);
         }
 
@@ -260,7 +260,7 @@ final class Faces {
             // with seconds: three equal cards (hours, minutes, seconds); the seconds card flips every second too
             int n = seconds ? 3 : 2;
             float gap = Math.max(Ui.dp(8), w * (n == 3 ? 0.028f : 0.035f));
-            float cw = (w - gap * (n - 1)) / n, ch = Math.min(h, cw * 1.05f), top = (h - ch) / 2;
+            float cw = (w - gap * (n - 1)) / n, ch = h, top = 0; // full height: the cards line up with the widgets beside
             // the card: the colour chosen in the widget's settings, else dark cards in dark mode and white ones in light
             int base = card != 0 ? card | 0xFF000000 : Ui.light ? 0xFFFFFFFF : Ui.grey(0xFF1C1D21);
             int digits = ink != Ui.TEXT ? ink : Ui.lum(base) > 0.6f ? Ui.mix(Ui.accent, 0xFF000000, 0.08f) : Ui.mix(Ui.accent, 0xFFFFFFFF, 0.55f);
@@ -377,7 +377,7 @@ final class Faces {
             int[] ds = {hr / 10, hr % 10, mn / 10, mn % 10};
             // width in dot pitches: 4 digits of 5, a gap of 1 between digits, 3 around the colon; height: 7 (+ AM/PM)
             float cols = 4 * 5 + 2 * 1 + 2 * 3 + 1, rowsH = 7 + (h24 ? 0 : 5.5f);
-            float u = Math.min(w * 0.9f / cols, h * 0.82f / rowsH);
+            float u = Math.min(w * 0.97f / cols, h * 0.96f / rowsH); // frameless: the dots fill the widget
             float x0 = (w - cols * u) / 2, y0 = (h - rowsH * u) / 2 + (h24 ? 0 : 5.5f * u);
             int on = ink != Ui.TEXT ? ink : Ui.light ? 0xFF1A1C21 : 0xFFF4F4F4;
             int off = Ui.alpha(on, Ui.light ? 0.07f : 0.09f);

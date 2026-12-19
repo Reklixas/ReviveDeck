@@ -138,6 +138,49 @@ public sealed class VaultService
     public void Lock(string device) { lock (_gate) _unlocked.Remove(device); }
 
     /// <summary>null when it opened, else "wrong" (with tries left) or "wait" (seconds).</summary>
+    // ------------------------------------------------------------------ the settings page's lock
+
+    // The browser's Şifreler view opens only with the tablet pattern or Windows Hello: anyone at an unlocked PC could
+    // otherwise read the list or set a new pattern. A success gives a random key the page sends with every vault
+    // call (kept in memory only: a reload locks again); it ends after the auto-lock time without use.
+    private string? _webKey;
+    private long _webUntil, _helloAt;
+
+    private string NewWebKey(bool hello)
+    {
+        _webKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        _webUntil = NowMs + Math.Max(300, AutoLockSeconds) * 1000L;
+        if (hello) _helloAt = NowMs;
+        return _webKey;
+    }
+
+    /// <summary>Opens the page's lock with the pattern (same wrong-try limits as the tablet).</summary>
+    public (string? Key, string? Err, int Value) WebUnlock(string pattern)
+    {
+        var (err, value) = Unlock("web", pattern);
+        if (err is not null) return (null, err, value);
+        lock (_gate) return (NewWebKey(false), null, 0);
+    }
+
+    /// <summary>A key after Windows Hello said yes (or, with no pattern and no Hello on this PC, at once).</summary>
+    public string WebUnlockTrusted(bool hello) { lock (_gate) return NewWebKey(hello); }
+
+    public bool WebOk(string? key)
+    {
+        lock (_gate)
+        {
+            if (_webKey is null || key is null || NowMs > _webUntil) return false;
+            if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(key), Encoding.ASCII.GetBytes(_webKey))) return false;
+            _webUntil = NowMs + Math.Max(300, AutoLockSeconds) * 1000L;
+            return true;
+        }
+    }
+
+    /// <summary>Windows Hello confirmed in the last two minutes (to set a new pattern without the old one).</summary>
+    public bool RecentHello() { lock (_gate) return NowMs - _helloAt < 120_000; }
+
+    public void WebLock() { lock (_gate) { _webKey = null; _helloAt = 0; } }
+
     /// <summary>The settings page's "Deseni Değiştir": the current pattern drawn again before a new one is set.</summary>
     public bool CheckPattern(string pattern)
     {

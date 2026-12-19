@@ -38,7 +38,7 @@ final class MonthWidget extends Widgets.Widget {
     MonthWidget(Widgets.Host h, JSONObject s) {
         super(h, s);
         style = opt("style");
-        if (style.startsWith("week")) { setBackgroundDrawable(null); setPadding(0, 0, 0, 0); } // the strip is its own card
+        if (style.startsWith("week") || style.equals("page")) { setBackgroundDrawable(null); setPadding(0, 0, 0, 0); } // the strip and the leaf are their own cards
         grid = new Grid();
         addView(grid, fill());
     }

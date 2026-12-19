@@ -2,6 +2,29 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.49] - 2026-12-19
+
+### Security
+- **Şifreler view locked in the browser**: it opens only with the tablet pattern (same wrong-try limits as the
+  tablet) or Windows Hello (PIN, fingerprint, face). Every `/api/vault` call needs the key from `/api/vault/open`;
+  the key lives in the page's memory (a reload locks again) and ends after the auto-lock time without use. "Kilitle"
+  locks at once. Replacing the pattern needs the old one, or Windows Hello for "Deseni Unuttum".
+
+### Fixed
+- **Football and F1 stayed on "Yükleniyor…" on tablets with their own layout**: the PC only looked for these widgets
+  in the shared layout. Now every layout (device-own and upright ones too) counts.
+
+### Added
+- **Night clock**: "Rakam Boyutu" (40–100 %) and a "Gör" button that shows the night clock on the tablets for six
+  seconds; a touch closes it.
+
+### Changed
+- **Flip clock**: the cards take the widget's full height, with or without seconds.
+- **Nokta Matris, Renkli Rakamlar clocks and the Yaprak calendar**: no frame; the digits / leaf fill the widget, as
+  tall as the widgets beside them.
+- **Mail (Gmail)**: unread counts and the latest-unread list come from the Primary tab only (not Promotions,
+  Social or Updates).
+
 ## [0.9.48] - 2026-12-19
 
 ### Changed

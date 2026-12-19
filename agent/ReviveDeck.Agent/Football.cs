@@ -103,7 +103,7 @@ public sealed class FootballService
     private sealed record Target(string League, string Team, bool Cups) { public string Key => League + "/" + Team; }
 
     private List<Target> Targets() =>
-        _config.Current.Pages.SelectMany(p => p.Widgets)
+        _config.Current.AllPages().SelectMany(p => p.Widgets) // device-own and upright layouts too
             .Where(w => (w.Type == "football" || w.Type == "basketball") && w.Opt.TryGetValue("league", out var l) && l != "" && w.Opt.TryGetValue("team", out var t) && t != "")
             .Select(w => new Target(w.Opt["league"], w.Opt["team"], SportOf(w.Opt["league"]) == "soccer" && (!w.Opt.TryGetValue("cups", out var c) || c != "0")))
             .Distinct().ToList();

@@ -377,6 +377,7 @@ function drawLook() {
   seg($("dDim"), [["1", "1 dk"], ["2", "2 dk"], ["5", "5 dk"], ["10", "10 dk"]], String(c.deskDim), (v) => setLook("deskDim", Number(v)));
   seg($("dClock"), [["3", "3 dk"], ["5", "5 dk"], ["10", "10 dk"], ["30", "30 dk"]], String(c.deskClock), (v) => setLook("deskClock", Number(v)));
   $("dLevel").value = c.deskLevel; $("dLevelV").textContent = `%${c.deskLevel}`;
+  $("dSize").value = c.deskSize || 100; $("dSizeV").textContent = `%${c.deskSize || 100}`;
   seg($("dFace"), [["", "Klasik"], ["bold", "Renkli Rakamlar"]], c.deskFace || "", (v) => setLook("deskFace", v));
   // the bold night clock's palettes: two (or four) colours that take turns digit by digit
   const DESK_COLORS = { red: ["#FF5A4E", "#FF8A80"], blue: ["#4AA3F0", "#1F78D1"], mix: ["#4AA3F0", "#FF9F4A", "#1F6FD1", "#F27A1A"], green: ["#4CD964", "#2FB24A"],
@@ -385,7 +386,7 @@ function drawLook() {
   $("dColor").querySelectorAll("button").forEach((b) => (b.onclick = () => setLook("deskColor", b.dataset.v)));
   $("dColorRow").hidden = c.deskFace !== "bold";
   for (const id of ["dDim", "dClock", "dFace", "dColor"]) $(id).classList.toggle("off", !c.deskOn);
-  for (const id of ["dLevel", "dFull", "dWelcome"]) $(id).disabled = !c.deskOn;
+  for (const id of ["dLevel", "dSize", "dFull", "dWelcome", "dPreview"]) $(id).disabled = !c.deskOn;
   $("dFull").checked = c.deskFullscreen;
   $("dWelcome").checked = c.deskWelcome;
   // Ekran Koruma
@@ -421,6 +422,8 @@ bindCheck("dOn", "deskOn");
 bindCheck("dFull", "deskFullscreen");
 bindCheck("dWelcome", "deskWelcome");
 bindRange("dLevel", "deskLevel", "dLevelV", (v) => `%${v}`);
+bindRange("dSize", "deskSize", "dSizeV", (v) => `%${v}`);
+$("dPreview").onclick = () => api("/api/desk/preview", { method: "POST" }).then(() => toast("Gece saati tablette açıldı")).catch(() => toast("Gönderilemedi"));
 bindCheck("tRefresh", "refresh");
 bindTime("tRefreshAt", "refreshAt");
 
@@ -462,7 +465,7 @@ $("bResetLook").onclick = async () => {
     wallpaperAccent: false, cardOpacity: 88, font: "", haptics: true, swipe: true, cycle: 0, gap: "", tabs: "both", showName: true, showLatency: true,
     showBattery: true, showVersion: true, nightDim: false, nightLevel: 20, nightFrom: "23:00", nightTo: "07:00",
     shift: true, shiftMinutes: 3, autoBright: "off", refresh: false, refreshAt: "03:00", nightDark: false,
-    deskOn: true, deskDim: 2, deskClock: 5, deskLevel: 15, deskFullscreen: true, deskWelcome: true, deskFace: "", deskColor: "red" };
+    deskOn: true, deskDim: 2, deskClock: 5, deskLevel: 15, deskFullscreen: true, deskWelcome: true, deskFace: "", deskColor: "red", deskSize: 100 };
   drawLook();
   saveLook(true);
 };

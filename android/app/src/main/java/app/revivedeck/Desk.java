@@ -26,6 +26,8 @@ final class Desk {
         String face = "";
         /** The bold face's palette (see {@link #palette}). */
         String color = "red";
+        /** The digits' size, 0.4–1 of the biggest that fits ("Rakam Boyutu"). */
+        float size = 1f;
 
         NightClock(Context c) {
             super(c);
@@ -42,11 +44,11 @@ final class Desk {
             String date = new java.text.SimpleDateFormat("d MMMM EEEE", new java.util.Locale("tr")).format(now.getTime());
             if (temp.length() > 0) date += "  ·  " + temp;
 
-            if ("bold".equals(face)) { bold(c, w, h, dx, dy, now, date, color, true); postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000 + 20); return; }
+            if ("bold".equals(face)) { bold(c, w, h, dx, dy, now, date, color, true, size); postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000 + 20); return; }
             p.setTypeface(Ui.bold);
             p.setTextAlign(Paint.Align.CENTER);
             p.setColor(0xFF9AA0A8); // dim grey: readable in a dark room, gentle on the panel
-            float size = Math.min(h * 0.34f, w * 0.30f);
+            float size = Math.min(h * 0.34f, w * 0.30f) * this.size;
             p.setTextSize(size);
             float tw = p.measureText(time);
             if (tw > w * 0.8f) { size *= w * 0.8f / tw; p.setTextSize(size); }
@@ -79,7 +81,8 @@ final class Desk {
      * see-through (where two meet, they blend), the colon as two pale dots over them, the date small underneath.
      */
     private static final Paint BP = new Paint(Paint.ANTI_ALIAS_FLAG);
-    static void bold(Canvas c, float w, float h, float dx, float dy, java.util.Calendar now, String date, String color, boolean h24) {
+    /** k: the size, 1 = the biggest that fits (0.62 of the height in the night clock, more on a frameless widget). */
+    static void bold(Canvas c, float w, float h, float dx, float dy, java.util.Calendar now, String date, String color, boolean h24, float k) {
         Paint p = BP;
         int[] pal = palette(color);
         int hr = now.get(h24 ? java.util.Calendar.HOUR_OF_DAY : java.util.Calendar.HOUR);
@@ -93,7 +96,8 @@ final class Desk {
         for (int i = 0; i < 4; i++) total += p.measureText(digits.substring(i, i + 1)) * (i < 3 ? overlap : 1f);
         android.graphics.Rect b = new android.graphics.Rect();
         p.getTextBounds("0", 0, 1, b);
-        float size = Math.min(100 * w * 0.9f / total, 100 * h * 0.62f / Math.max(1, b.height()));
+        // k above 1 lets the digits grow taller (still within the width); below 1 shrinks the fitted size
+        float size = Math.min(100 * w * 0.94f / total, 100 * h * 0.62f * Math.max(1f, k) / Math.max(1, b.height())) * Math.min(1f, k);
         p.setTextSize(size);
         p.getTextBounds("0", 0, 1, b);
         float capH = b.height(), width = total * size / 100;

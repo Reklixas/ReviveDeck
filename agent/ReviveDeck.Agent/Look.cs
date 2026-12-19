@@ -71,6 +71,7 @@ public sealed partial class LookService
             DeskFullscreen = l.DeskFullscreen,
             DeskWelcome = l.DeskWelcome,
             DeskFace = Pick(l.DeskFace, "", "", "bold"),
+            DeskSize = Math.Clamp(l.DeskSize, 40, 100),
             DeskColor = Pick(l.DeskColor, "red", "red", "blue", "mix", "green", "purple", "pink", "yellow", "grey"),
         };
     }

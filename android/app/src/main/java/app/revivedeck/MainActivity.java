@@ -682,6 +682,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     private long deskAwayAt;
     private boolean deskDimmed;
     private Desk.NightClock nightClock;
+    private long deskPreviewUntil;
     private Desk.Welcome welcomeView;
 
     private final Runnable deskTick = new Runnable() {
@@ -699,13 +700,16 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         boolean away = on && !"present".equals(deskState);
         long now = android.os.SystemClock.uptimeMillis(), from = Math.max(deskAwayAt, lastTouch), gone = now - from;
         long dimMs = Math.max(1, d == null ? 2 : d.optInt("dim", 2)) * 60_000L, clockMs = Math.max(1, d == null ? 5 : d.optInt("clock", 5)) * 60_000L;
-        boolean clock = away && (gone >= clockMs || ("locked".equals(deskState) && lastTouch < deskAwayAt));
+        // "Gör" on the settings page: the night clock for a few seconds, whatever the desk state
+        boolean preview = d != null && now < deskPreviewUntil;
+        boolean clock = preview || away && (gone >= clockMs || ("locked".equals(deskState) && lastTouch < deskAwayAt));
         boolean dim = away && (clock || gone >= dimMs);
         if (dim != deskDimmed) { deskDimmed = dim; applyNight(); }
         if (clock && nightClock == null) {
             nightClock = new Desk.NightClock(this);
             nightClock.face = d.optString("face");
             nightClock.color = d.optString("color", "red");
+            nightClock.size = Math.max(40, Math.min(100, d.optInt("size", 100))) / 100f;
             JSONObject w = last.get("weather");
             if (w != null && w.optBoolean("on") && w.has("temp")) nightClock.temp = Math.round(w.optDouble("temp")) + "°";
             root.addView(nightClock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -713,7 +717,8 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             root.removeView(nightClock);
             nightClock = null;
         }
-        if (away && !clock) main.postDelayed(deskTick, Math.max(1000, (gone < dimMs ? dimMs : clockMs) - gone + 200));
+        if (preview) main.postDelayed(deskTick, deskPreviewUntil - now + 50);
+        else if (away && !clock) main.postDelayed(deskTick, Math.max(1000, (gone < dimMs ? dimMs : clockMs) - gone + 200));
     }
 
     // ---------------------------------------------------------------- Bildirim Merkezi
@@ -1100,6 +1105,12 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 return;
             case "look":
                 applyLook(m);
+                return;
+            case "deskpreview":
+                // a fresh clock, so a design or size just changed shows
+                if (nightClock != null) { root.removeView(nightClock); nightClock = null; }
+                deskPreviewUntil = android.os.SystemClock.uptimeMillis() + Math.max(1000, Math.min(15000, m.optLong("ms", 6000)));
+                deskCheck();
                 return;
             case "wallpaper":
                 try {
@@ -1500,7 +1511,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         lastTouch = android.os.SystemClock.uptimeMillis();
         if (refreshView != null) { endRefresh(); return true; } // a touch ends the night refresh at once
-        if (nightClock != null || deskDimmed) { deskCheck(); if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && nightClock == null) return true; }
+        if (nightClock != null || deskDimmed) { deskPreviewUntil = 0; deskCheck(); if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && nightClock == null) return true; }
         return super.dispatchTouchEvent(e);
     }
 

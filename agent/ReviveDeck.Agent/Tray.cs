@@ -18,6 +18,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         _image = DrawIcon();
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        WinHello.Ui = _ui;
         var menu = new ContextMenuStrip();
         menu.Items.Add("Ayarları aç", null, (_, _) => OpenSettings());
         menu.Items.Add("Tablet eşleştir", null, (_, _) => OpenSettings("#pair"));

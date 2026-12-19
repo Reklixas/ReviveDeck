@@ -134,6 +134,8 @@ public sealed class LookConfig
     public string DeskFace { get; set; } = "";
     /// <summary>The bold night clock's colours: "red", "blue", "mix", "green", "purple", "pink", "yellow" or "grey".</summary>
     public string DeskColor { get; set; } = "red";
+    /// <summary>The night clock's digit size, 40–100 % of the biggest that fits.</summary>
+    public int DeskSize { get; set; } = 100;
 }
 
 public sealed class DeviceLayout

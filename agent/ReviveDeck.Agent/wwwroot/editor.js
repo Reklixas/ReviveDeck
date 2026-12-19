@@ -578,10 +578,11 @@ function lookSupport(w) {
   if (t === "clock" && o.style === "color") return { bg: false, fg: false, why: "Renkli tasarımın renkleri yukarıdaki Kart rengi ve Yazı rengiyle seçilir." };
   if (t === "clock" && o.style === "ring") return { bg: true, fg: false, why: "Saniye Halkası'nın renkleri yukarıdaki Çizgi rengi ve Rakam rengiyle seçilir." };
   if (t === "clock" && o.style === "lcd") return { bg: false, fg: true, why: "LCD kendi koyu panelini çizer; yazı rengi rakamların rengidir." };
-  if (t === "clock" && o.style === "bold") return { bg: true, fg: false, why: "Rakam renkleri yukarıdaki Rakam renkleri seçimiyle belirlenir." };
+  if (t === "clock" && o.style === "bold") return { bg: false, fg: false, why: "Çerçevesiz tasarım: rakam renkleri yukarıdaki Rakam renkleri seçimiyle belirlenir." };
+  if (t === "clock" && o.style === "dots") return { bg: false, fg: true, why: "Çerçevesiz tasarım: yazı rengi noktaların rengidir." };
   if (t === "clock" && o.style === "flip") return { bg: true, fg: true, why: "Flip'te arka plan kartların, yazı rengi rakamların rengidir." };
   if (t === "calendar" && (o.style === "week" || o.style === "weekdark")) return { bg: false, fg: false, why: "Gün şeridi kendi kartını ve renklerini çizer (Açık ya da Koyu)." };
-  if (t === "calendar" && o.style === "page") return { bg: true, fg: false, why: "Yaprak tasarımı kendi kırmızı ve beyaz renklerini çizer." };
+  if (t === "calendar" && o.style === "page") return { bg: false, fg: false, why: "Yaprak tasarımı çerçevesizdir, kendi kırmızı ve beyaz renklerini çizer." };
   if (t === "keyboard") return { bg: true, fg: true, why: "Tuş yazıları, seçtiğin renk tuşun üstünde okunmuyorsa açık ya da koyu olur." };
   if (["f1", "football", "basketball", "quote"].includes(t)) return { bg: false, fg: true, why: "Bu kart arka planını kendisi çizer." };
   if (t === "media" && o.style === "art") return { bg: false, fg: true, why: "Kapak renkleri seçiliyken arka plan albüm kapağından gelir." };

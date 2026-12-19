@@ -219,7 +219,7 @@ final class Widgets {
                 face.seconds = seconds;
                 face.palette = opt("pal").length() > 0 ? opt("pal") : "red";
                 // flip and lcd draw their own cards / panel: no frame around them (as the designed analog dials)
-                if (style.equals("flip") || style.equals("lcd") || style.equals("color")) {
+                if (style.equals("flip") || style.equals("lcd") || style.equals("color") || style.equals("dots") || style.equals("bold")) {
                     face.card = Ui.parseColor(opt("bg"), 0);
                     face.lcdColor = Ui.parseColor(opt("fg"), 0);
                     setBackgroundDrawable(null);

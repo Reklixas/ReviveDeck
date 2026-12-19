@@ -535,6 +535,41 @@ public sealed class WebServer
         });
 
         // Şifre Yöneticisi: lists carry no passwords; anything that reveals one is a POST (X-RD header, never a plain link)
+        // the Şifreler view's own lock: every /api/vault call but these needs the key from /api/vault/open
+        app.Use(async (ctx, next) =>
+        {
+            var path = ctx.Request.Path.Value ?? "";
+            if (path.StartsWith("/api/vault", StringComparison.OrdinalIgnoreCase)
+                && !path.Equals("/api/vault/open", StringComparison.OrdinalIgnoreCase)
+                && !path.Equals("/api/vault/lockstate", StringComparison.OrdinalIgnoreCase)
+                && !_core.Vault.WebOk(ctx.Request.Headers["X-Vault"].FirstOrDefault()))
+            {
+                ctx.Response.StatusCode = 401;
+                await ctx.Response.WriteAsJsonAsync(new { error = "locked" });
+                return;
+            }
+            await next();
+        });
+        app.MapGet("/api/vault/lockstate", async () =>
+            Results.Json(new { has = _core.Vault.HasPattern(), hello = await WinHello.AvailableAsync() }));
+        app.MapPost("/api/vault/open", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(); } catch { return Results.BadRequest(); }
+            var how = b.TryGetProperty("how", out var hv) ? hv.GetString() : "";
+            if (how == "hello")
+            {
+                var r = await WinHello.VerifyAsync("Revive Deck: Şifreler sayfasını aç");
+                if (r == "ok") return Results.Json(new { key = _core.Vault.WebUnlockTrusted(true) });
+                // no pattern yet and no Windows Hello on this PC: nothing to check against, the page opens
+                if (r == "unavailable" && !_core.Vault.HasPattern()) return Results.Json(new { key = _core.Vault.WebUnlockTrusted(false) });
+                return Results.Json(new { error = r });
+            }
+            var p = b.TryGetProperty("p", out var pv) && pv.ValueKind == JsonValueKind.String ? pv.GetString() ?? "" : "";
+            var (key, err, value) = _core.Vault.WebUnlock(p);
+            return key is not null ? Results.Json(new { key }) : Results.Json(new { error = err, value });
+        });
+        app.MapPost("/api/vault/lock", () => { _core.Vault.WebLock(); return Results.Ok(); });
         app.MapGet("/api/vault", () =>
         {
             try { return Results.Json(new { has = _core.Vault.HasPattern(), autolock = _core.Config.Current.Vault.AutoLock, items = _core.Vault.List() }, Json.Options); }
@@ -556,6 +591,9 @@ public sealed class WebServer
             try { b = await req.ReadFromJsonAsync<JsonElement>(); } catch { return Results.BadRequest(); }
             var p = b.TryGetProperty("p", out var pv) && pv.ValueKind == JsonValueKind.String ? pv.GetString() ?? "" : "";
             if (!VaultService.ValidPattern(p)) return Results.BadRequest(new { error = "pattern" });
+            // replacing a pattern needs the old one, or Windows Hello in the last two minutes ("Deseni Unuttum")
+            var old = b.TryGetProperty("old", out var ov) && ov.ValueKind == JsonValueKind.String ? ov.GetString() ?? "" : "";
+            if (_core.Vault.HasPattern() && !_core.Vault.CheckPattern(old) && !_core.Vault.RecentHello()) return Results.Json(new { error = "old" });
             _core.Vault.SetPattern(p);
             return Results.Ok();
         });
@@ -565,7 +603,6 @@ public sealed class WebServer
             try { b = await req.ReadFromJsonAsync<JsonElement>(); } catch { return Results.BadRequest(); }
             var p = b.TryGetProperty("p", out var pv) && pv.ValueKind == JsonValueKind.String ? pv.GetString() ?? "" : "";
             return Results.Json(new { ok = _core.Vault.CheckPattern(p) });
-            return Results.Ok();
         });
         app.MapPut("/api/vault/options", async (HttpRequest req) =>
         {
@@ -781,6 +818,8 @@ public sealed class WebServer
             return Results.Json(_core.Usage.Overview(), Json.Options);
         });
         app.MapPost("/api/usage/clear", () => { _core.Usage.Clear(); return Results.Ok(); });
+        // the night clock for a few seconds on every tablet (to see a design or size change)
+        app.MapPost("/api/desk/preview", () => { _core.Hub.Broadcast(new { t = "deskpreview", ms = 6000 }); return Results.Ok(); });
         // the weekly summary card, now (to see how it looks)
         app.MapPost("/api/usage/summary", () =>
         {

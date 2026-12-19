@@ -47,6 +47,7 @@ function uiAlert(title, text = "") { return uiConfirm(title, text, { cancel: nul
 async function api(path, opts = {}) {
   const init = { method: opts.method || "GET", headers: {} };
   if (init.method !== "GET") init.headers["X-RD"] = "1";
+  if (path.startsWith("/api/vault") && window.vaultKey) init.headers["X-Vault"] = window.vaultKey;
   if (opts.body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(opts.body); }
   const res = await fetch(path, init);
   if (!res.ok) throw new Error(`${res.status}`);

@@ -37,7 +37,7 @@ public sealed class F1Service
 
     public void Stop() => _cts?.Cancel();
 
-    private bool Wanted() => _config.Current.Pages.Any(p => p.Widgets.Any(w => w.Type == "f1"));
+    private bool Wanted() => _config.Current.AllPages().Any(p => p.Widgets.Any(w => w.Type == "f1"));
 
     private async Task LoopAsync(CancellationToken ct)
     {

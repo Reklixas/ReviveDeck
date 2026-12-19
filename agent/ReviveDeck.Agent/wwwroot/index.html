@@ -211,7 +211,13 @@
 </main>
 
 <main id="viewVault" hidden>
-  <section class="card" id="vault">
+  <section class="card vgate" id="vGate">
+    <h2>Şifreler Kilitli</h2>
+    <p class="muted" id="vGateHint">Açmak için tablet desenini çiz ya da Windows Hello ile doğrula.</p>
+    <canvas id="vGatePad" width="240" height="240"></canvas>
+    <div class="row"><button class="btn accent" id="vGateHello" hidden><span class="vi" data-icon="fingerprint"></span>Windows Hello</button></div>
+  </section>
+  <section class="card" id="vault" hidden>
     <div class="head">
       <h2>Şifre Yöneticisi</h2>
       <span class="muted" id="vCount"></span>
@@ -220,6 +226,7 @@
     <div class="vbar">
       <span id="vPatState" class="muted"></span>
       <button class="btn" id="vPatNew"><span class="vi" data-icon="pattern"></span><span id="vPatLabel">Desen Oluştur</span></button>
+      <button class="btn ghost" id="vLock"><span class="vi" data-icon="lock"></span>Kilitle</button>
       <label class="vauto">Otomatik kilit
         <select id="vAuto"><option value="30">30 sn</option><option value="60">1 dk</option><option value="120">2 dk</option><option value="300">5 dk</option><option value="900">15 dk</option></select>
       </label>
@@ -393,6 +400,8 @@
           <div class="fld"><span>Gece Saati</span><div class="seg" id="dClock"></div></div>
           <div class="fld"><span>Gece Saati Tasarımı</span><div class="seg" id="dFace"></div></div>
           <div class="fld" id="dColorRow"><span>Rakam Renkleri</span><div class="crow" id="dColor"></div></div>
+          <label>Rakam Boyutu <span class="muted" id="dSizeV"></span><input type="range" id="dSize" min="40" max="100" step="5"></label>
+          <div class="row"><button class="btn" type="button" id="dPreview"><span class="vi" data-icon="visibility"></span>Gör</button><span class="muted">Gece saati tablette birkaç saniye açılır.</span></div>
           <label>Kısık Parlaklık <span class="muted" id="dLevelV"></span><input type="range" id="dLevel" min="5" max="80" step="5"></label>
           <label class="check"><input type="checkbox" id="dFull"> Tam ekran uygulama açıkken (film, oyun) boşta sayma</label>
           <label class="check"><input type="checkbox" id="dWelcome"> Dönünce "Sen Yokken" özeti göster</label>

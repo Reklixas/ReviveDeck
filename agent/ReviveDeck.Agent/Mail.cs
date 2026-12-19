@@ -226,16 +226,25 @@ public sealed class MailService
         }
         var hits = new SortedSet<long>();
         List<Recent>? recent = null;
+        // Gmail files promotions, social and updates under the inbox too: only its Primary tab counts here
+        var gmail = host.Equals("imap.gmail.com", StringComparison.OrdinalIgnoreCase);
+        const string Primary = " X-GM-RAW \"category:primary\"";
         if (unread > 0)
         {
             var sel = await imap.CommandAsync("EXAMINE INBOX"); // read-only: nothing is marked as read
-            if (sel.Ok && list)
+            List<long>? unseen = null;
+            if (sel.Ok && (list || gmail))
+            {
+                var all = await imap.CommandAsync("UID SEARCH UNSEEN" + (gmail ? Primary : ""));
+                unseen = all.Lines.Where(l => l.StartsWith("* SEARCH", StringComparison.OrdinalIgnoreCase))
+                    .SelectMany(l => l[8..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    .Select(n => long.TryParse(n, out var u) ? u : -1).Where(u => u > 0).ToList();
+                if (gmail && all.Ok) unread = unseen.Count;
+            }
+            if (unseen is not null && list)
             {
                 // the five newest unread: only their From and Subject lines and arrival time (PEEK: stays unread)
-                var all = await imap.CommandAsync("UID SEARCH UNSEEN");
-                var uids = all.Lines.Where(l => l.StartsWith("* SEARCH", StringComparison.OrdinalIgnoreCase))
-                    .SelectMany(l => l[8..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                    .Select(n => long.TryParse(n, out var u) ? u : -1).Where(u => u > 0).OrderByDescending(u => u).Take(5).ToList();
+                var uids = unseen.OrderByDescending(u => u).Take(5).ToList();
                 recent = [];
                 foreach (var uid in uids)
                 {
@@ -250,7 +259,7 @@ public sealed class MailService
             if (sel.Ok)
                 foreach (var addr in important.Where(x => x.Contains('@')).Take(30))
                 {
-                    var r = await imap.CommandAsync($"UID SEARCH UNSEEN FROM {Imap.Quote(addr)}");
+                    var r = await imap.CommandAsync($"UID SEARCH UNSEEN FROM {Imap.Quote(addr)}" + (gmail ? Primary : ""));
                     foreach (var l in r.Lines.Where(l => l.StartsWith("* SEARCH", StringComparison.OrdinalIgnoreCase)))
                         foreach (var n in l[8..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
                             if (long.TryParse(n, out var uid)) hits.Add(uid);
