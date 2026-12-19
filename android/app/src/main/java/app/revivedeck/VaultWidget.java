@@ -232,7 +232,7 @@ final class VaultWidget extends Widgets.Widget {
             c.drawText("Şifreler", is + Ui.dp(8), Ui.dp(18), p);
             lockBtn.setEmpty(); bShow.setEmpty();
 
-            if (!has) { center(c, w, h, "Desen Belirlenmedi", "PC: Şifreler › Desen Belirle"); return; }
+            if (!has) { center(c, w, h, "Desen Belirlenmedi", "PC: Şifreler › Desen Oluştur"); return; }
             if (!open) { drawPad(c, w, h, accent); return; }
 
             // header: the lock button and the time left before it locks itself

@@ -559,6 +559,14 @@ public sealed class WebServer
             _core.Vault.SetPattern(p);
             return Results.Ok();
         });
+        app.MapPost("/api/vault/pattern/check", async (HttpRequest req) =>
+        {
+            JsonElement b;
+            try { b = await req.ReadFromJsonAsync<JsonElement>(); } catch { return Results.BadRequest(); }
+            var p = b.TryGetProperty("p", out var pv) && pv.ValueKind == JsonValueKind.String ? pv.GetString() ?? "" : "";
+            return Results.Json(new { ok = _core.Vault.CheckPattern(p) });
+            return Results.Ok();
+        });
         app.MapPut("/api/vault/options", async (HttpRequest req) =>
         {
             JsonElement b;

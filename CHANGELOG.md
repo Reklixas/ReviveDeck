@@ -2,6 +2,20 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.48] - 2026-12-19
+
+### Changed
+- **Şifreler page**: the list spans the whole page; the pattern pad left the page and opens in a popup from
+  "Desen Oluştur". Texts show in full; what does not fit first gets a little smaller, then shortens with "…".
+
+### Added
+- **Deseni Değiştir**: draw the current pattern, then the new one twice; "Deseni Unuttum" sets a new one after a
+  warning. New endpoint `/api/vault/pattern/check`.
+
+### Fixed
+- Long URLs no longer push the rows past the card's right edge; the "CSV İçe Aktar" button keeps its icon and text
+  on one line.
+
 ## [0.9.47] - 2026-12-19
 
 ### Fixed

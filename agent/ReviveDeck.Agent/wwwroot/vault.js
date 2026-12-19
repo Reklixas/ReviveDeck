@@ -1,15 +1,15 @@
 // Şifre Yöneticisi (Şifreler view): entries, CSV import/export and the tablet's unlock pattern.
 (() => {
-  let vault = { items: [], has: false }, editId = "", patMode = false, patFirst = "";
+  let vault = { items: [], has: false }, editId = "", patFirst = "";
 
   async function vaultLoad() {
     try { vault = await api("/api/vault"); } catch { return; }
     if (vault.error) { $("vPatState").textContent = "Kasa açılamadı: " + vault.error; return; }
     $("vAuto").value = String(vault.autolock);
     $("vCount").textContent = vault.items.length ? vault.items.length + " kayıt" : "";
-    if (!patMode) $("vPatState").textContent = vault.has ? "Tablet deseni belirlendi." : "Tablette açmak için önce bir desen belirle.";
+    $("vPatState").textContent = vault.has ? "Tablet deseni belirlendi." : "Tablette açmak için önce bir desen oluştur.";
+    $("vPatLabel").textContent = vault.has ? "Deseni Değiştir" : "Desen Oluştur";
     vaultRows();
-    drawPad([]);
   }
 
   function vaultRows() {
@@ -27,6 +27,11 @@
         </div>
       </div>`).join("") || `<p class="muted">${vault.items.length ? "Aramaya uyan kayıt yok." : "Henüz kayıt yok. Yukarıdan ekle ya da tarayıcının CSV dosyasını içe aktar."}</p>`;
     $("vList").querySelectorAll(".vi[data-icon]").forEach((el) => (el.innerHTML = iconSvg(el.dataset.icon, 18)));
+    // text that does not fit first gets a little smaller (down to 10 px), only then shortens with "…"
+    $("vList").querySelectorAll(".t b, .t span, .u").forEach((el) => {
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth + 1 && size > 10) { size -= 0.5; el.style.fontSize = size + "px"; }
+    });
   }
 
   $("vSearch").oninput = vaultRows;
@@ -99,16 +104,28 @@
 
   $("vAuto").onchange = () => api("/api/vault/options", { method: "PUT", body: { autolock: +$("vAuto").value } }).then(() => toast("Kaydedildi"));
 
-  // ---- the unlock pattern: 3 × 3 dots, drawn twice to set
+  // ---- the unlock pattern: 3 × 3 dots in a popup. New: drawn twice. Change: the current one first, then the new
+  // one twice. "Deseni Unuttum" (change only) sets a new one without the old, after a warning.
   const pad = $("vPad"), ctx = pad.getContext("2d");
   const dot = (i) => ({ x: 40 + (i % 3) * 80, y: 40 + Math.floor(i / 3) * 80 });
-  let path = [], drawing = false, pointer = null;
+  let path = [], drawing = false, pointer = null, step = ""; // step: "old", "new", "again"
+
+  function hint(t) { $("vModalHint").textContent = t; }
+  function openPad(change) {
+    step = change ? "old" : "new";
+    patFirst = "";
+    $("vModalTitle").textContent = change ? "Deseni Değiştir" : "Desen Oluştur";
+    $("vPatForgot").hidden = !change;
+    hint(change ? "Önce şu anki deseni çiz." : "Yeni deseni çiz (en az 4 nokta).");
+    $("vModal").hidden = false;
+    drawPad([]);
+  }
+  function closePad() { $("vModal").hidden = true; step = ""; patFirst = ""; drawing = false; }
 
   function drawPad(seq, at) {
     const css = getComputedStyle(document.body);
     const accent = css.getPropertyValue("--accent").trim() || "#3dffa8", line = css.getPropertyValue("--line").trim() || "#444";
     ctx.clearRect(0, 0, 240, 240);
-    ctx.globalAlpha = patMode ? 1 : 0.45;
     if (seq.length) {
       ctx.strokeStyle = accent; ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = "round";
       ctx.beginPath();
@@ -121,7 +138,6 @@
       ctx.fillStyle = seq.includes(i) ? accent : line;
       ctx.beginPath(); ctx.arc(d.x, d.y, seq.includes(i) ? 12 : 9, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.globalAlpha = 1;
   }
 
   // Same rules as the tablet's pad (VaultWidget): the whole stroke is sampled so a fast move cannot skip a dot,
@@ -144,24 +160,36 @@
     }
     pointer = { x, y };
   }
-  pad.onpointerdown = (ev) => { if (!patMode) return; drawing = true; path = []; pad.setPointerCapture(ev.pointerId); hit(ev); drawPad(path, pointer); };
+  const clearSoon = () => setTimeout(() => drawPad([]), 400);
+  pad.onpointerdown = (ev) => { if (!step) return; drawing = true; path = []; pad.setPointerCapture(ev.pointerId); hit(ev); drawPad(path, pointer); };
   pad.onpointermove = (ev) => { if (!drawing) return; hit(ev); drawPad(path, pointer); };
   pad.onpointerup = async () => {
     if (!drawing) return;
     drawing = false;
     drawPad(path);
     const seq = path.join(",");
-    if (path.length < 4) { $("vPatState").textContent = "En az 4 nokta birleştir. Tekrar çiz."; return; }
-    if (!patFirst) { patFirst = seq; $("vPatState").textContent = "Aynı deseni bir kez daha çiz."; setTimeout(() => drawPad([]), 400); return; }
-    if (seq !== patFirst) { patFirst = ""; $("vPatState").textContent = "Desenler aynı değil. Baştan çiz."; setTimeout(() => drawPad([]), 400); return; }
+    if (path.length < 4) { hint("En az 4 nokta birleştir. Tekrar çiz."); clearSoon(); return; }
+    if (step === "old") {
+      let ok = false;
+      try { ok = (await api("/api/vault/pattern/check", { method: "POST", body: { p: seq } })).ok; } catch { }
+      if (!ok) { hint("Şu anki desen bu değil. Tekrar çiz."); clearSoon(); return; }
+      step = "new"; hint("Doğru. Şimdi yeni deseni çiz (en az 4 nokta)."); clearSoon(); return;
+    }
+    if (step === "new") { patFirst = seq; step = "again"; hint("Aynı deseni bir kez daha çiz."); clearSoon(); return; }
+    if (seq !== patFirst) { patFirst = ""; step = "new"; hint("Desenler aynı değil. Yeni deseni baştan çiz."); clearSoon(); return; }
     try { await api("/api/vault/pattern", { method: "POST", body: { p: seq } }); } catch { toast("Desen kaydedilemedi"); return; }
-    patMode = false; patFirst = "";
-    $("vPatCancel").hidden = true;
+    closePad();
     toast("Desen kaydedildi. Açık tabletler kilitlendi.");
     vaultLoad();
   };
-  $("vPatNew").onclick = () => { patMode = true; patFirst = ""; $("vPatCancel").hidden = false; $("vPatState").textContent = "Deseni çiz (en az 4 nokta)."; drawPad([]); };
-  $("vPatCancel").onclick = () => { patMode = false; patFirst = ""; $("vPatCancel").hidden = true; vaultLoad(); };
+  $("vPatNew").onclick = () => openPad(vault.has);
+  $("vPatCancel").onclick = closePad;
+  $("vPatForgot").onclick = () => {
+    if (!confirm("Eski desen sorulmadan yeni bir desen belirlenecek. Açık tabletler kilitlenir. Devam edilsin mi?")) return;
+    step = "new"; patFirst = ""; $("vPatForgot").hidden = true; hint("Yeni deseni çiz (en az 4 nokta)."); drawPad([]);
+  };
+  $("vModal").onclick = (e) => { if (e.target === $("vModal")) closePad(); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("vModal").hidden) closePad(); });
 
   document.querySelector('.vtab[data-view="vault"]').addEventListener("click", vaultLoad);
   if (!$("viewVault").hidden) vaultLoad();

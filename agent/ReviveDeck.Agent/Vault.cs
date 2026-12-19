@@ -138,6 +138,17 @@ public sealed class VaultService
     public void Lock(string device) { lock (_gate) _unlocked.Remove(device); }
 
     /// <summary>null when it opened, else "wrong" (with tries left) or "wait" (seconds).</summary>
+    /// <summary>The settings page's "Deseni Değiştir": the current pattern drawn again before a new one is set.</summary>
+    public bool CheckPattern(string pattern)
+    {
+        lock (_gate)
+        {
+            var d = Load();
+            if (d.Hash is null || d.Salt is null || !ValidPattern(pattern)) return false;
+            return CryptographicOperations.FixedTimeEquals(Hash(pattern, Convert.FromBase64String(d.Salt)), Convert.FromBase64String(d.Hash));
+        }
+    }
+
     public (string? Err, int Value) Unlock(string device, string pattern)
     {
         lock (_gate)
