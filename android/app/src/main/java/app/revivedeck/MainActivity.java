@@ -684,6 +684,8 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     private boolean deskDimmed;
     private Desk.NightClock nightClock;
     private long deskPreviewUntil;
+    /** The settings page is taking screenshots: no dimming, no night clock (unless asked for one). */
+    private boolean shotMode;
     private Desk.Welcome welcomeView;
 
     private final Runnable deskTick = new Runnable() {
@@ -698,7 +700,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         main.removeCallbacks(deskTick);
         JSONObject d = look == null ? null : look.optJSONObject("desk");
         boolean on = d != null && d.optBoolean("on") && pageView != null && client != null && client.state() == DeckClient.ONLINE;
-        boolean away = on && !"present".equals(deskState);
+        boolean away = on && !shotMode && !"present".equals(deskState); // screenshots: never away
         long now = android.os.SystemClock.uptimeMillis(), from = Math.max(deskAwayAt, lastTouch), gone = now - from;
         long dimMs = Math.max(1, d == null ? 2 : d.optInt("dim", 2)) * 60_000L, clockMs = Math.max(1, d == null ? 5 : d.optInt("clock", 5)) * 60_000L;
         // "Gör" on the settings page: the night clock for a few seconds, whatever the desk state
@@ -1175,6 +1177,11 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 return;
             case "look":
                 applyLook(m);
+                return;
+            case "shotmode":
+                shotMode = m.optBoolean("on");
+                deskPreviewUntil = 0;
+                deskCheck();
                 return;
             case "gopage":
                 // the settings page's screenshot run: open a page

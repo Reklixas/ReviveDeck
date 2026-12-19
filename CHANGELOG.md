@@ -2,6 +2,12 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.53] - 2026-12-19
+
+### Changed
+- **Screenshots**: during a screenshot run the tablet neither dims nor shows the night clock (new `shotmode` message),
+  except on a page that asks for the night clock.
+
 ## [0.9.52] - 2026-12-19
 
 ### Added

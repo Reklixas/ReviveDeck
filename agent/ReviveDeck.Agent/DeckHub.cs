@@ -602,6 +602,7 @@ public sealed class DeckHub
             ["portrait"] = null,
             ["icons"] = System.Text.Json.Nodes.JsonNode.Parse(Json.Bytes(icons)),
         };
+        c.Enqueue(Json.Bytes(new { t = "shotmode", on = true }));
         lock (c) { c.Enqueue(System.Text.Encoding.UTF8.GetBytes(msg.ToJsonString())); c.ShortcutsKey = null; }
         await Task.Delay(1500);
         for (var i = 0; i < pages.Count; i++)
@@ -613,6 +614,7 @@ public sealed class DeckHub
             await Task.Delay(2500);
         }
         // back to the real layout and look
+        c.Enqueue(Json.Bytes(new { t = "shotmode", on = false }));
         lock (c) c.Enqueue(LayoutBytes(c, real));
         SendLookTo(c, CancellationToken.None);
     }
