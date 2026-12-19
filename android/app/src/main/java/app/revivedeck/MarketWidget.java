@@ -220,10 +220,10 @@ final class MarketWidget extends Widgets.Widget {
                 p.setTextSize(Ui.dp(13));
                 p.setColor(up(pfChg));
                 c.drawText(pct(pfChg), pad + tw + Ui.dp(10), y - p.ascent() + Ui.dp(10), p);
-                y += Ui.dp(38);
+                y += Ui.dp(48); // room under the total before the line, so the line never touches the digits
                 pfBottom = y;
                 p.setColor(Ui.alpha(muted, 0.25f));
-                c.drawRect(pad, y - Ui.dp(6), w - pad, y - Ui.dp(5), p);
+                c.drawRect(pad, y - Ui.dp(7), w - pad, y - Ui.dp(6), p);
                 y += Ui.dp(4);
             }
 

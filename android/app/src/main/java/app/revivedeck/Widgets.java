@@ -206,7 +206,7 @@ final class Widgets {
             hours = opt("hours"); // "", "24" or "12"
             String style = opt("style");
             // styles removed in 0.9.46 (standby, stack, dash, neon, pill) show the plain face
-            if (!java.util.Arrays.asList("", "flip", "lcd", "duo", "ring", "color").contains(style)) style = "";
+            if (!java.util.Arrays.asList("", "flip", "lcd", "duo", "ring", "color").contains(style) && !style.equals("dots") && !style.equals("bold")) style = "";
             {
                 // every face is drawn to fill the card ("" is the plain one: alignment and date apply)
                 face = new Faces.Digital(c(), style);
@@ -217,6 +217,7 @@ final class Widgets {
                 face.showDate = showDate;
                 face.ink = ink;
                 face.seconds = seconds;
+                face.palette = opt("pal").length() > 0 ? opt("pal") : "red";
                 // flip and lcd draw their own cards / panel: no frame around them (as the designed analog dials)
                 if (style.equals("flip") || style.equals("lcd") || style.equals("color")) {
                     face.card = Ui.parseColor(opt("bg"), 0);

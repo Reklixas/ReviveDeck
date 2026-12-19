@@ -227,10 +227,12 @@ final class MoreWidgets {
                     lastY = e.getY();
                     if (!moved && Math.abs(e.getX() - downX) < slop && Math.abs(e.getY() - downY) < slop) return true;
                     moved = true;
-                    float speed = (float) Math.sqrt(dx * dx + dy * dy) / Ui.density;
-                    float gain = 1.6f + Math.min(2.4f, speed * 0.12f); // slow = precise, fast = far
-                    sendX += dx / Ui.density * gain * speed;
-                    sendY += dy / Ui.density * gain * speed;
+                    // the cursor moves the finger's distance times the chosen speed (Fare hızı), with only a light
+                    // boost for quick flicks; a local "speed" here used to hide the setting and square the motion
+                    float v = (float) Math.sqrt(dx * dx + dy * dy) / Ui.density;
+                    float gain = 2f * speed * (1f + Math.min(0.5f, v * 0.02f));
+                    sendX += dx / Ui.density * gain;
+                    sendY += dy / Ui.density * gain;
                     queue();
                     return true;
                 case MotionEvent.ACTION_POINTER_UP:

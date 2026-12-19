@@ -77,6 +77,9 @@ final class MailWidget extends Widgets.Widget {
 
         private boolean small() { return cw < 2 || ch < 2; }
 
+        /** Wide and tall enough for the newest unread mails under the accounts (and the card asks for them). */
+        private boolean roomy() { return cw >= 3 && ch >= 3 && !"0".equals(opt("list")); }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
             String id = null;
@@ -151,7 +154,28 @@ final class MailWidget extends Widgets.Widget {
 
             float top = Ui.dp(30), gap = Ui.dp(6);
             int n = rows.size();
-            float rh = Math.min(Ui.dp(52), (h - top - gap * (n - 1)) / n);
+            // the newest unread mails of every account, newest first (up to 5), when the card is big enough
+            List<JSONObject> recent = new ArrayList<JSONObject>();
+            if (roomy())
+                for (JSONObject row : rows) {
+                    JSONArray ra = row.optJSONArray("recent");
+                    for (int i = 0; ra != null && i < ra.length(); i++) {
+                        JSONObject m = ra.optJSONObject(i);
+                        if (m != null) { try { m.put("_c", row.optString("color")); } catch (Exception ignored) { } recent.add(m); }
+                    }
+                }
+            java.util.Collections.sort(recent, new java.util.Comparator<JSONObject>() {
+                @Override public int compare(JSONObject a, JSONObject b) { return Long.compare(b.optLong("at"), a.optLong("at")); }
+            });
+            while (recent.size() > 5) recent.remove(recent.size() - 1);
+            float listH = 0, itemH = Ui.dp(44);
+            if (!recent.isEmpty()) {
+                float room = h - top - n * (Ui.dp(36) + gap) - Ui.dp(24);
+                int fit = (int) Math.max(0, Math.min(recent.size(), room / itemH));
+                while (recent.size() > fit) recent.remove(recent.size() - 1);
+                if (!recent.isEmpty()) listH = Ui.dp(24) + recent.size() * itemH;
+            }
+            float rh = Math.min(listH > 0 ? Ui.dp(36) : Ui.dp(52), (h - top - listH - gap * (n - 1)) / n);
             hits.clear();
             for (int i = 0; i < n; i++) {
                 JSONObject row = rows.get(i);
@@ -198,6 +222,53 @@ final class MailWidget extends Widgets.Widget {
                     c.drawText(Ui.fit(p, sub, nameRight - tx), tx, cy + Ui.dp(14), p);
                 }
             }
+            if (recent.isEmpty()) return;
+            // "Son Okunmamışlar": sender in bold, the subject under it, the account's colour as a dot
+            float y = top + n * (rh + gap) + Ui.dp(4);
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setTypeface(Ui.bold);
+            p.setTextSize(Ui.dp(11));
+            p.setColor(muted);
+            c.drawText("SON OKUNMAMIŞLAR", 0, y + Ui.dp(12), p);
+            y += Ui.dp(24);
+            for (JSONObject m : recent) {
+                p.setColor(Ui.alpha(ink, 0.08f));
+                c.drawRect(0, y, w, y + Math.max(1, Ui.dp(1) / 2f), p);
+                p.setColor(color(m.optString("_c")));
+                c.drawCircle(Ui.dp(5), y + itemH / 2, Ui.dp(3.5f), p);
+                float tx = Ui.dp(16);
+                p.setTypeface(Ui.bold);
+                p.setTextSize(Ui.dp(13));
+                p.setColor(ink);
+                String time = ago(m.optLong("at"));
+                p.setTextAlign(Paint.Align.RIGHT);
+                p.setTypeface(Ui.regular);
+                p.setTextSize(Ui.dp(11));
+                p.setColor(muted);
+                c.drawText(time, w, y + Ui.dp(19), p);
+                float tw = p.measureText(time) + Ui.dp(8);
+                p.setTextAlign(Paint.Align.LEFT);
+                p.setTypeface(Ui.bold);
+                p.setTextSize(Ui.dp(13));
+                p.setColor(ink);
+                c.drawText(Ui.fit(p, m.optString("f"), w - tx - tw), tx, y + Ui.dp(19), p);
+                p.setTypeface(Ui.regular);
+                p.setTextSize(Ui.dp(12));
+                p.setColor(muted);
+                c.drawText(Ui.fit(p, m.optString("s"), w - tx), tx, y + Ui.dp(36), p);
+                y += itemH;
+            }
+        }
+
+        /** "14:05" today, "Dün", or "12 Ara". */
+        private String ago(long at) {
+            if (at <= 0) return "";
+            java.util.Calendar now = java.util.Calendar.getInstance(), d = java.util.Calendar.getInstance();
+            d.setTimeInMillis(at * 1000);
+            int days = now.get(java.util.Calendar.YEAR) * 400 + now.get(java.util.Calendar.DAY_OF_YEAR) - d.get(java.util.Calendar.YEAR) * 400 - d.get(java.util.Calendar.DAY_OF_YEAR);
+            if (days <= 0) return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(d.getTime());
+            if (days == 1) return "Dün";
+            return new java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(d.getTime());
         }
 
         private void center(Canvas c, float w, float h, String title, String sub) {

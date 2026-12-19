@@ -568,6 +568,12 @@ final class Ui {
     /** A corner radius, or 0 with flat cards. */
     static float corner(float px) { return flat() ? 0 : px; }
 
+    /** Every widget card's corner, dp: the same for all (the forecast and media cards set the measure). */
+    static final float WIDGET_RADIUS_DP = 8;
+
+    /** A widget-sized card's corner in px (0 for flat cards); for faces and cards a widget draws itself. */
+    static float widgetCorner() { return corner(dp(WIDGET_RADIUS_DP)); }
+
     /**
      * Drawn in software: rounded clipping (clipPath) then works on every old tablet's GPU driver, so cards that paint
      * their own background (weather sky, sports pitch) get round corners like the others.
@@ -700,7 +706,7 @@ final class Ui {
                 g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {(a << 24) | base, ((a / 3) << 24) | base});
                 g.setStroke(Math.max(1, dp(1)), skin != null ? skin.glassEdge : 0x30FFFFFF);
             }
-            g.setCornerRadius(corner(dp(Math.max(radiusDp, 18))));
+            g.setCornerRadius(corner(dp(radiusDp)));
             return g;
         }
         return card(custom != 0 ? custom : PANEL, radiusDp, custom == 0);

@@ -57,8 +57,9 @@ const SIZES3 = [["s", "Küçük"], ["", "Normal"], ["l", "Büyük"]];
 const WOPTS = {
 
   clock: [
-    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Sade"], ["flip", "Flip"], ["lcd", "LCD"], ["duo", "İkili"], ["ring", "Saniye Halkası"], ["color", "Renkli"]], wrap: true,
-      help: "Sade: saat ve altında tarih; konum yalnız burada geçerli. Flip: iki yuvarlak kart, ortadan şeffaf bir boşlukla bölünür, değişince düşer; köşelerde küçük tarih ve gün, saniye açıksa sağ altta saniye (kart rengi: Görünüm → arka plan, rakam rengi: yazı rengi). LCD: yedi parçalı dijital saat, altında haftanın günleri (renk: Görünüm → yazı rengi). İkili: kalın saat, ince renkli dakika. Saniye Halkası: saatin çevresinde 60 çizgi, her saniye bir çizgi yanar. Renkli: tek renk kart, üstte tarih, altta büyük saat, arkada soluk ÖÖ/ÖS ya da gün." },
+    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Sade"], ["flip", "Flip"], ["lcd", "LCD"], ["duo", "İkili"], ["ring", "Saniye Halkası"], ["color", "Renkli"], ["dots", "Nokta Matris"], ["bold", "Renkli Rakamlar"]], wrap: true,
+      help: "Sade: saat ve altında tarih; konum yalnız burada geçerli. Flip: yuvarlak kartlar ortadan şeffaf bir boşlukla bölünür, değişince yaprak düşer; saniye açıksa saniye de aynı büyüklükte üçüncü kart olur ve her saniye düşer; köşelerde küçük tarih ve gün (kart rengi: Görünüm → arka plan, rakam rengi: yazı rengi). LCD: yedi parçalı dijital saat, altında haftanın günleri (renk: Görünüm → yazı rengi). İkili: kalın saat, ince renkli dakika. Saniye Halkası: saatin çevresinde 60 çizgi, her saniye bir çizgi yanar. Renkli: tek renk kart, üstte tarih, altta büyük saat, arkada soluk ÖÖ/ÖS ya da gün. Nokta Matris: kare noktalardan rakamlar, sönük noktalar hafifçe görünür; 12 saatte üstte ÖÖ/ÖS (renk: Görünüm → yazı rengi). Renkli Rakamlar: gece saatindeki gibi iç içe geçen büyük renkli rakamlar." },
+    { key: "pal", label: "Rakam renkleri", type: "seg", choices: [["red", "Kırmızı"], ["blue", "Mavi"], ["mix", "Mavi-Turuncu"], ["green", "Yeşil"], ["purple", "Mor"], ["pink", "Pembe"], ["yellow", "Sarı"], ["grey", "Gri"]], def: "red", wrap: true, when: (o) => o.style === "bold" },
     { key: "align", label: "Konum", type: "seg", choices: [["left", "Sol"], ["center", "Orta"], ["right", "Sağ"]], def: "left", when: (o) => !o.style },
     { key: "c1", label: "Çizgi rengi", type: "color", colors: ["#FFFFFF", "#3DFFA8", "#00D1FF", "#FFB020", "#FF5D6C", "#C792EA", "#FF7AB6"], when: (o) => o.style === "ring" },
     { key: "c2", label: "Rakam rengi", type: "color", colors: ["#FFFFFF", "#111111", "#3DFFA8", "#00D1FF", "#FFB020", "#FF5D6C"], when: (o) => o.style === "ring" },
@@ -121,16 +122,16 @@ const WOPTS = {
     { key: "tile", label: "Kapak boyutu", type: "seg", choices: SIZES3 },
     { key: "show", label: "Hangi oyunlar?", type: "seg", choices: [["", "Hepsi"], ["steam", "Sadece Steam"]] },
   ],
-  touchpad: [{ key: "speed", label: "İmleç hassasiyeti", type: "range", min: 0.3, max: 3, step: 0.1, def: 1, fmt: (n) => "×" + n.toFixed(1).replace(".", ","),
-    help: "Sola: yavaş ve hassas, sağa: hızlı. ×1,0 varsayılan." }],
+  touchpad: [{ key: "speed", label: "Fare hızı", type: "range", min: 0.3, max: 4, step: 0.1, def: 1, fmt: (n) => "×" + n.toFixed(1).replace(".", ","),
+    help: "İmlecin PC ekranında ne kadar hızlı gittiği: parmağın kaydığı yol bu sayıyla çarpılır. Sola: yavaş, sağa: hızlı. ×1,0 varsayılan." }],
   countdown: [
     { key: "label", label: "Ne için?", type: "text", placeholder: "ör. Tatil" },
     { key: "labelSize", label: "Yazı boyutu", type: "range", min: 10, max: 32, step: 1, def: 16, fmt: (v) => v + " px", help: "\"Ne için?\" yazısının boyutu." },
     { key: "at", label: "Tarih ve saat", type: "datetime-local" },
   ],
   calendar: [
-    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Ay"], ["week", "Hafta Şeridi"], ["page", "Yaprak"]],
-      help: "Ay: ayın tamamı, bugün renkli kutuda; oklarla ya da widget'ın sol/sağ yarısına dokunarak ay değişir. Hafta Şeridi: bu haftanın günleri tek sırada (geniş ve alçak widget'a koy). Yaprak: duvar takvimi yaprağı, üstte ay, ortada büyük gün." },
+    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Ay"], ["week", "Gün Şeridi Açık"], ["weekdark", "Gün Şeridi Koyu"], ["page", "Yaprak"]],
+      help: "Ay: ayın tamamı, bugün renkli kutuda; oklarla ya da widget'ın sol/sağ yarısına dokunarak ay değişir. Gün Şeridi: bugün ortada, önceki üç ve sonraki dört gün tek sırada; hafta sonu kırmızı (geniş ve alçak widget'a koy). Açık: beyaz kart, mor bugün; Koyu: lacivert kart. Yaprak: duvar takvimi yaprağı, üstte ay, ortada büyük gün." },
   ],
   pomodoro: [
     { key: "focus", label: "Odak (dakika)", type: "number", placeholder: "25" },
@@ -139,6 +140,7 @@ const WOPTS = {
   worldclock: [{ key: "zones", label: "Saat dilimleri (virgülle)", type: "text", placeholder: "Europe/London, America/New_York, Asia/Tokyo" }],
   mail: [
     { key: "accounts", label: "Görünen hesaplar (adlarıyla, virgülle)", type: "text", placeholder: "Boş: hepsi", help: "Hesaplar Ayarlar › Posta'da eklenir. Örnek: Kişisel, İş" },
+    { key: "list", label: "Son okunmamışları göster", type: "check", def: true, help: "Widget en az 3×3 iken en yeni 5 okunmamış mailin göndericisi ve konusu görünür (sığdığı kadar); küçükken yalnız hesaplar ve okunmamış sayısı. PC sadece gönderen ve konu satırını okur; içerik asla indirilmez, mailler okunmamış kalır." },
     { key: "sender", label: "Önemli göndericinin adını göster", type: "check", def: false, help: "Kapalıyken yalnız yıldız çıkar; açıkken PC sadece o mesajın gönderen satırını okur (konu ve içerik asla okunmaz)." },
   ],
   notify: [
@@ -149,8 +151,8 @@ const WOPTS = {
     { key: "goals", label: "Hedef durumları", type: "check", def: true },
   ],
   market: [
-    { key: "assets", label: "Varlıklar (sırasıyla, virgülle)", type: "text", placeholder: "USD, EUR, GRAM, BTC, ETH, SOL, BNB, XRP",
-      help: "Boş bırakılırsa: Dolar, Euro, Gram Altın, BTC, ETH, SOL, BNB, XRP. Döviz: USD, EUR, GBP, CHF, JPY, SAR… · Altın: GRAM, CEYREK, YARIM, TAM, ATA, CUMHURIYET, RESAT, GREMSE, BESLI, AYAR22, AYAR14, ONS (dolar) · Gümüş: GUMUS · Kripto: BTC, ETH, SOL, BNB, XRP, DOGE, ADA… ya da CoinGecko adı. Tablette Altın, Döviz, Gümüş, Kripto sırasıyla gruplanır. Yazdığın sırayla görünür. Altın fiyatları ons ve kurdan hesaplanır, yaklaşıktır (kuyumcu fiyatı değil)." },
+    { key: "assets", label: "Varlıklar", type: "assets",
+      help: "Listeden seç, Ekle'ye bas; en fazla 12. Seçmezsen: Dolar, Euro, Gram Altın, BTC, ETH, SOL, BNB, XRP. Tablette Altın, Döviz, Gümüş, Kripto sırasıyla gruplanır. Altın fiyatları ons ve kurdan hesaplanır, yaklaşıktır (kuyumcu fiyatı değil)." },
     { key: "view", label: "Görünüm", type: "seg", choices: [["", "Otomatik"], ["one", "Tek varlık büyük"], ["list", "Liste"]],
       help: "Otomatik: 1×1 ve 2×1'de ilk varlık büyük, daha büyükte liste. Tek görünümde dokununca sıradaki varlığa geçer; listede dokununca değişim ve grafik arasında geçer." },
     { key: "portfolio", label: "Portföy toplamını göster", type: "check", def: true },
@@ -524,6 +526,12 @@ function optVal(w, o) {
   return v === undefined || v === "" ? (o.def !== undefined ? o.def : "") : v;
 }
 
+/** Every asset the market card can show (code, name, category), from the PC; loaded once. */
+let assetCatalog = [];
+async function loadAssetCatalog() {
+  try { assetCatalog = (await api("/api/market/catalog")).assets || []; } catch { assetCatalog = []; }
+}
+
 function optField(w, o) {
   if (o.when && !o.when(w.opt || {})) return "";
   const v = optVal(w, o);
@@ -540,6 +548,17 @@ function optField(w, o) {
   if (o.type === "range") {
     const n = v === "" ? o.def : +v;
     return `<label>${esc(o.label)} <span class="muted" data-rv="${o.key}">${esc(o.fmt(n))}</span><input data-opt="${o.key}" type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${n}">${help}</label>`;
+  }
+  if (o.type === "assets") {
+    // the chosen assets as removable chips, and one drop-down with every asset the PC knows, grouped
+    const chosen = String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const name = (c) => (assetCatalog.find((a) => a.code === c) || { name: c }).name;
+    const groups = [["gold", "Altın"], ["fx", "Döviz"], ["silver", "Gümüş"], ["crypto", "Kripto"]];
+    const opts = groups.map(([k, n]) => `<optgroup label="${n}">` + assetCatalog.filter((a) => a.cat === k && !chosen.includes(a.code))
+      .map((a) => `<option value="${esc(a.code)}">${esc(a.name)} (${esc(a.code)})</option>`).join("") + "</optgroup>").join("");
+    return `<div class="fld"><span>${esc(o.label)}</span><div class="chips">${chosen.map((c, i) =>
+      `<button type="button" class="chip" data-asset-del="${i}" title="Kaldır">${esc(name(c))} ✕</button>`).join("") || '<span class="muted">Varsayılan liste</span>'}</div>
+      <div class="row"><select id="edAssetPick" style="flex:1">${opts}</select><button type="button" class="btn" id="edAssetAdd" ${chosen.length >= 12 ? "disabled" : ""}>Ekle</button></div>${help}</div>`;
   }
   if (o.type === "number")
     return `<label>${esc(o.label)}<input data-opt="${o.key}" type="number" ${o.min != null ? `min="${o.min}"` : ""} value="${esc(v)}" placeholder="${esc(o.placeholder || "")}">${help}</label>`;
@@ -559,7 +578,9 @@ function lookSupport(w) {
   if (t === "clock" && o.style === "color") return { bg: false, fg: false, why: "Renkli tasarımın renkleri yukarıdaki Kart rengi ve Yazı rengiyle seçilir." };
   if (t === "clock" && o.style === "ring") return { bg: true, fg: false, why: "Saniye Halkası'nın renkleri yukarıdaki Çizgi rengi ve Rakam rengiyle seçilir." };
   if (t === "clock" && o.style === "lcd") return { bg: false, fg: true, why: "LCD kendi koyu panelini çizer; yazı rengi rakamların rengidir." };
+  if (t === "clock" && o.style === "bold") return { bg: true, fg: false, why: "Rakam renkleri yukarıdaki Rakam renkleri seçimiyle belirlenir." };
   if (t === "clock" && o.style === "flip") return { bg: true, fg: true, why: "Flip'te arka plan kartların, yazı rengi rakamların rengidir." };
+  if (t === "calendar" && (o.style === "week" || o.style === "weekdark")) return { bg: false, fg: false, why: "Gün şeridi kendi kartını ve renklerini çizer (Açık ya da Koyu)." };
   if (t === "calendar" && o.style === "page") return { bg: true, fg: false, why: "Yaprak tasarımı kendi kırmızı ve beyaz renklerini çizer." };
   if (t === "keyboard") return { bg: true, fg: true, why: "Tuş yazıları, seçtiğin renk tuşun üstünde okunmuyorsa açık ya da koyu olur." };
   if (["f1", "football", "basketball", "quote"].includes(t)) return { bg: false, fg: true, why: "Bu kart arka planını kendisi çizer." };
@@ -692,6 +713,13 @@ function edInspector() {
     edSave();
     edDraw();
   };
+  if (w.type === "market") {
+    const cur = () => String((w.opt || {}).assets || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const add = $("edAssetAdd");
+    if (add) add.onclick = () => { const v = $("edAssetPick").value; if (!v) return; set("assets", [...cur(), v].join(",")); edInspector(); };
+    box.querySelectorAll("[data-asset-del]").forEach((b) => (b.onclick = () => { const l = cur(); l.splice(+b.dataset.assetDel, 1); set("assets", l.join(",")); edInspector(); }));
+    if (!assetCatalog.length) loadAssetCatalog().then(() => { if (assetCatalog.length) edInspector(); });
+  }
   if (w.type === "football" || w.type === "basketball") footballPickers(w, set);
   if (w.type === "quote") quoteRows(w, set);
   const sel = $("edShortcut");

@@ -585,3 +585,7 @@ p.ok { display: flex; align-items: center; gap: 6px; }
 /* two equal columns under full-width blocks (Kullanım: Günlük Hedefler | Haftalık Özet) */
 .sgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 760px) { .sgrid.two { grid-template-columns: 1fr; } }
+/* market card: chosen assets as removable chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips .chip { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 99px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.chips .chip:hover { border-color: var(--danger, #e74c3c); }

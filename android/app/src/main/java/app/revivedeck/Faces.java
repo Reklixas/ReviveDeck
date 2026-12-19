@@ -55,6 +55,8 @@ final class Faces {
         final String style;
         boolean h24 = true, seconds;
         String temp = "";
+        /** The "bold" face's colours (the night clock's palettes). */
+        String palette = "red";
         int ink = Ui.TEXT;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
@@ -77,6 +79,8 @@ final class Faces {
             else if ("duo".equals(style)) duo(c, w, ht, hh, mm, t);
             else if ("ring".equals(style)) secondsRing(c, w, ht, hh, mm, t);
             else if ("color".equals(style)) colour(c, w, ht, hh, mm, t);
+            else if ("dots".equals(style)) dots(c, w, ht, t);
+            else if ("bold".equals(style)) Desk.bold(c, w, ht, 0, Ui.dp(10), t, "", palette, h24);
             else plain(c, w, ht, hh, mm, t);
         }
 
@@ -250,18 +254,20 @@ final class Faces {
         // the flip animation: per card, what was shown and when it changed
         private final String[] shown = new String[3], before = new String[3];
         private final long[] changed = new long[3];
-        private static final long FLIP_MS = 520;
+        private static final long FLIP_MS = 420;
 
         private void flip(Canvas c, float w, float h, String hh, String mm, Calendar t) {
-            float gap = Math.max(Ui.dp(8), w * 0.035f);
-            float cw = (w - gap) / 2, ch = Math.min(h, cw * 1.05f), top = (h - ch) / 2;
+            // with seconds: three equal cards (hours, minutes, seconds); the seconds card flips every second too
+            int n = seconds ? 3 : 2;
+            float gap = Math.max(Ui.dp(8), w * (n == 3 ? 0.028f : 0.035f));
+            float cw = (w - gap * (n - 1)) / n, ch = Math.min(h, cw * 1.05f), top = (h - ch) / 2;
             // the card: the colour chosen in the widget's settings, else dark cards in dark mode and white ones in light
             int base = card != 0 ? card | 0xFF000000 : Ui.light ? 0xFFFFFFFF : Ui.grey(0xFF1C1D21);
             int digits = ink != Ui.TEXT ? ink : Ui.lum(base) > 0.6f ? Ui.mix(Ui.accent, 0xFF000000, 0.08f) : Ui.mix(Ui.accent, 0xFFFFFFFF, 0.55f);
-            String[] parts = {hh, mm};
+            String[] parts = {hh, mm, String.format(Locale.US, "%02d", t.get(Calendar.SECOND))};
             long now = android.os.SystemClock.uptimeMillis();
             boolean moving = false;
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < n; i++) {
                 if (shown[i] == null) shown[i] = parts[i];
                 if (!parts[i].equals(shown[i])) { before[i] = shown[i]; shown[i] = parts[i]; changed[i] = now; }
                 float k = before[i] == null ? 1f : Math.min(1f, (now - changed[i]) / (float) FLIP_MS);
@@ -279,8 +285,8 @@ final class Faces {
             if (!h24) c.drawText(t.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM", in, by, s);
             s.setTextAlign(Paint.Align.RIGHT);
             if (showDate) c.drawText(cap(day("EEEE")), w - in, ty, s);
-            if (seconds) c.drawText(String.format(Locale.US, "%02d", t.get(Calendar.SECOND)), w - in, by, s);
-            if (moving) postInvalidateDelayed(16);
+            // ~30 frames a second while a card falls: smooth enough, and light on old tablets
+            if (moving) postInvalidateDelayed(33);
         }
 
         /**
@@ -289,7 +295,7 @@ final class Faces {
          * thin see-through gap: the background shows through, no drawn line.
          */
         private void flipCard(Canvas c, float left, float top, float cw, float ch, String old, String now, float k, int base, int digits) {
-            float rad = Math.min(cw, ch) * 0.14f;
+            float rad = Ui.dp(Ui.WIDGET_RADIUS_DP); // the same corner as every widget card
             int topCol = Ui.mix(base, Ui.lum(base) > 0.6f ? 0xFF000000 : 0xFFFFFFFF, 0.03f);
             p.setStyle(Paint.Style.FILL);
             p.setTextSize(fit(p, "00", cw * 0.86f, ch * 0.80f));
@@ -327,6 +333,79 @@ final class Faces {
             c.restore();
         }
 
+        // ---- dots: a dot-matrix clock, 5 × 7 square dots per digit, the unlit dots faintly visible
+
+        /** 5 × 7 glyphs, one row per entry, bit 4 = the left column. */
+        private static final int[][] MATRIX = {
+                {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, // 0
+                {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}, // 1
+                {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}, // 2
+                {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}, // 3
+                {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, // 4
+                {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}, // 5
+                {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, // 6
+                {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}, // 7
+                {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}, // 8
+                {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}, // 9
+        };
+        private static final int[] GLYPH_A = {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11};
+        private static final int[] GLYPH_P = {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10};
+        private static final int[] GLYPH_M = {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11};
+
+        /** One 5 × 7 glyph with its top-left at x, y; {@code u} is the pitch of a dot. */
+        private void glyph(Canvas c, int[] rows, float x, float y, float u, int on, int off, boolean glowOn) {
+            float d = u * 0.78f, rr = d * 0.22f;
+            for (int row = 0; row < 7; row++)
+                for (int col = 0; col < 5; col++) {
+                    boolean lit = (rows[row] >> (4 - col) & 1) == 1;
+                    float l = x + col * u, t = y + row * u;
+                    if (lit && glowOn) { // a soft halo: one bigger, faint square behind the dot (no blur, cheap)
+                        p.setColor(Ui.alpha(on, 0.16f));
+                        r.set(l - d * 0.18f, t - d * 0.18f, l + d * 1.18f, t + d * 1.18f);
+                        c.drawRoundRect(r, rr * 1.6f, rr * 1.6f, p);
+                    }
+                    p.setColor(lit ? on : off);
+                    r.set(l, t, l + d, t + d);
+                    c.drawRoundRect(r, rr, rr, p);
+                }
+        }
+
+        private void dots(Canvas c, float w, float h, Calendar t) {
+            int hr = t.get(h24 ? Calendar.HOUR_OF_DAY : Calendar.HOUR);
+            if (!h24 && hr == 0) hr = 12;
+            int mn = t.get(Calendar.MINUTE);
+            int[] ds = {hr / 10, hr % 10, mn / 10, mn % 10};
+            // width in dot pitches: 4 digits of 5, a gap of 1 between digits, 3 around the colon; height: 7 (+ AM/PM)
+            float cols = 4 * 5 + 2 * 1 + 2 * 3 + 1, rowsH = 7 + (h24 ? 0 : 5.5f);
+            float u = Math.min(w * 0.9f / cols, h * 0.82f / rowsH);
+            float x0 = (w - cols * u) / 2, y0 = (h - rowsH * u) / 2 + (h24 ? 0 : 5.5f * u);
+            int on = ink != Ui.TEXT ? ink : Ui.light ? 0xFF1A1C21 : 0xFFF4F4F4;
+            int off = Ui.alpha(on, Ui.light ? 0.07f : 0.09f);
+            p.setStyle(Paint.Style.FILL);
+            float x = x0;
+            for (int i = 0; i < 4; i++) {
+                glyph(c, MATRIX[ds[i]], x, y0, u, on, off, !Ui.light);
+                x += 6 * u;
+                if (i == 1) {
+                    // the colon: two dots in the middle of a 3-dot gap
+                    float cx = x + u * 0.5f, d = u * 0.78f, rr = d * 0.22f;
+                    p.setColor(on);
+                    r.set(cx, y0 + 1.6f * u, cx + d, y0 + 1.6f * u + d);
+                    c.drawRoundRect(r, rr, rr, p);
+                    r.set(cx, y0 + 4.6f * u, cx + d, y0 + 4.6f * u + d);
+                    c.drawRoundRect(r, rr, rr, p);
+                    x += 3 * u;
+                }
+            }
+            if (!h24) {
+                // AM / PM in small dots above the hours
+                float su = u * 0.55f;
+                boolean am = t.get(Calendar.AM_PM) == Calendar.AM;
+                glyph(c, am ? GLYPH_A : GLYPH_P, x0, y0 - 5.5f * u, su, on, Ui.alpha(on, 0.05f), false);
+                glyph(c, GLYPH_M, x0 + 6 * su, y0 - 5.5f * u, su, on, Ui.alpha(on, 0.05f), false);
+            }
+        }
+
         // ---- lcd: a seven-segment bedside clock with the unlit segments faintly visible
 
         private static final int[] SEGS = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F}; // gfedcba
@@ -342,7 +421,7 @@ final class Faces {
             p.setStyle(Paint.Style.FILL);
             p.setShader(new android.graphics.RadialGradient(w / 2, h * 0.45f, Math.max(w, h) * 0.7f,
                     Ui.mix(0xFF000000, col, 0.16f), Ui.mix(0xFF000000, col, 0.03f), android.graphics.Shader.TileMode.CLAMP));
-            c.drawRoundRect(r, Ui.corner(Ui.dp(18)), Ui.corner(Ui.dp(18)), p);
+            c.drawRoundRect(r, Ui.widgetCorner(), Ui.widgetCorner(), p);
             p.setShader(null);
 
             int hour = t.get(h24 ? Calendar.HOUR_OF_DAY : Calendar.HOUR);
@@ -538,7 +617,7 @@ final class Faces {
             r.set(0, 0, w, h);
             p.setStyle(Paint.Style.FILL);
             p.setColor(bg);
-            c.drawRoundRect(r, Ui.corner(Math.min(Ui.dp(26), m * 0.2f)), Ui.corner(Math.min(Ui.dp(26), m * 0.2f)), p);
+            c.drawRoundRect(r, Ui.widgetCorner(), Ui.widgetCorner(), p);
             // behind: AM/PM (12-hour) or the short day name, as tall as the card allows, very faint
             String big = !h24 ? (t.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM") : cap(day("EEE")).replace(".", "");
             p.setTypeface(Ui.bold);
@@ -636,7 +715,7 @@ final class Faces {
             r.set(0, 0, w, h);
             p.setStyle(Paint.Style.FILL);
             p.setColor(col);
-            float k = Ui.corner(Math.min(w, h) * 0.16f);
+            float k = Ui.widgetCorner();
             c.drawRoundRect(r, k, k, p);
         }
 
@@ -645,7 +724,7 @@ final class Faces {
             r.set(cx - rr, cy - rr, cx + rr, cy + rr);
             p.setStyle(Paint.Style.FILL);
             p.setColor(face());
-            c.drawRoundRect(r, Ui.corner(rr * 0.36f), Ui.corner(rr * 0.36f), p);
+            c.drawRoundRect(r, Ui.widgetCorner(), Ui.widgetCorner(), p);
             for (int i = 0; i < 60; i++) {
                 double a = Math.PI * 2 * i / 60;
                 // distance from the centre to the square's edge in this direction
@@ -692,7 +771,7 @@ final class Faces {
             p.setStyle(Paint.Style.FILL);
             p.setColor(Ui.light ? face() : 0xFF000000);
             r.set(0, 0, w, h);
-            c.drawRoundRect(r, Ui.corner(Ui.dp(14)), Ui.corner(Ui.dp(14)), p);
+            c.drawRoundRect(r, Ui.widgetCorner(), Ui.widgetCorner(), p);
             float inset = Ui.dp(10);
             for (int i = 0; i < 60; i++) {
                 double a = Math.PI * 2 * i / 60;
@@ -842,7 +921,7 @@ final class Faces {
         private void duotone(Canvas c, float w, float h, float cx, float cy, float rr) {
             card(c, w, h, Ui.light ? 0xFFF8CDBF : 0xFFE9907C);
             p.setColor(Ui.light ? 0xFFC3CDF2 : 0xFF1E2A6E);
-            float k = Ui.corner(Math.min(w, h) * 0.16f);
+            float k = Ui.widgetCorner();
             r.set(0, 0, w * 0.52f, h * 0.36f);
             c.drawRoundRect(r, k, k, p);
             c.drawRect(k, 0, w * 0.52f, h * 0.36f, p);
@@ -884,7 +963,7 @@ final class Faces {
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFFFFFFFF);
             p.setShader(new LinearGradient(0, 0, 0, h, Ui.light ? 0xFFEEF0F3 : 0xFF45494D, Ui.light ? 0xFFD3D8DE : 0xFF1C1E21, Shader.TileMode.CLAMP));
-            float k = Ui.corner(Math.min(w, h) * 0.16f);
+            float k = Ui.widgetCorner();
             c.drawRoundRect(r, k, k, p);
             p.setShader(null);
             for (int i = 0; i < 48; i++) line(c, cx, cy, i / 48.0, rr * 0.12f, rr * 0.7f, Math.max(1, rr * 0.006f), Ui.alpha(fg(), 0.12f));

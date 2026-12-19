@@ -131,7 +131,8 @@ final class WorkPanel extends ViewGroup {
             int h = View.MeasureSpec.getSize(hs);
             p.setTypeface(Ui.bold);
             p.setTextSize(h * 0.42f);
-            setMeasuredDimension(Math.round(h * 1.05f + p.measureText(LABEL) + h * 0.45f), h);
+            // the space after the label matches the space before the icon's visible edge (about 0.3 × the height)
+            setMeasuredDimension(Math.round(h * 0.95f + p.measureText(LABEL) + h * 0.30f), h);
         }
 
         @Override protected void onDraw(Canvas c) {

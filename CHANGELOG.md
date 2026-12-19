@@ -2,6 +2,33 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.47] - 2026-12-19
+
+### Fixed
+- **Delay (ms) jumps on every settings-page edit**: the tablet rebuilt every widget on the page for each change.
+  Now only new or changed widgets are made; unchanged ones stay and only move if needed, and the shortcut icons are
+  not decoded again unless the shortcut list changed. Analog style changes and world clock resizing are instant.
+- **Touchpad speed setting had no effect**: a local variable hid it, and the cursor moved by the square of the
+  finger's speed. Now the finger's distance times the chosen "Fare hızı" (×0,3–×4,0), with a light boost for flicks.
+
+### Added
+- **Clock**: "Nokta Matris" (5×7 dot-matrix digits, unlit dots faint, AM/PM above) and "Renkli Rakamlar"
+  (the night clock's overlapping coloured digits, eight palettes).
+- **Mail**: on a 3×3 or bigger card, the five newest unread mails (sender, subject, time) under the accounts; the PC
+  reads only the From and Subject lines with PEEK, so they stay unread. Can be turned off per card.
+- **Market**: assets are chosen from a grouped drop-down (gold, currencies, silver, crypto) and shown as removable
+  chips, instead of a typed list.
+
+### Changed
+- **Flip clock**: with seconds on, the seconds are a third card as big as hours and minutes, and flip every second
+  (about 30 frames a second while a card falls).
+- **Calendar**: "Gün Şeridi Açık" and "Gün Şeridi Koyu" match the date-picker look: eight days around today on their
+  own card, weekend in red, today in a purple (light) or navy (dark) tile, later days faded.
+- **Corners**: every widget-sized card and face (analog dials except the round ones, flip, LCD, colour, calendar,
+  glass cards) uses the same 8 dp corner as the forecast and media cards.
+- **Çalışma Modu** label: the space after the text matches the space before the icon.
+- **Market card**: more room between the portfolio total and the line under it.
+
 ## [0.9.46] - 2026-12-19
 
 ### Added

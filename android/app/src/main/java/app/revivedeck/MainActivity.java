@@ -1001,27 +1001,74 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         }).start();
     }
 
-    /** Builds only the visible page (old tablets have little memory), then fills it from the last messages. */
-    private void buildPage() {
+    /** Each widget on the page and its spec without the position: an unchanged widget is kept on a layout update. */
+    private final java.util.Map<Widgets.Widget, String> widgetKeys = new java.util.HashMap<>();
+
+    private static String specKey(JSONObject spec) {
+        try {
+            JSONObject k = new JSONObject(spec.toString());
+            k.remove("x");
+            k.remove("y");
+            return k.toString();
+        } catch (Exception e) { return spec.toString(); }
+    }
+
+    private void buildPage() { buildPage(false); }
+
+    /**
+     * Builds only the visible page (old tablets have little memory), then fills it from the last messages. With
+     * {@code keep} (an edit from the settings page) widgets whose settings and size did not change stay as they are and
+     * only move if needed; only new or changed ones are made and filled. Rebuilding every widget on each edit froze
+     * old tablets for a moment, which showed as a jump in the delay (ms).
+     */
+    private void buildPage(boolean keep) {
         if (pageView == null) return;
-        pageView.removeAllViews();
+        java.util.Map<String, java.util.List<Widgets.Widget>> old = new java.util.HashMap<>();
+        if (keep && pageView.cols == cols && pageView.rows == rows)
+            for (Widgets.Widget w : widgets) {
+                String k = widgetKeys.get(w);
+                if (k == null || w.getParent() != pageView) continue; // a rebuilt dashboard has a new page view
+                java.util.List<Widgets.Widget> l = old.get(k);
+                if (l == null) old.put(k, l = new java.util.ArrayList<>());
+                l.add(w);
+            }
+        java.util.List<Widgets.Widget> before = new java.util.ArrayList<>(widgets);
         widgets.clear();
+        widgetKeys.clear();
         pageView.cols = cols;
         pageView.rows = rows;
-        if (pages.length() == 0) return;
         if (page >= pages.length()) page = 0;
-        JSONObject p = pages.optJSONObject(page);
+        JSONObject p = pages.length() == 0 ? null : pages.optJSONObject(page);
         JSONArray list = p == null ? null : p.optJSONArray("widgets");
+        java.util.List<Widgets.Widget> fresh = new java.util.ArrayList<>();
+        java.util.Set<Widgets.Widget> kept = new java.util.HashSet<>();
+        java.util.List<Object[]> placed = new java.util.ArrayList<>();
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject spec = list.optJSONObject(i);
             if (spec == null) continue;
-            Widgets.Widget w = Widgets.create(this, spec);
-            pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
+            String key = specKey(spec);
+            java.util.List<Widgets.Widget> same = old.get(key);
+            Widgets.Widget w = same != null && !same.isEmpty() ? same.remove(0) : null;
+            if (w == null) { w = Widgets.create(this, spec); fresh.add(w); } else kept.add(w);
+            placed.add(new Object[] {w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1))});
             widgets.add(w);
+            widgetKeys.put(w, key);
         }
+        for (Widgets.Widget w : before) if (!kept.contains(w) && w.getParent() == pageView) pageView.removeView(w);
+        for (Object[] o : placed) {
+            Widgets.Widget w = (Widgets.Widget) o[0];
+            Ui.PageView.Cell cell = (Ui.PageView.Cell) o[1];
+            if (kept.contains(w)) {
+                Ui.PageView.Cell now = (Ui.PageView.Cell) w.getLayoutParams();
+                if (now == null || now.x != cell.x || now.y != cell.y) w.setLayoutParams(cell);
+            } else pageView.addView(w, cell);
+        }
+        // kept widgets get the new layout message only (it carries the shortcut list); new ones every last message
+        JSONObject lay = last.get("layout");
+        if (lay != null && shortcutsChanged) for (Widgets.Widget w : kept) w.update("layout", lay);
         for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist", "mail", "agents"}) {
             JSONObject m = last.get(type);
-            if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
+            if (m != null) for (Widgets.Widget w : fresh) w.update(type, m);
         }
         workShow(last.get("workmode")); // the panel comes back over a rebuilt page
     }
@@ -1123,8 +1170,12 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                     while (names.hasNext()) { String name = names.next(); Icons.put(name, icons.optString(name)); }
                 }
                 last.put("layout", m);
-                applyPages(m);
-                break;
+                JSONArray sc = m.optJSONArray("shortcuts");
+                String scKey = sc == null ? "" : sc.toString();
+                shortcutsChanged = !scKey.equals(shortcutsKey);
+                shortcutsKey = scKey;
+                if (!applyPages(m) && shortcutsChanged) for (Widgets.Widget w : widgets) w.update("layout", m);
+                return; // the widgets got what they need; replaying "layout" to all would redraw every shortcut icon
             case "presence":
                 deskState = m.optString("state", "present");
                 deskAwayAt = android.os.SystemClock.uptimeMillis() - m.optLong("ago");
@@ -1176,10 +1227,15 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     }
 
     /** New pages or grid from the PC: rebuild; a change to the shortcut list alone only refreshes the widgets. */
-    private void applyPages(JSONObject m) {
-        if (!selectLayout(m)) return;
+    /** The shortcut list as last received, and whether the last layout message changed it. */
+    private String shortcutsKey = "";
+    private boolean shortcutsChanged = true;
+
+    private boolean applyPages(JSONObject m) {
+        if (!selectLayout(m)) return false;
         drawTabs();
-        buildPage();
+        buildPage(true);
+        return true;
     }
 
     /**

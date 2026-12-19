@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -28,6 +29,8 @@ public sealed class MailService
         public int Unread;
         public int Important;
         public string? From;
+        /// <summary>The newest unread mails (up to 5): sender, subject and arrival time; only when a card shows them.</summary>
+        public List<Recent>? Recent;
         public string? Error;
         public long At;
     }
@@ -92,6 +95,10 @@ public sealed class MailService
     private bool Wanted() =>
         _core.Config.Current.Mail.Accounts.Count > 0 && _core.Config.Current.AllPages().SelectMany(p => p.Widgets).Any(w => w.Type == "mail");
 
+    /// <summary>A mail card lists the newest unread mails (its "Son okunmamışlar" setting, on by default).</summary>
+    private bool WantList() =>
+        _core.Config.Current.AllPages().SelectMany(p => p.Widgets).Any(w => w.Type == "mail" && w.Opt.GetValueOrDefault("list") != "0");
+
     private bool WantNames() =>
         _core.Config.Current.AllPages().SelectMany(p => p.Widgets).Any(w => w.Type == "mail" && w.Opt.GetValueOrDefault("sender") == "1");
 
@@ -126,8 +133,8 @@ public sealed class MailService
                 {
                     try
                     {
-                        var r = await CheckAsync(a, pass, cfg.Important, names, ct);
-                        st.Unread = r.Unread; st.Important = r.Important; st.From = r.From;
+                        var r = await CheckAsync(a, pass, cfg.Important, names, WantList(), ct);
+                        st.Unread = r.Unread; st.Important = r.Important; st.From = r.From; st.Recent = r.Recent;
                     }
                     catch (Exception ex) { st.Error = Explain(ex, a.Kind); Log.Warn($"mail: {a.Name}: {ex.Message}"); }
                 }
@@ -163,7 +170,8 @@ public sealed class MailService
                 accounts = cfg.Accounts.Select(a =>
                 {
                     _state.TryGetValue(a.Id, out var s);
-                    return new { id = a.Id, name = a.Name, color = a.Color, unread = s?.Unread ?? 0, star = s?.Important ?? 0, from = names ? s?.From : null, err = s?.Error, wait = s is null };
+                    return new { id = a.Id, name = a.Name, color = a.Color, unread = s?.Unread ?? 0, star = s?.Important ?? 0, from = names ? s?.From : null, err = s?.Error, wait = s is null,
+                        recent = s?.Recent?.Select(x => new { f = x.From, s = x.Subject, at = x.At }) };
                 }),
                 icons = IconSet.Pick(["mail", "star"]),
             };
@@ -189,9 +197,10 @@ public sealed class MailService
 
     public sealed class ImapAuthException(string m) : Exception(m);
 
-    public record Result(int Unread, int Important, string? From);
+    public record Recent(string From, string Subject, long At);
+    public record Result(int Unread, int Important, string? From, List<Recent>? Recent);
 
-    public static async Task<Result> CheckAsync(MailAccount a, string password, IEnumerable<string> important, bool names, CancellationToken ct)
+    public static async Task<Result> CheckAsync(MailAccount a, string password, IEnumerable<string> important, bool names, bool list, CancellationToken ct)
     {
         var (host, port) = Presets.TryGetValue(a.Kind, out var p) ? (p.Host, p.Port) : (a.Host, a.Port is > 0 and < 65536 ? a.Port : 993);
         if (string.IsNullOrWhiteSpace(host)) throw new InvalidOperationException("no server");
@@ -216,9 +225,28 @@ public sealed class MailService
             if (m.Success) unread = int.Parse(m.Groups[1].Value);
         }
         var hits = new SortedSet<long>();
+        List<Recent>? recent = null;
         if (unread > 0)
         {
             var sel = await imap.CommandAsync("EXAMINE INBOX"); // read-only: nothing is marked as read
+            if (sel.Ok && list)
+            {
+                // the five newest unread: only their From and Subject lines and arrival time (PEEK: stays unread)
+                var all = await imap.CommandAsync("UID SEARCH UNSEEN");
+                var uids = all.Lines.Where(l => l.StartsWith("* SEARCH", StringComparison.OrdinalIgnoreCase))
+                    .SelectMany(l => l[8..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    .Select(n => long.TryParse(n, out var u) ? u : -1).Where(u => u > 0).OrderByDescending(u => u).Take(5).ToList();
+                recent = [];
+                foreach (var uid in uids)
+                {
+                    var r = await imap.CommandAsync($"UID FETCH {uid} (INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])");
+                    var head = string.Join("\n", r.Literals);
+                    var at = 0L;
+                    var dm = r.Lines.Select(l => Regex.Match(l, "INTERNALDATE \"([^\"]+)\"")).FirstOrDefault(m => m.Success);
+                    if (dm is not null && InternalDate(dm.Groups[1].Value) is { } d) at = d.ToUnixTimeSeconds();
+                    recent.Add(new Recent(SenderName(head) ?? "", Subject(head), at));
+                }
+            }
             if (sel.Ok)
                 foreach (var addr in important.Where(x => x.Contains('@')).Take(30))
                 {
@@ -235,7 +263,24 @@ public sealed class MailService
             from = SenderName(string.Join("\n", r.Literals));
         }
         try { await imap.CommandAsync("LOGOUT"); } catch { }
-        return new Result(unread, hits.Count, from);
+        return new Result(unread, hits.Count, from, recent);
+    }
+
+    /// <summary>IMAP's INTERNALDATE ("17-Jul-1996 02:44:25 -0700").</summary>
+    public static DateTimeOffset? InternalDate(string v)
+    {
+        var t = Regex.Replace(v.Trim(), @"([+-]\d\d)(\d\d)$", "$1:$2");
+        return DateTimeOffset.TryParseExact(t, "d-MMM-yyyy HH:mm:ss zzz", CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var d) ? d : null;
+    }
+
+    /// <summary>The Subject line, decoded and unfolded, at most 120 characters.</summary>
+    public static string Subject(string header)
+    {
+        var line = Regex.Replace(header, @"\r?\n[ \t]+", " ");
+        var m = Regex.Match(line, @"^Subject:\s*(.*)$", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        var v = m.Success ? Decode(m.Groups[1].Value.Trim()).Trim() : "";
+        if (v.Length == 0) v = "(Konu yok)";
+        return v.Length > 120 ? v[..120] : v;
     }
 
     /// <summary>"Ayşe Yılmaz" from a From line ("=?UTF-8?B?...?= &lt;a@b.c&gt;" included); the address when there is no name.</summary>
@@ -250,7 +295,7 @@ public sealed class MailService
         return name.Length > 60 ? name[..60] : name;
     }
 
-    private static string Decode(string s) => Regex.Replace(s, @"=\?([^?]+)\?([bBqQ])\?([^?]*)\?=\s*", m =>
+    private static string Decode(string s) => Regex.Replace(s, @"=\?([^?]+)\?([bBqQ])\?([^?]*)\?=(?:\s+(?==\?))?", m => // space only between two encoded words is dropped
     {
         try
         {
@@ -338,6 +383,8 @@ public sealed class MailService
         Debug.Assert(SenderName("From: \"Ayşe Y\" <a@b.c>\r\n") == "Ayşe Y");
         Debug.Assert(SenderName("From: =?UTF-8?B?QXnFn2U=?= <a@b.c>") == "Ayşe");
         Debug.Assert(SenderName("From: <x@y.z>") == "x@y.z");
+        Debug.Assert(Subject("From: a\r\nSubject: =?UTF-8?B?QXnFn2U=?= hi\r\n") == "Ayşe hi");
+        Debug.Assert(InternalDate(" 7-Jul-1996 02:44:25 -0700")?.ToUnixTimeSeconds() == 836732665);
         Debug.Assert(Imap.Quote("a\"b\\c") == "\"a\\\"b\\\\c\"");
     }
 }

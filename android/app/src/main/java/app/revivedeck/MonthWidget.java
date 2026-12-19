@@ -38,6 +38,7 @@ final class MonthWidget extends Widgets.Widget {
     MonthWidget(Widgets.Host h, JSONObject s) {
         super(h, s);
         style = opt("style");
+        if (style.startsWith("week")) { setBackgroundDrawable(null); setPadding(0, 0, 0, 0); } // the strip is its own card
         grid = new Grid();
         addView(grid, fill());
     }
@@ -106,38 +107,53 @@ final class MonthWidget extends Widgets.Widget {
             p.setStyle(Paint.Style.FILL);
         }
 
-        /** This week, Monday first, in one row: weekday over the date, today in an accent tile, the weekend in red. */
-        private void week(Canvas c, float w, float h, Calendar today) {
-            int accent = Ui.hue();
+        /**
+         * A date strip as in a date picker: eight days in one row (three before today, four after) on its own card,
+         * short day names in capitals over the dates, Saturday and Sunday in red, today in a filled tile, the days
+         * after tomorrow faded. "week" is the white card with a purple tile, "weekdark" the navy card with a lighter
+         * navy tile.
+         */
+        private void week(Canvas c, float w, float h, Calendar today, boolean dark) {
+            int cardCol = dark ? 0xFF0F1729 : 0xFFFFFFFF;
+            int tile = dark ? 0xFF1E293B : 0xFF5B3FA3;
+            int text = dark ? 0xFFF1F5F9 : 0xFF111827;
+            int faded = dark ? 0xFF94A3B8 : 0xFFCBD0DA;
+            int red = 0xFFEF4444;
+            r.set(0, 0, w, h);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(cardCol);
+            c.drawRoundRect(r, Ui.widgetCorner(), Ui.widgetCorner(), p);
             Calendar d = (Calendar) today.clone();
-            d.add(Calendar.DAY_OF_MONTH, -((today.get(Calendar.DAY_OF_WEEK) + 5) % 7));
-            float colW = w / 7f;
-            float label = Math.min(Math.min(colW * 0.26f, h * 0.18f), Ui.dp(14));
-            float num = Math.min(Math.min(colW * 0.42f, h * 0.32f), Ui.dp(30));
-            float gap = Math.max(Ui.dp(4), h * 0.06f), block = label + gap + num;
+            d.add(Calendar.DAY_OF_MONTH, -3);
+            float pad = Math.min(Ui.dp(14), w * 0.03f);
+            float colW = (w - pad * 2) / 8f;
+            float label = Math.min(Math.min(colW * 0.24f, h * 0.17f), Ui.dp(13));
+            float num = Math.min(Math.min(colW * 0.36f, h * 0.30f), Ui.dp(26));
+            float gap = Math.max(Ui.dp(4), h * 0.07f), block = label + gap + num;
             float top = (h - block) / 2;
-            int weekend = Ui.light ? 0xFFD93A3A : 0xFFFF6B6B;
-            for (int i = 0; i < 7; i++) {
-                float cx = colW * (i + 0.5f);
-                boolean isToday = d.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) && d.get(Calendar.YEAR) == today.get(Calendar.YEAR);
+            java.util.Locale loc = java.util.Locale.getDefault();
+            for (int i = 0; i < 8; i++) {
+                float cx = pad + colW * (i + 0.5f);
+                int dow = d.get(Calendar.DAY_OF_WEEK);
+                boolean weekend = dow == Calendar.SATURDAY || dow == Calendar.SUNDAY;
+                boolean isToday = i == 3;
                 if (isToday) {
-                    float tw = Math.min(colW * 0.9f, block * 1.25f), th = Math.min(h * 0.92f, block + Ui.dp(22));
+                    float tw = Math.min(colW * 0.92f, block * 1.3f), th = Math.min(h * 0.86f, block + Ui.dp(20));
                     r.set(cx - tw / 2, (h - th) / 2, cx + tw / 2, (h + th) / 2);
-                    p.setColor(accent);
-                    float rr = Ui.corner(Ui.dp(10));
-                    c.drawRoundRect(r, rr, rr, p);
+                    p.setColor(tile);
+                    float tr = Ui.corner(Math.min(Ui.dp(10), tw * 0.22f));
+                    c.drawRoundRect(r, tr, tr, p);
                 }
-                boolean past = !isToday && d.before(today);
-                int fg = isToday ? onAccent(accent) : i >= 5 ? weekend : ink;
-                if (past && !isToday) fg = Ui.alpha(fg, 0.38f);
+                boolean later = i >= 5; // after tomorrow
+                int fg = isToday ? 0xFFFFFFFF : weekend ? red : later ? faded : text;
+                if (isToday && dark) fg = 0xFFE2E8F0;
                 p.setTextAlign(Paint.Align.CENTER);
                 p.setTypeface(Ui.bold);
                 p.setTextSize(label);
-                p.setColor(isToday ? fg : i >= 5 ? Ui.alpha(weekend, past ? 0.38f : 1f) : Ui.alpha(ink, past ? 0.30f : 0.75f));
-                String name = DAYS[i].toUpperCase(java.util.Locale.getDefault());
-                c.drawText(Ui.fit(p, name, colW * 0.92f), cx, top + label * 0.85f, p);
-                p.setTextSize(num);
                 p.setColor(fg);
+                String name = DAYS[(dow + 5) % 7].replace(".", "").toUpperCase(loc);
+                c.drawText(Ui.fit(p, name, colW * 0.9f), cx, top + label * 0.85f, p);
+                p.setTextSize(num);
                 c.drawText(String.valueOf(d.get(Calendar.DAY_OF_MONTH)), cx, top + label + gap + num * 0.82f, p);
                 d.add(Calendar.DAY_OF_MONTH, 1);
             }
@@ -146,7 +162,7 @@ final class MonthWidget extends Widgets.Widget {
         /** A wall-calendar leaf: the month on a red band, the day large and thin under it, the weekday small. */
         private void page(Canvas c, float w, float h, Calendar today) {
             float s = Math.min(w, h), left = (w - s) / 2, top = (h - s) / 2;
-            float rr = Ui.flat() ? 0 : s * 0.2f;
+            float rr = Ui.widgetCorner();
             r.set(left, top, left + s, top + s);
             p.setColor(Ui.light ? 0xFFF7F7F7 : 0xFFF2F2F2);
             c.drawRoundRect(r, rr, rr, p);
@@ -178,7 +194,7 @@ final class MonthWidget extends Widgets.Widget {
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
             Calendar today = Calendar.getInstance();
-            if ("week".equals(style)) { drawnDay = today.get(Calendar.DAY_OF_YEAR); week(c, w, h, today); return; }
+            if (style.startsWith("week")) { drawnDay = today.get(Calendar.DAY_OF_YEAR); week(c, w, h, today, "weekdark".equals(style)); return; }
             if ("page".equals(style)) { drawnDay = today.get(Calendar.DAY_OF_YEAR); page(c, w, h, today); return; }
             drawnDay = today.get(Calendar.DAY_OF_YEAR);
             Calendar m = (Calendar) today.clone();

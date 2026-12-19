@@ -42,7 +42,7 @@ final class Desk {
             String date = new java.text.SimpleDateFormat("d MMMM EEEE", new java.util.Locale("tr")).format(now.getTime());
             if (temp.length() > 0) date += "  ·  " + temp;
 
-            if ("bold".equals(face)) { bold(c, w, h, dx, dy, now, date, color); postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000 + 20); return; }
+            if ("bold".equals(face)) { bold(c, w, h, dx, dy, now, date, color, true); postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000 + 20); return; }
             p.setTypeface(Ui.bold);
             p.setTextAlign(Paint.Align.CENTER);
             p.setColor(0xFF9AA0A8); // dim grey: readable in a dark room, gentle on the panel
@@ -79,10 +79,12 @@ final class Desk {
      * see-through (where two meet, they blend), the colon as two pale dots over them, the date small underneath.
      */
     private static final Paint BP = new Paint(Paint.ANTI_ALIAS_FLAG);
-    static void bold(Canvas c, float w, float h, float dx, float dy, java.util.Calendar now, String date, String color) {
+    static void bold(Canvas c, float w, float h, float dx, float dy, java.util.Calendar now, String date, String color, boolean h24) {
         Paint p = BP;
         int[] pal = palette(color);
-        String digits = String.format(java.util.Locale.ROOT, "%02d%02d", now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE));
+        int hr = now.get(h24 ? java.util.Calendar.HOUR_OF_DAY : java.util.Calendar.HOUR);
+        if (!h24 && hr == 0) hr = 12;
+        String digits = String.format(java.util.Locale.ROOT, "%02d%02d", hr, now.get(java.util.Calendar.MINUTE));
         p.setTypeface(Ui.bold);
         p.setTextAlign(Paint.Align.LEFT);
         p.setTextSize(100);
@@ -105,10 +107,12 @@ final class Desk {
             if (i == 1) colonX = x + adv * (overlap + (1 - overlap) / 2);
             x += adv * overlap;
         }
-        p.setColor(0xD0DADDE2);
+        // pale dots on the night clock's black; on a light widget card a dark grey reads instead
+        p.setColor(date.length() == 0 && Ui.light ? 0xB0454B55 : 0xD0DADDE2);
         float r = size * 0.075f;
         c.drawCircle(colonX, base - capH * 0.70f, r, p);
         c.drawCircle(colonX, base - capH * 0.26f, r, p);
+        if (date.length() == 0) return;
         p.setTypeface(Ui.regular);
         p.setTextAlign(Paint.Align.CENTER);
         p.setColor(0xFF5E646C);
