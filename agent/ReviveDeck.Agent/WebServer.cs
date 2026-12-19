@@ -818,6 +818,20 @@ public sealed class WebServer
             return Results.Json(_core.Usage.Overview(), Json.Options);
         });
         app.MapPost("/api/usage/clear", () => { _core.Usage.Clear(); return Results.Ok(); });
+        // screenshots for the project page (see DeckHub.ShotRunAsync); body: { device, layout: {grid, pages}, look, prefix, wait }
+        app.MapPost("/api/shots", async (HttpRequest req) =>
+        {
+            System.Text.Json.Nodes.JsonNode? b;
+            try { b = await System.Text.Json.Nodes.JsonNode.ParseAsync(req.Body); } catch { return Results.BadRequest(); }
+            if (b?["layout"] is null) return Results.BadRequest();
+            try
+            {
+                await _core.Hub.ShotRunAsync((string?)b["device"] ?? "", b["layout"]!, b["look"] as System.Text.Json.Nodes.JsonObject,
+                    (string?)b["prefix"] ?? "shot", (int?)b["wait"] ?? 3000);
+                return Results.Json(new { ok = true, dir = DeckHub.ShotDir });
+            }
+            catch (Exception ex) { return Results.Json(new { error = ex.Message }); }
+        });
         // the night clock for a few seconds on every tablet (to see a design or size change)
         app.MapPost("/api/desk/preview", () => { _core.Hub.Broadcast(new { t = "deskpreview", ms = 6000 }); return Results.Ok(); });
         // the weekly summary card, now (to see how it looks)

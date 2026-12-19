@@ -2,6 +2,13 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.52] - 2026-12-19
+
+### Added
+- **Screenshots for the project page**: `POST /api/shots` (settings page only) sends a tablet a made-up layout that is
+  never saved, opens each page, takes a JPEG of the screen (`%AppData%\ReviveDeck\shots`), then restores the real
+  layout and look. The tablet answers the new `gopage` and `shot` messages.
+
 ## [0.9.51] - 2026-12-19
 
 ### Fixed

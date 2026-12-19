@@ -1176,6 +1176,21 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             case "look":
                 applyLook(m);
                 return;
+            case "gopage":
+                // the settings page's screenshot run: open a page
+                if (pages != null && m.optInt("i") >= 0 && m.optInt("i") < pages.length()) showPage(m.optInt("i"), m.optInt("i") > page ? 1 : -1);
+                return;
+            case "shot":
+                // the screen as it is drawn, as a JPEG for the PC (project pictures, nothing kept on the tablet)
+                try {
+                    Bitmap shot = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
+                    root.draw(new android.graphics.Canvas(shot));
+                    java.io.ByteArrayOutputStream jpg = new java.io.ByteArrayOutputStream();
+                    shot.compress(Bitmap.CompressFormat.JPEG, 92, jpg);
+                    shot.recycle();
+                    send("shot", "name", m.optString("name"), "data", Base64.encodeToString(jpg.toByteArray(), Base64.NO_WRAP));
+                } catch (Throwable e) { send("diag", "kind", "shot", "text", String.valueOf(e)); }
+                return;
             case "deskpreview":
                 // a fresh clock, so a design or size just changed shows
                 if (nightClock != null) { root.removeView(nightClock); nightClock = null; }

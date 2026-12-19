@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json;
@@ -90,7 +91,7 @@ public sealed class DeckHub
             var result = await client.Socket.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
             if (result.MessageType == WebSocketMessageType.Close) return;
             message.Write(buffer, 0, result.Count);
-            if (message.Length > 65536) return; // nothing a tablet sends is this big
+            if (message.Length > 8_000_000) return; // the largest is a screenshot (a JPEG of the screen)
             if (!result.EndOfMessage) continue;
             var bytes = message.ToArray();
             message.SetLength(0);
@@ -114,6 +115,20 @@ public sealed class DeckHub
             case "ping":
                 if (msg.TryGetProperty("rtt", out var rttEl) && rttEl.ValueKind == JsonValueKind.Number && rttEl.TryGetInt32(out var rtt)) client.Rtt = rtt;
                 client.Enqueue(Json.Bytes(new { t = "pong", n }));
+                break;
+
+            case "shot":
+                // a screenshot the settings page asked for: saved next to the config, nothing else is done with it
+                try
+                {
+                    var data = Convert.FromBase64String(Str(msg, "data") ?? "");
+                    var name = Regex.Replace(Str(msg, "name") ?? "shot", @"[^\w-]", "");
+                    Directory.CreateDirectory(ShotDir);
+                    var file = Path.Combine(ShotDir, $"{(name.Length > 0 ? name : "shot")}.jpg");
+                    File.WriteAllBytes(file, data);
+                    Log.Info($"screenshot from {client.Device.Name}: {file} ({data.Length / 1024} KB)");
+                }
+                catch (Exception ex) { Log.Warn($"screenshot: {ex.Message}"); }
                 break;
 
             case "diag":
@@ -555,6 +570,52 @@ public sealed class DeckHub
     }
 
     // ------------------------------------------------------------------ look (theme, wallpaper, font)
+
+    public static string ShotDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ReviveDeck", "shots");
+
+    /// <summary>
+    /// Screenshots for the project page: the tablet gets a made-up layout (never saved), each of its pages is opened
+    /// and photographed, then the real layout and look come back. look: fields laid over the look message
+    /// (for example a light theme), or null. extra: messages sent before the shots (a night clock preview).
+    /// </summary>
+    public async Task ShotRunAsync(string devicePrefix, System.Text.Json.Nodes.JsonNode layout, System.Text.Json.Nodes.JsonObject? look, string prefix, int waitMs)
+    {
+        var c = _clients.Values.FirstOrDefault(x => x.Device.Id.StartsWith(devicePrefix, StringComparison.Ordinal))
+            ?? throw new InvalidOperationException("no such tablet online");
+        if (look is not null)
+        {
+            var lm = System.Text.Json.Nodes.JsonNode.Parse(LookBytes())!.AsObject();
+            foreach (var kv in look) lm[kv.Key] = kv.Value?.DeepClone();
+            c.Enqueue(System.Text.Encoding.UTF8.GetBytes(lm.ToJsonString()));
+        }
+        var real = await LayoutAsync(c.Device.Id);
+        var pages = layout["pages"]!.AsArray();
+        var names = pages.Select(p => (string?)p?["icon"]).Concat(WidgetIcons)
+            .Concat(pages.SelectMany(p => p!["widgets"]!.AsArray()).SelectMany(w => (w?["opt"] as System.Text.Json.Nodes.JsonObject)?.Where(kv => kv.Key.EndsWith("icon")).Select(kv => (string?)kv.Value) ?? []));
+        var icons = IconSet.Pick(names).Concat(real.Icons).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.First().Value);
+        var msg = new System.Text.Json.Nodes.JsonObject
+        {
+            ["t"] = "layout",
+            ["shortcuts"] = System.Text.Json.Nodes.JsonNode.Parse(Json.Bytes(real.Shortcuts)),
+            ["grid"] = layout["grid"]?.DeepClone() ?? System.Text.Json.Nodes.JsonNode.Parse(Json.Bytes(real.Grid)),
+            ["pages"] = pages.DeepClone(),
+            ["portrait"] = null,
+            ["icons"] = System.Text.Json.Nodes.JsonNode.Parse(Json.Bytes(icons)),
+        };
+        lock (c) { c.Enqueue(System.Text.Encoding.UTF8.GetBytes(msg.ToJsonString())); c.ShortcutsKey = null; }
+        await Task.Delay(1500);
+        for (var i = 0; i < pages.Count; i++)
+        {
+            c.Enqueue(Json.Bytes(new { t = "gopage", i }));
+            await Task.Delay(waitMs);
+            if ((bool?)pages[i]?["night"] == true) { c.Enqueue(Json.Bytes(new { t = "deskpreview", ms = 6000 })); await Task.Delay(2500); }
+            c.Enqueue(Json.Bytes(new { t = "shot", name = $"{prefix}-{i + 1:00}-{(string?)pages[i]?["shot"] ?? "page"}" }));
+            await Task.Delay(2500);
+        }
+        // back to the real layout and look
+        lock (c) c.Enqueue(LayoutBytes(c, real));
+        SendLookTo(c, CancellationToken.None);
+    }
 
     public void BroadcastLook()
     {
