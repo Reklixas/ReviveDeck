@@ -9,7 +9,6 @@ const WTYPES = {
   disks: { name: "Bellek ve Diskler", mi: "hard_drive", group: "Bilgisayar", size: [3, 2] },
   notify: { name: "Bildirimler", mi: "notifications", group: "Bilgisayar", size: [3, 3] },
   netq: { name: "Bağlantı Kalitesi", mi: "network_ping", group: "Bilgisayar", size: [3, 2] },
-  chart: { name: "Geçmiş Grafiği", mi: "show_chart", group: "Bilgisayar", size: [3, 2] },
   procs: { name: "En Ağır İşlemler", mi: "memory", group: "Bilgisayar", size: [3, 3] },
   power: { name: "Güç Düğmeleri", mi: "power_settings_new", group: "Bilgisayar", size: [3, 1] },
   touchpad: { name: "Touchpad (Fare)", mi: "mouse", group: "Bilgisayar", size: [4, 3] },
@@ -35,7 +34,6 @@ const WTYPES = {
   f1: { name: "Formula 1", mi: "sports_motorsports", group: "Spor", size: [3, 3] },
   water: { name: "Su Hatırlatıcı", mi: "water_drop", group: "Bilgi", size: [2, 2] },
   market: { name: "Piyasa", mi: "finance", group: "Bilgi", size: [3, 3] },
-  screen: { name: "Ekran Süresi", mi: "desktop_windows", group: "Bilgi", size: [3, 2] },
   vault: { name: "Şifreler", mi: "password", group: "Bilgi", size: [3, 3] },
   agents: { name: "Ajan Paneli", mi: "smart_toy", group: "Yapay Zeka", size: [3, 3] },
   mail: { name: "Posta Kutusu", mi: "mail", group: "Bilgi", size: [3, 2] },
@@ -56,21 +54,23 @@ const wIcon = (type, size = 20) => iconSvg(WTYPES[type]?.mi || "widgets", size);
 
 /** Settings per widget type, edited in the inspector and stored in widget.opt. */
 const SIZES3 = [["s", "Küçük"], ["", "Normal"], ["l", "Büyük"]];
-const CORNERS = [["0", "Keskin"], ["8", "Az"], ["", "Yuvarlak"], ["28", "Çok"]];
 const WOPTS = {
 
   clock: [
-    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Sade"], ["flip", "Flip"], ["lcd", "LCD"], ["standby", "StandBy"], ["stack", "Üst Üste"], ["dash", "Gösterge"], ["neon", "Neon"], ["duo", "İkili"], ["pill", "Kapsül"]], wrap: true,
-      help: "Flip: ortadan bölünmüş, değişince düşen kartlar (kart rengi: Görünüm → arka plan; saniye açıksa küçük saniye kartı). LCD: yedi parçalı dijital saat, altında haftanın günleri (renk: Görünüm → yazı rengi, seçilmezse temanın rengi). StandBy: büyük renkli rakamlar, yanında gün ve sıcaklık. Üst üste: saat üstte, dakika altta (uzun widget'lar için). Konum ve yazı boyutu sadece Sade'de geçerli. Gösterge: araç ekranı gibi ince rakamlar ve çizgi. Neon: parlayan renkli rakamlar, altında dakikanın çubuğu. İkili: kalın saat, ince renkli dakika. Kapsül: kapsül içinde saat, altında günün ilerlemesi." },
-    { key: "align", label: "Konum", type: "seg", choices: [["left", "Sol"], ["center", "Orta"], ["right", "Sağ"]], def: "left" },
-    { key: "size", label: "Yazı boyutu", type: "seg", choices: SIZES3 },
+    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Sade"], ["flip", "Flip"], ["lcd", "LCD"], ["duo", "İkili"], ["ring", "Saniye Halkası"], ["color", "Renkli"]], wrap: true,
+      help: "Sade: saat ve altında tarih; konum yalnız burada geçerli. Flip: iki yuvarlak kart, ortadan şeffaf bir boşlukla bölünür, değişince düşer; köşelerde küçük tarih ve gün, saniye açıksa sağ altta saniye (kart rengi: Görünüm → arka plan, rakam rengi: yazı rengi). LCD: yedi parçalı dijital saat, altında haftanın günleri (renk: Görünüm → yazı rengi). İkili: kalın saat, ince renkli dakika. Saniye Halkası: saatin çevresinde 60 çizgi, her saniye bir çizgi yanar. Renkli: tek renk kart, üstte tarih, altta büyük saat, arkada soluk ÖÖ/ÖS ya da gün." },
+    { key: "align", label: "Konum", type: "seg", choices: [["left", "Sol"], ["center", "Orta"], ["right", "Sağ"]], def: "left", when: (o) => !o.style },
+    { key: "c1", label: "Çizgi rengi", type: "color", colors: ["#FFFFFF", "#3DFFA8", "#00D1FF", "#FFB020", "#FF5D6C", "#C792EA", "#FF7AB6"], when: (o) => o.style === "ring" },
+    { key: "c2", label: "Rakam rengi", type: "color", colors: ["#FFFFFF", "#111111", "#3DFFA8", "#00D1FF", "#FFB020", "#FF5D6C"], when: (o) => o.style === "ring" },
+    { key: "c1", label: "Kart rengi", type: "color", colors: ["#13C76A", "#FF4B4B", "#2F7BFF", "#FFB020", "#9B5CFF", "#FF7AB6", "#111111", "#FFFFFF"], when: (o) => o.style === "color" },
+    { key: "c2", label: "Yazı rengi", type: "color", colors: ["#FFFFFF", "#111111", "#4A4A4A", "#F2C94C", "#56CCF2"], when: (o) => o.style === "color" },
     { key: "hours", label: "Saat biçimi", type: "seg", choices: [["", "Tabletteki gibi"], ["24", "24 saat"], ["12", "12 saat"]] },
     { key: "seconds", label: "Saniyeleri göster", type: "check", def: false },
     { key: "date", label: "Tarihi göster", type: "check", def: true },
   ],
   analog: [
-    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Klasik"], ["square", "Kare"], ["numbers", "Rakamlı"], ["lines", "Çizgili"], ["minimal", "Sade"], ["chrono", "Kronograf"], ["ring", "Halka"], ["pure", "Saf"], ["pebble", "Çakıl"]], wrap: true,
-      help: "Kare: köşeleri yuvarlak kadran, turuncu saniye. Rakamlı: 1–12 ve dakika rakamları. Çizgili: widget'ın tamamına yayılan çizgiler ve tarih (geniş widget'a koy). Sade: noktalar ve ince ibreler. Kronograf: renkli çerçeve, iki küçük kadran ve tarih penceresi. Halka: dakikayla dolan renkli halka. Saf: beyaz kadran, kırmızı saniye. Çakıl: yumuşak kare, büyük 12-3-6-9." },
+    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Kare"], ["numbers", "Rakamlı"], ["lines", "Çizgili"], ["chrono", "Kronograf"], ["ring", "Halka"], ["pure", "Saf"], ["fragment", "Parçalı"], ["bauhaus", "Bauhaus"], ["duotone", "İki Renk"], ["petal", "Çiçek"], ["rays", "Işınlar"], ["wavy", "Dalgalı"]], wrap: true,
+      help: "Kare: köşeleri yuvarlak kadran, turuncu saniye. Rakamlı: 1–12 ve dakika rakamları. Çizgili: widget'ın tamamına yayılan çizgiler (geniş widget'a koy). Kronograf: renkli çerçeve, iki küçük kadran ve tarih penceresi. Halka: dakikayla dolan renkli halka. Saf: beyaz kadran, kırmızı saniye. Parçalı: farklı boy ve açılarda dağınık rakamlar, 12-3-6-9 renkli. Bauhaus: kırmızı ve sarı yarımlar, lacivert merkez. İki Renk: iki renkli zemin, gölgeli mavi kadran. Çiçek: üst üste binen yapraklar. Işınlar: ince ışınlar ve 12-3-6-9. Dalgalı: dalgalı kenarlı sarı kadran. Açık modda zeminler açık tonlara geçer, rakamlar ve ibreler koyulaşır." },
     { key: "zone", label: "Saat dilimi (boş = tabletin saati)", type: "text", placeholder: "Europe/Istanbul" },
     { key: "seconds", label: "Saniye ibresi", type: "check", def: true },
   ],
@@ -98,11 +98,9 @@ const WOPTS = {
   shortcuts: [
     { key: "labels", label: "Düğmeler", type: "seg", choices: [["", "İkon ve başlık"], ["0", "Sadece ikon"]] },
     { key: "tile", label: "Düğme boyutu", type: "seg", choices: SIZES3 },
-    { key: "round", label: "Köşeler", type: "seg", choices: CORNERS },
   ],
   shortcut: [
     { key: "labels", label: "Düğme", type: "seg", choices: [["", "İkon ve başlık"], ["0", "Sadece ikon"]] },
-    { key: "round", label: "Köşeler", type: "seg", choices: CORNERS },
   ],
   mixer: [{ key: "show", label: "Gösterilenler", type: "seg", choices: [["", "Tüm Uygulamalar"], ["master", "Sadece Ana Ses"]], help: "Sadece Ana Ses: tek bir ses çubuğu, altında sessize alma düğmesi." }],
   photo: [
@@ -123,10 +121,16 @@ const WOPTS = {
     { key: "tile", label: "Kapak boyutu", type: "seg", choices: SIZES3 },
     { key: "show", label: "Hangi oyunlar?", type: "seg", choices: [["", "Hepsi"], ["steam", "Sadece Steam"]] },
   ],
-  touchpad: [{ key: "speed", label: "İmleç hızı", type: "seg", choices: [["0.6", "Yavaş"], ["", "Normal"], ["1.5", "Hızlı"], ["2", "Çok hızlı"]] }],
+  touchpad: [{ key: "speed", label: "İmleç hassasiyeti", type: "range", min: 0.3, max: 3, step: 0.1, def: 1, fmt: (n) => "×" + n.toFixed(1).replace(".", ","),
+    help: "Sola: yavaş ve hassas, sağa: hızlı. ×1,0 varsayılan." }],
   countdown: [
     { key: "label", label: "Ne için?", type: "text", placeholder: "ör. Tatil" },
+    { key: "labelSize", label: "Yazı boyutu", type: "range", min: 10, max: 32, step: 1, def: 16, fmt: (v) => v + " px", help: "\"Ne için?\" yazısının boyutu." },
     { key: "at", label: "Tarih ve saat", type: "datetime-local" },
+  ],
+  calendar: [
+    { key: "style", label: "Tasarım", type: "seg", choices: [["", "Ay"], ["week", "Hafta Şeridi"], ["page", "Yaprak"]],
+      help: "Ay: ayın tamamı, bugün renkli kutuda; oklarla ya da widget'ın sol/sağ yarısına dokunarak ay değişir. Hafta Şeridi: bu haftanın günleri tek sırada (geniş ve alçak widget'a koy). Yaprak: duvar takvimi yaprağı, üstte ay, ortada büyük gün." },
   ],
   pomodoro: [
     { key: "focus", label: "Odak (dakika)", type: "number", placeholder: "25" },
@@ -136,9 +140,6 @@ const WOPTS = {
   mail: [
     { key: "accounts", label: "Görünen hesaplar (adlarıyla, virgülle)", type: "text", placeholder: "Boş: hepsi", help: "Hesaplar Ayarlar › Posta'da eklenir. Örnek: Kişisel, İş" },
     { key: "sender", label: "Önemli göndericinin adını göster", type: "check", def: false, help: "Kapalıyken yalnız yıldız çıkar; açıkken PC sadece o mesajın gönderen satırını okur (konu ve içerik asla okunmaz)." },
-  ],
-  screen: [
-    { key: "sound", label: "Uyarı sesi", type: "check", def: true, help: "Seviye her yükseldiğinde tablet bip sesi çıkarır; turuncu ve kırmızıda birkaç kez tekrarlar ve kart yanıp söner." },
   ],
   notify: [
     { key: "text", label: "Bildirim metni", type: "check", def: true, help: "Kapalıyken listede yalnız başlık görünür. Hangi uygulamaların geleceği Ayarlar › Bildirimler'de seçilir." },
@@ -164,7 +165,6 @@ const WOPTS = {
     { key: "bad", label: "Kırmızı sınırı (ms)", type: "seg", choices: [["80", "80"], ["", "120"], ["150", "150"], ["200", "200"]] },
     { key: "wifi", label: "Tabletin Wi-Fi sinyali", type: "check", def: true },
   ],
-  chart: [{ key: "metric", label: "Ne çizilsin?", type: "seg", choices: [["cpu", "CPU"], ["gpu", "GPU"], ["ram", "RAM"], ["net", "Ağ"]], def: "cpu" }],
   power: [
     { key: "b_lock", label: "Kilitle", type: "check", def: "1" },
     { key: "b_monitors", label: "Ekranı Kapat", type: "check", def: "1" },
@@ -328,9 +328,6 @@ function widgetEl(w) {
   if (o.bg && o.bg.startsWith("#")) inner.style.background = o.bg;
   if (o.bg === "none") { inner.style.background = "transparent"; inner.style.borderStyle = "dashed"; }
   if (o.fg) inner.style.color = o.fg;
-  // flip and LCD clocks draw their own cards: the corner option does not apply to them
-  const ownCards = w.type === "clock" && (o.style === "flip" || o.style === "lcd");
-  if (!ownCards && o.round !== undefined && o.round !== "") inner.style.borderRadius = Math.min(28, Number(o.round) * 0.75) + "px";
   el.addEventListener("pointerdown", (e) => startDrag(e, w, e.target.dataset.h || "move"));
   return el;
 }
@@ -538,11 +535,37 @@ function optField(w, o) {
       `<button type="button" data-seg="${o.key}" data-val="${esc(val)}" class="${String(v) === val ? "on" : ""}">${esc(txt)}</button>`).join("")}</div>${help}</div>`;
   if (o.type === "path")
     return `<label>${esc(o.label)}<span class="pathrow"><input data-opt="${o.key}" type="text" value="${esc(v)}" placeholder="${esc(o.placeholder || "")}"><button type="button" class="btn" data-pick="${o.pick}" data-for="${o.key}">${iconSvg("folder_open")} Seç</button></span>${help}</label>`;
+  if (o.type === "color")
+    return `<div class="fld"><span>${esc(o.label)}</span>${colorRow(o.key, String(v), o.colors, false)}${help}</div>`;
+  if (o.type === "range") {
+    const n = v === "" ? o.def : +v;
+    return `<label>${esc(o.label)} <span class="muted" data-rv="${o.key}">${esc(o.fmt(n))}</span><input data-opt="${o.key}" type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${n}">${help}</label>`;
+  }
   if (o.type === "number")
     return `<label>${esc(o.label)}<input data-opt="${o.key}" type="number" ${o.min != null ? `min="${o.min}"` : ""} value="${esc(v)}" placeholder="${esc(o.placeholder || "")}">${help}</label>`;
   if (o.type === "textarea")
     return `<label>${esc(o.label)}<textarea data-opt="${o.key}" rows="3" maxlength="500" placeholder="${esc(o.placeholder || "")}">${esc(v)}</textarea>${help}</label>`;
   return `<label>${esc(o.label)}<input data-opt="${o.key}" type="${o.type}" value="${esc(v)}" placeholder="${esc(o.placeholder || "")}">${help}</label>`;
+}
+
+/**
+ * Which of the look's colours the widget really uses in its current design: the designed faces and the cards that
+ * paint their own background ignore the card colour, some draw their text in the theme's colours.
+ */
+function lookSupport(w) {
+  const o = w.opt || {}, t = w.type;
+  if (t === "analog") return { bg: false, fg: false, why: "Analog saat tasarımları kendi kadranını ve renklerini çizer." };
+  if (t === "weather" || t === "forecast") return { bg: false, fg: false, why: "Hava durumu kartı gökyüzünü ve yazılarını kendisi çizer." };
+  if (t === "clock" && o.style === "color") return { bg: false, fg: false, why: "Renkli tasarımın renkleri yukarıdaki Kart rengi ve Yazı rengiyle seçilir." };
+  if (t === "clock" && o.style === "ring") return { bg: true, fg: false, why: "Saniye Halkası'nın renkleri yukarıdaki Çizgi rengi ve Rakam rengiyle seçilir." };
+  if (t === "clock" && o.style === "lcd") return { bg: false, fg: true, why: "LCD kendi koyu panelini çizer; yazı rengi rakamların rengidir." };
+  if (t === "clock" && o.style === "flip") return { bg: true, fg: true, why: "Flip'te arka plan kartların, yazı rengi rakamların rengidir." };
+  if (t === "calendar" && o.style === "page") return { bg: true, fg: false, why: "Yaprak tasarımı kendi kırmızı ve beyaz renklerini çizer." };
+  if (t === "keyboard") return { bg: true, fg: true, why: "Tuş yazıları, seçtiğin renk tuşun üstünde okunmuyorsa açık ya da koyu olur." };
+  if (["f1", "football", "basketball", "quote"].includes(t)) return { bg: false, fg: true, why: "Bu kart arka planını kendisi çizer." };
+  if (t === "media" && o.style === "art") return { bg: false, fg: true, why: "Kapak renkleri seçiliyken arka plan albüm kapağından gelir." };
+  if (["mixer", "power", "photo"].includes(t)) return { bg: true, fg: false, why: "Bu widget yazılarını kendi renkleriyle çizer." };
+  return { bg: true, fg: true, why: "" };
 }
 
 /** A row of colour dots; "" is the default, "none" (backgrounds only) is no card. */
@@ -600,9 +623,11 @@ function edInspector() {
   for (const o of WOPTS[w.type] || []) extra += optField(w, o);
   let look = "";
   if (!NO_CARD.has(w.type)) {
-    look = `<div class="fld"><span>Arka plan</span>${colorRow("bg", opt.bg || "", CARD_COLORS, true)}</div>
-      <div class="fld"><span>Yazı rengi</span>${colorRow("fg", opt.fg || "", TEXT_COLORS, false)}</div>
-      ${w.type === "clock" && (opt.style === "flip" || opt.style === "lcd") ? "" : optField(w, { key: "round", label: "Köşeler", type: "seg", choices: [["0", "Keskin"], ["8", "Az"], ["", "Yuvarlak"], ["28", "Çok"]] })}`;
+    // a colour the widget (in this design) does not use is shown faded and cannot be picked
+    const ls = lookSupport(w);
+    look = `<div class="fld ${ls.bg ? "" : "off"}"><span>Arka plan</span>${colorRow("bg", opt.bg || "", CARD_COLORS, true)}</div>
+      <div class="fld ${ls.fg ? "" : "off"}"><span>Yazı rengi</span>${colorRow("fg", opt.fg || "", TEXT_COLORS, false)}</div>
+      ${ls.why ? `<small class="muted">${esc(ls.why)}</small>` : ""}`;
   }
   // under the tablet screen, side by side: the widget, its settings, its look
   box.classList.add("open");
@@ -634,6 +659,10 @@ function edInspector() {
     const old = $("edCanvas").querySelector(`.wd[data-id="${w.id}"]`);
     if (old) old.replaceWith(widgetEl(w));
   };
+  box.querySelectorAll('input[type="range"][data-opt]').forEach((el) => {
+    const o = (WOPTS[w.type] || []).find((x) => x.key === el.dataset.opt), out = box.querySelector(`[data-rv="${el.dataset.opt}"]`);
+    el.oninput = () => { if (o && out) out.textContent = o.fmt(+el.value); };
+  });
   box.querySelectorAll("[data-opt]").forEach((el) => {
     el.onchange = () => set(el.dataset.opt, el.dataset.kind === "check" ? (el.checked ? "1" : "0") : el.value);
   });

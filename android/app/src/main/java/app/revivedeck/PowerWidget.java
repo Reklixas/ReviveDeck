@@ -77,8 +77,25 @@ final class PowerWidget extends Widgets.Widget {
         private boolean risky(int action) { return action == 2 || action >= 4; }
 
         private void fire(int action) {
+            // turning airplane mode on cuts the PC's Wi-Fi, and with it this tablet's link: ask first
+            if (action == 3 && !airplane) {
+                new android.app.AlertDialog.Builder(getContext(), android.app.AlertDialog.THEME_HOLO_DARK)
+                        .setTitle("Uçak Modu")
+                        .setMessage("Uçak Modunu açtığınızda bilgisayarın Wi-Fi bağlantısı kesilir ve Revive Deck bağlantısı kopar. Yine de devam etmek istiyor musunuz?")
+                        .setPositiveButton("Devam Et", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) { send(3); }
+                        })
+                        .setNegativeButton("Vazgeç", null)
+                        .show();
+                return;
+            }
+            send(action);
+        }
+
+        private void send(int action) {
             if (action == 3) airplane = !airplane; // shown at once; the PC's report follows
             host.send("power", "a", ACTIONS[action]);
+            invalidate();
         }
 
         /** Rows and columns that make the tiles closest to the wide shape of the reference (about 1.5 : 1). */

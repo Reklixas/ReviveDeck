@@ -2,6 +2,54 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.46] - 2026-12-19
+
+### Added
+- **Şifreler** has its own section in the settings page's left menu (Panel, Kısayollar, Yapılacaklar, Şifreler, Ayarlar).
+- **Clock**: two new designs, "Saniye Halkası" (60 ticks around the card, lit up to the current second) and "Renkli"
+  (bold colour card with date and big time); both colours are adjustable.
+- **Analog clock**: eight new dials (Parçalı, Bauhaus, İki Renk, Çiçek, Işınlar, Dalgalı and more); light mode uses
+  light faces with dark hands.
+- **Night clock**: a "Renkli Rakamlar" design (big overlapping coloured digits) with eight palettes.
+- **Calendar**: "Hafta Şeridi" (this week in one row) and "Yaprak" (wall-calendar leaf) designs.
+- **Tablet settings button** at the end of the page menu: a popup with the connected PC, the link state, the delay,
+  the tablet's battery and version, About and Disconnect.
+- **Water reminder**: a short water-drop sound on each tap (generated in code, played off the UI thread).
+- **Countdown**: adjustable size for the "Ne için?" label.
+- **Power widget**: airplane mode asks first, since it cuts Wi-Fi and the Revive Deck connection.
+
+### Changed
+- **World clock** redrawn as a list: city, "Bugün, 3 saat geride", sun or moon, and a large thin time.
+- **Flip clock** redesigned: two rounded cards with a see-through middle gap instead of a split line.
+- **Onyx** is pure black with cards a few tones lighter and the user's own accent colour (no forced green).
+- **Shortcuts**: label and icon plate colours are contrast-checked against the card on every theme.
+- **Games › other games**: icon cards use a blurred backdrop from the icon, no frame and a bigger icon.
+- **Touchpad**: cursor speed is a slider (×0,3–×3,0) instead of four fixed steps.
+- **Flat cards**: no border, only a 2 px gap; per-widget corner setting removed (default "az").
+- **Widget look options**: background / text colour are faded and explained where a design draws its own colours.
+- **Tablet header**: the PC name, delay and plug button moved into the settings popup; "Çalışma Modu" label added
+  next to its icon. The plug-and-socket icon is replaced with the icon set's link / link_off.
+- **Paired devices** and the **Tablet ekranı** device list show only connected tablets (pairings are kept).
+- **Vault widget**: one "Göster" button, a scrollbar when the list is long.
+- **Usage settings**: Günlük Hedefler and Haftalık Özet share the width equally.
+- **Countdown**: "saat" instead of "sa".
+
+### Fixed
+- **Vault pattern** sometimes refused although drawn right: the tablet and the web now use the same hit radius,
+  fill in skipped middle dots and follow fast strokes.
+- **Misa Online** (and other launcher-only games) not found: games are also detected by publisher in the uninstall list.
+- **Keyboard widget**: key labels are picked from each key's own lightness, so they read on every theme.
+- **Market portfolio**: the asset list was empty until the first "Ekle"; "0.5" was read as 5; the total now updates
+  at once after adding an asset (an immediate price fetch).
+- **Mail**: Gmail / Yandex sign-in errors now say an app password is needed; spaces in app passwords are ignored.
+
+### Removed
+- Geçmiş Grafiği and Ekran Süresi widgets (existing cards are dropped from layouts).
+- Clock styles StandBy, Üst Üste, Gösterge, Neon, Kapsül and the text size option; analog styles Klasik, Sade, Çakıl
+  and the red day text of Çizgili.
+- Liquid Glass dark and light styles.
+- The "Üst Bilgi" settings section.
+
 ## [0.9.45] - 2026-12-18
 
 ### Added

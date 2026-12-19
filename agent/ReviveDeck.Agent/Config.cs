@@ -130,6 +130,10 @@ public sealed class LookConfig
     public bool DeskFullscreen { get; set; } = true;
     /// <summary>The "Sen yokken" card when the user is back.</summary>
     public bool DeskWelcome { get; set; } = true;
+    /// <summary>The night clock's look: "" (dim grey digits) or "bold" (big overlapping coloured digits).</summary>
+    public string DeskFace { get; set; } = "";
+    /// <summary>The bold night clock's colours: "red", "blue", "mix", "green", "purple", "pink", "yellow" or "grey".</summary>
+    public string DeskColor { get; set; } = "red";
 }
 
 public sealed class DeviceLayout
@@ -301,6 +305,9 @@ public sealed class SettingsStore
             var icon = p.Name switch { "Ana" => "home", "Bilgi" => "info", "Oyun" => "sports_esports", _ => "" };
             if (icon != "") { p.Icon = icon; dirty = true; }
         }
+        // widgets whose type was removed (e.g. "chart", "screen" in 0.9.46) leave every layout
+        foreach (var p in _config.AllPages())
+            if (p.Widgets.RemoveAll(w => !Layouts.Types.ContainsKey(w.Type)) > 0) dirty = true;
         if (dirty) Save(_config);
     }
 

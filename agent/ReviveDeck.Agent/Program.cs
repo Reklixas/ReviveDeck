@@ -70,7 +70,6 @@ public sealed class AgentCore
     public AudioMixer Mixer { get; } = new();
     public TaskWatch Procs { get; } = new();
     public Updater Updates { get; } = new();
-    public ScreenTime ScreenTime { get; } = new();
     public Presence Presence { get; private set; } = null!;
     public NetQuality Net { get; private set; } = null!;
     public MarketService Market { get; private set; } = null!;
@@ -152,7 +151,6 @@ public sealed class AgentCore
 #endif
         Notify = new NotifyService(this);
 #if DEBUG
-        ScreenTime.SelfTest();
         NotifyService.SelfTest();
 #endif
         Notify.Changed += () => Hub.BroadcastInfo("notifylist");
@@ -232,7 +230,6 @@ public sealed class AgentCore
             {
                 if (tick % 2 == 0) Mixer.Refresh();
                 if (tick % 3 == 0) { Procs.Sample(); Hub.BroadcastInfo("procs"); }
-                if (ScreenTime.Tick()) Hub.BroadcastInfo("screen");
                 Presence.Tick();
                 if (Config.Current.Usage.Enabled || Config.Current.WorkMode.Enabled) Foreground.Poll();
                 Work.Tick();

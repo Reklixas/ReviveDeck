@@ -472,7 +472,10 @@ async function marketWrite() {
   marketLoad();
 }
 $("mAdd").onclick = () => {
-  const amount = Number($("mAmount").value.trim().replace(/\./g, "").replace(",", "."));
+  // "1.250,5" (Turkish) or "0.5": a comma makes the dots thousands; without one a single dot is the decimal point
+  let t = $("mAmount").value.trim().replace(/\s/g, "");
+  t = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : (t.split(".").length > 2 ? t.replace(/\./g, "") : t);
+  const amount = Number(t);
   if (!(amount > 0)) { toast("Geçerli bir miktar yaz (ör. 2 ya da 0,5)"); return; }
   const code = $("mAsset").value;
   const same = mRows.find((r) => r.code === code);
@@ -487,6 +490,10 @@ $("mRows").onclick = (e) => {
   marketWrite();
 };
 document.querySelector('details[data-widgets="market"]').addEventListener("toggle", (e) => { if (e.target.open) marketLoad(); });
+// the asset list is filled from the PC: load it now too, and again if it is still empty when clicked (the section
+// may have been open before the toggle listener ran, which left the drop-down empty until the first "Ekle")
+marketLoad();
+$("mAsset").addEventListener("mousedown", () => { if (!$("mAsset").options.length) marketLoad(); });
 $("mSave").onclick = async () => {
   delete $("mPortfolio").dataset.dirty; delete $("mAlarms").dataset.dirty;
   await saveSettings({ market: { portfolio: $("mPortfolio").value, alarms: $("mAlarms").value } });

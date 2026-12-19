@@ -125,6 +125,7 @@ final class WaterWidget extends Widgets.Widget {
                     removeCallbacks(longPress);
                     if (!longDone) {
                         drink(+1);
+                        Plop.play();
                         if (Ui.haptics) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                     }
                     return true;
@@ -287,6 +288,47 @@ final class WaterWidget extends Widgets.Widget {
             } else undo.setEmpty();
 
             if (level > 0 || isDue) postInvalidateDelayed(60);
+        }
+    }
+
+    /**
+     * A water drop's "plop", made in code (no sound file): a short tone that sweeps up fast and dies away, like a
+     * drop landing in water. Built once (~0.2 s, 18 KB of samples) and played from a static buffer on a worker
+     * thread, so the tap never waits on the audio.
+     */
+    static final class Plop {
+        private static android.media.AudioTrack track;
+        private static final java.util.concurrent.Executor ONE = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+        static void play() {
+            ONE.execute(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (track == null) track = build();
+                        track.stop();
+                        track.reloadStaticData();
+                        track.play();
+                    } catch (Exception ignored) { } // no sound is better than a crash
+                }
+            });
+        }
+
+        private static android.media.AudioTrack build() {
+            int rate = 22050, n = rate / 5;
+            short[] pcm = new short[n];
+            double phase = 0;
+            for (int i = 0; i < n; i++) {
+                double t = i / (double) rate;
+                double f = 380 + 1500 * (1 - Math.exp(-t * 28));  // sweeps up quickly, then holds
+                phase += 2 * Math.PI * f / rate;
+                double env = Math.min(1, t * 400) * Math.exp(-t * 22); // a 2.5 ms rise, then dies away
+                pcm[i] = (short) (Math.sin(phase) * env * 0.55 * Short.MAX_VALUE);
+            }
+            android.media.AudioTrack a = new android.media.AudioTrack(android.media.AudioManager.STREAM_MUSIC, rate,
+                    android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, n * 2,
+                    android.media.AudioTrack.MODE_STATIC);
+            a.write(pcm, 0, n);
+            return a;
         }
     }
 }

@@ -12,9 +12,9 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * The connection's own controls: a plug-and-socket button in the header (plugged in while connected, apart when
- * not), a themed "disconnect?" question, and the overlay shown while a lost connection is retried: the plug apart in
- * a ring that fills until the tablet gives up and opens the connection screen.
+ * The connection's own controls: the link icon (linked while connected, broken when not), the settings popup with
+ * the PC and the connection, a themed "disconnect?" question, and the overlay shown while a lost connection is
+ * retried: the broken link in a ring that fills until the tablet gives up and opens the connection screen.
  */
 final class ConnectUi {
     private ConnectUi() {}
@@ -24,34 +24,14 @@ final class ConnectUi {
      * plugged in, 1 = pulled out by a gap of about a third of the width.
      */
     static void plug(Canvas c, float cx, float cy, float s, float apart, int plugColor, int socketColor, Paint p) {
+        // the set's own "link" / "link_off" icons; while it changes, one fades into the other
         Paint.Style st = p.getStyle();
-        float sw = p.getStrokeWidth();
         p.setShader(null);
-        float gap = s * 0.16f * apart;
-        float u = s / 10f; // grid unit
-        // socket: a rounded block with two holes, open to the left
-        RectF r = new RectF(cx + u * 0.6f + gap, cy - u * 2.4f, cx + u * 3.8f + gap, cy + u * 2.4f);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(socketColor);
-        c.drawRoundRect(r, u * 0.9f, u * 0.9f, p);
-        // its cable to the right
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(Math.max(1.5f, u * 1.0f));
-        c.drawLine(r.right, cy, cx + u * 5f + gap, cy, p);
-        // plug: body, two prongs reaching into the socket, and its cable to the left
-        float px = cx - u * 0.6f - gap;
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(plugColor);
-        RectF b = new RectF(px - u * 3.2f, cy - u * 2.0f, px, cy + u * 2.0f);
-        c.drawRoundRect(b, u * 0.9f, u * 0.9f, p);
-        float prong = u * 1.6f;
-        c.drawRect(px - u * 0.2f, cy - u * 1.25f, px + prong, cy - u * 0.55f, p);
-        c.drawRect(px - u * 0.2f, cy + u * 0.55f, px + prong, cy + u * 1.25f, p);
-        p.setStyle(Paint.Style.STROKE);
-        c.drawLine(b.left, cy, cx - u * 5f - gap, cy, p);
+        float size = s * 0.62f;
+        if (apart < 1) { p.setColor(Ui.alpha(socketColor, 1 - apart)); Icons.draw(c, "link", cx, cy, size, p); }
+        if (apart > 0) { p.setColor(Ui.alpha(plugColor, apart)); Icons.draw(c, "link_off", cx, cy, size, p); }
         p.setStyle(st);
-        p.setStrokeWidth(sw);
     }
 
     /** One step of a 300-400 ms move between 0 and 1, eased. */
@@ -332,6 +312,116 @@ final class ConnectUi {
             c.drawText(Ui.fit(p, "Bağlantı Ekranına Dön", backB.width() - Ui.dp(12)), backB.centerX(), backB.centerY() + Ui.dp(5), p);
 
             postInvalidateDelayed(33); // 30 frames a second at most, and only while attached
+        }
+    }
+
+    // ================================================================== the settings popup
+
+    /** What the settings popup can do. */
+    interface Panel {
+        void disconnect();
+        void about();
+        void close();
+    }
+
+    /**
+     * The settings button's popup: the connected PC with the link icon, the delay, this tablet's battery and version,
+     * and two buttons: About and Disconnect. A tap outside the card closes it.
+     */
+    static final class Settings extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF card = new RectF(), aboutB = new RectF(), offB = new RectF();
+        private final Panel panel;
+        private int pressed;
+        String pc = "", state = "", tablet = "", version = "";
+        boolean online;
+        int stateColor;
+
+        Settings(Context c, Panel panel) {
+            super(c);
+            this.panel = panel;
+            setClickable(true);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            float x = e.getX(), y = e.getY();
+            int hit = offB.contains(x, y) ? 2 : aboutB.contains(x, y) ? 1 : card.contains(x, y) ? 0 : 3;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: pressed = hit; invalidate(); return true;
+                case MotionEvent.ACTION_UP:
+                    int was = pressed;
+                    pressed = 0;
+                    invalidate();
+                    if (hit == was && hit != 0) {
+                        if (Ui.haptics) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        if (hit == 2) panel.disconnect(); else if (hit == 1) panel.about(); else panel.close();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL: pressed = 0; invalidate(); return true;
+            }
+            return true;
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            int accent = Ui.hue(), ink = Ui.TEXT;
+            c.drawColor(0xA6000000);
+            float cw = Math.min(w - Ui.dp(48), Ui.dp(400)), ch = Ui.dp(300);
+            card.set((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2);
+            panel(c, p, card, Ui.flat() ? 0 : Ui.dp(24), accent);
+            float pad = Ui.dp(22), x = card.left + pad;
+            p.setStyle(Paint.Style.FILL);
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setTypeface(Ui.bold);
+            p.setTextSize(Ui.dp(19));
+            p.setColor(ink);
+            c.drawText("Ayarlar", x, card.top + Ui.dp(40), p);
+
+            // the PC: link icon in a soft circle, its name and the connection's state
+            float iy = card.top + Ui.dp(92), ir = Ui.dp(26);
+            int on = Ui.light ? Ui.deep(accent) : accent;
+            p.setColor(online ? Ui.alpha(accent, 0.16f) : Ui.alpha(Ui.DANGER, 0.14f));
+            c.drawCircle(x + ir, iy, ir, p);
+            plug(c, x + ir, iy, ir * 2.2f, online ? 0 : 1, Ui.DANGER, on, p);
+            float tx = x + ir * 2 + Ui.dp(14), right = card.right - pad;
+            p.setTypeface(Ui.bold);
+            p.setTextSize(Ui.dp(17));
+            p.setColor(ink);
+            c.drawText(Ui.fit(p, pc, right - tx), tx, iy - Ui.dp(3), p);
+            p.setTypeface(Ui.regular);
+            p.setTextSize(Ui.dp(14));
+            p.setColor(stateColor);
+            c.drawText(Ui.fit(p, state, right - tx), tx, iy + Ui.dp(17), p);
+
+            // this tablet
+            p.setColor(Ui.alpha(ink, 0.10f));
+            float ly = iy + ir + Ui.dp(16);
+            c.drawRect(x, ly, right, ly + Math.max(1, Ui.dp(1)), p);
+            p.setTextSize(Ui.dp(14));
+            p.setColor(Ui.MUTED);
+            c.drawText("Tablet", x, ly + Ui.dp(28), p);
+            c.drawText("Uygulama", x, ly + Ui.dp(52), p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            p.setColor(ink);
+            c.drawText(tablet, right, ly + Ui.dp(28), p);
+            c.drawText(version, right, ly + Ui.dp(52), p);
+
+            // buttons
+            float bh = Ui.dp(46), gap = Ui.dp(12), bw = (cw - pad * 2 - gap) / 2;
+            aboutB.set(x, card.bottom - pad - bh, x + bw, card.bottom - pad);
+            offB.set(aboutB.right + gap, aboutB.top, right, aboutB.bottom);
+            float rr = Ui.flat() ? 0 : bh / 2;
+            p.setColor(Ui.alpha(ink, pressed == 1 ? 0.16f : 0.09f));
+            c.drawRoundRect(aboutB, rr, rr, p);
+            p.setColor(online ? (pressed == 2 ? Ui.mix(Ui.DANGER, 0xFF000000, 0.18f) : Ui.DANGER) : Ui.alpha(ink, 0.06f));
+            c.drawRoundRect(offB, rr, rr, p);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(Ui.bold);
+            p.setTextSize(Ui.dp(14.5f));
+            p.setColor(ink);
+            c.drawText("Hakkında", aboutB.centerX(), aboutB.centerY() + Ui.dp(5), p);
+            p.setColor(online ? 0xFFFFFFFF : Ui.MUTED);
+            c.drawText("Bağlantıyı Kes", offB.centerX(), offB.centerY() + Ui.dp(5), p);
         }
     }
 }

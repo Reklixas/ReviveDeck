@@ -171,12 +171,17 @@ public sealed class MarketService
     public static IEnumerable<string> Assets(string? opt) =>
         (string.IsNullOrWhiteSpace(opt) ? DefaultAssets : opt).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Code).Take(12);
 
+    private readonly SemaphoreSlim _wake = new(0, 1);
+
+    /// <summary>The portfolio or the alarms changed: fetch now, so a newly added asset has a price and the total is right.</summary>
+    public void Wake() { if (_wake.CurrentCount == 0) try { _wake.Release(); } catch (SemaphoreFullException) { } }
+
     public async Task RunAsync(CancellationToken ct)
     {
         var first = true;
         while (!ct.IsCancellationRequested)
         {
-            if (!first) try { await Task.Delay(Every, ct); } catch (OperationCanceledException) { return; }
+            if (!first) try { await _wake.WaitAsync(Every, ct); } catch (OperationCanceledException) { return; }
             if (!_core.Hub.HasClients) { first = true; try { await Task.Delay(5000, ct); } catch { return; } continue; }
             var want = Wanted();
             if (want.Count == 0) { first = true; try { await Task.Delay(5000, ct); } catch { return; } continue; }

@@ -58,7 +58,6 @@ final class Widgets {
             case "quote": return new QuoteWidget(host, spec);
             case "water": return new WaterWidget(host, spec);
             case "todo": return new TodoWidget(host, spec);
-            case "screen": return new ScreenTimeWidget(host, spec);
             case "photo": return new PhotoWidget(host, spec);
             case "shortcuts": return new Shortcuts(host, spec);
             case "shortcut": return new OneShortcut(host, spec);
@@ -95,9 +94,8 @@ final class Widgets {
             setOrientation(VERTICAL);
             ink = Ui.parseColor(opt("fg"), Ui.TEXT);
             muted = opt("fg").length() > 0 ? Ui.alpha(ink, 0.62f) : Ui.MUTED;
-            float r = 16;
-            try { if (opt("round").length() > 0) r = Float.parseFloat(opt("round")); } catch (NumberFormatException ignored) { }
-            radius = Ui.flat() ? 0 : r; // flat cards: square, even when the widget asks for round corners
+            // one corner size for every widget ("Az"); flat cards: square
+            radius = Ui.flat() ? 0 : 8;
             setBackgroundDrawable(cardBackground());
             int p = Ui.dp(14);
             setPadding(p, p, p, p);
@@ -207,16 +205,20 @@ final class Widgets {
             showDate = on("date", true);
             hours = opt("hours"); // "", "24" or "12"
             String style = opt("style");
-            if (java.util.Arrays.asList("", "flip", "standby", "stack", "lcd", "dash", "neon", "duo", "pill").contains(style)) {
-                // every face is drawn to fill the card ("" is the plain one: alignment, size and date apply)
+            // styles removed in 0.9.46 (standby, stack, dash, neon, pill) show the plain face
+            if (!java.util.Arrays.asList("", "flip", "lcd", "duo", "ring", "color").contains(style)) style = "";
+            {
+                // every face is drawn to fill the card ("" is the plain one: alignment and date apply)
                 face = new Faces.Digital(c(), style);
                 face.gravity = align(Gravity.LEFT);
-                face.scale = "s".equals(opt("size")) ? 0.78f : "l".equals(opt("size")) ? 1f : 0.9f;
+                face.scale = 0.9f;
+                face.col1 = Ui.parseColor(opt("c1"), 0);
+                face.col2 = Ui.parseColor(opt("c2"), 0);
                 face.showDate = showDate;
                 face.ink = ink;
                 face.seconds = seconds;
                 // flip and lcd draw their own cards / panel: no frame around them (as the designed analog dials)
-                if (style.equals("flip") || style.equals("lcd")) {
+                if (style.equals("flip") || style.equals("lcd") || style.equals("color")) {
                     face.card = Ui.parseColor(opt("bg"), 0);
                     face.lcdColor = Ui.parseColor(opt("fg"), 0);
                     setBackgroundDrawable(null);
@@ -226,32 +228,7 @@ final class Widgets {
                 time = null;
                 date = null;
                 tick();
-                return;
             }
-            int g = align(Gravity.LEFT);
-            setGravity(Gravity.CENTER_VERTICAL | g);
-            float scale = "s".equals(opt("size")) ? 0.75f : "l".equals(opt("size")) ? 1.3f : 1f;
-            time = text((ch >= 2 ? 72 : 46) * scale * (seconds ? 0.85f : 1f), Ui.TEXT, true);
-            time.setIncludeFontPadding(false);
-            time.setSingleLine(true);
-            date = text((ch >= 2 ? 18 : 14) * Math.min(1.15f, scale), Ui.MUTED, false);
-            date.setSingleLine(true);
-            date.setEllipsize(TextUtils.TruncateAt.END);
-            time.setGravity(g);
-            date.setGravity(g);
-            if (cw >= 4 && ch == 1 && showDate) {
-                // wide and short: time and date side by side
-                LinearLayout r = row();
-                r.setGravity(Gravity.CENTER_VERTICAL | g);
-                r.addView(time);
-                date.setPadding(Ui.dp(16), 0, 0, 0);
-                r.addView(date, g == Gravity.LEFT ? weight(1) : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            } else {
-                addView(time, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                if (showDate) addView(date, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            }
-            tick();
         }
 
         @Override void update(String type, JSONObject m) {

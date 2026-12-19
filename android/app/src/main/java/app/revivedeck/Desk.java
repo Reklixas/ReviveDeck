@@ -22,6 +22,10 @@ final class Desk {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final long start = SystemClock.uptimeMillis();
         String temp = ""; // "12°" or ""
+        /** "" (dim grey digits) or "bold" (big overlapping coloured digits, each in its own colour). */
+        String face = "";
+        /** The bold face's palette (see {@link #palette}). */
+        String color = "red";
 
         NightClock(Context c) {
             super(c);
@@ -38,6 +42,7 @@ final class Desk {
             String date = new java.text.SimpleDateFormat("d MMMM EEEE", new java.util.Locale("tr")).format(now.getTime());
             if (temp.length() > 0) date += "  ·  " + temp;
 
+            if ("bold".equals(face)) { bold(c, w, h, dx, dy, now, date, color); postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000 + 20); return; }
             p.setTypeface(Ui.bold);
             p.setTextAlign(Paint.Align.CENTER);
             p.setColor(0xFF9AA0A8); // dim grey: readable in a dark room, gentle on the panel
@@ -55,6 +60,60 @@ final class Desk {
             // the next frame just after the minute may have turned; seconds are not shown, so once a second is plenty
             postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000 + 20);
         }
+    }
+
+    /** Two (or four) colours that take turns digit by digit. */
+    static int[] palette(String name) {
+        if ("blue".equals(name)) return new int[] {0xFF4AA3F0, 0xFF1F78D1};
+        if ("mix".equals(name)) return new int[] {0xFF4AA3F0, 0xFFFF9F4A, 0xFF1F6FD1, 0xFFF27A1A};
+        if ("green".equals(name)) return new int[] {0xFF4CD964, 0xFF2FB24A};
+        if ("purple".equals(name)) return new int[] {0xFFB18CFF, 0xFF8A5CF5};
+        if ("pink".equals(name)) return new int[] {0xFFFF7AB6, 0xFFE0559A};
+        if ("yellow".equals(name)) return new int[] {0xFFFFD84A, 0xFFF2B705};
+        if ("grey".equals(name)) return new int[] {0xFFB8BEC6, 0xFF8E959E};
+        return new int[] {0xFFFF5A4E, 0xFFFF8A80};
+    }
+
+    /**
+     * The bold night clock: four huge rounded digits that overlap a little, each in its own colour and slightly
+     * see-through (where two meet, they blend), the colon as two pale dots over them, the date small underneath.
+     */
+    private static final Paint BP = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static void bold(Canvas c, float w, float h, float dx, float dy, java.util.Calendar now, String date, String color) {
+        Paint p = BP;
+        int[] pal = palette(color);
+        String digits = String.format(java.util.Locale.ROOT, "%02d%02d", now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE));
+        p.setTypeface(Ui.bold);
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setTextSize(100);
+        float overlap = 0.8f; // each digit starts at 80 % of the one before it
+        float total = 0;
+        for (int i = 0; i < 4; i++) total += p.measureText(digits.substring(i, i + 1)) * (i < 3 ? overlap : 1f);
+        android.graphics.Rect b = new android.graphics.Rect();
+        p.getTextBounds("0", 0, 1, b);
+        float size = Math.min(100 * w * 0.9f / total, 100 * h * 0.62f / Math.max(1, b.height()));
+        p.setTextSize(size);
+        p.getTextBounds("0", 0, 1, b);
+        float capH = b.height(), width = total * size / 100;
+        float x = (w - width) / 2 + dx, base = (h + capH) / 2 + dy - Ui.dp(10);
+        float colonX = 0;
+        for (int i = 0; i < 4; i++) {
+            String d = digits.substring(i, i + 1);
+            p.setColor(Ui.alpha(pal[i % pal.length], 0.88f));
+            c.drawText(d, x, base, p);
+            float adv = p.measureText(d);
+            if (i == 1) colonX = x + adv * (overlap + (1 - overlap) / 2);
+            x += adv * overlap;
+        }
+        p.setColor(0xD0DADDE2);
+        float r = size * 0.075f;
+        c.drawCircle(colonX, base - capH * 0.70f, r, p);
+        c.drawCircle(colonX, base - capH * 0.26f, r, p);
+        p.setTypeface(Ui.regular);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setColor(0xFF5E646C);
+        p.setTextSize(Math.max(Ui.dp(16), size * 0.11f));
+        c.drawText(date, w / 2 + dx, Math.min(h - Ui.dp(12), base + p.getTextSize() * 1.8f), p);
     }
 
     /** A short card at the top: what happened while the user was away. A tap, or eight seconds, closes it. */

@@ -43,7 +43,7 @@
     <string name="obs_record">KAYIT</string>
     <string name="obs_offline">OBS\'e ulaşılamıyor</string>
     <string name="obs_live">canlı</string>
-    <string name="dur_dh">%1$d gün %2$d sa</string>
+    <string name="dur_dh">%1$d gün %2$d saat</string>
     <string name="dur_hm">%1$d sa %2$d dk</string>
     <string name="dur_m">%d dk</string>
     <string name="discord_mic">MİKROFON</string>

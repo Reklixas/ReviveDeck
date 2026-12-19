@@ -17,8 +17,7 @@ import java.util.List;
 
 /**
  * Şifreler: the PC's password vault. Locked, it shows a 3 × 3 pattern pad; the PC checks the pattern. Open, a list of
- * titles and user names; a tap on one shows "Kullanıcı Adı" and "Şifre" (typed into the PC's window in front, the
- * password never comes to the tablet) and "Göster" (the password here for 10 seconds). It locks itself after the
+ * titles and user names; a tap on one shows "Göster" (the password here for 10 seconds). It locks itself after the
  * PC's auto-lock time without a touch, when the page changes and when the screen goes off.
  */
 final class VaultWidget extends Widgets.Widget {
@@ -93,11 +92,11 @@ final class VaultWidget extends Widgets.Widget {
     private final class Face extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF(), lockBtn = new RectF(), bUser = new RectF(), bPass = new RectF(), bShow = new RectF();
+        private final RectF r = new RectF(), lockBtn = new RectF(), bShow = new RectF();
         private final Path path = new Path();
         private final float[] dx = new float[9], dy = new float[9];
         private final List<Integer> seq = new ArrayList<Integer>();
-        private float px, py, downY, downScroll, dotR;
+        private float px, py, downY, downScroll, dotR, step = 1;
         private boolean drawing, dragged;
         float scroll;
 
@@ -139,8 +138,6 @@ final class VaultWidget extends Widgets.Widget {
             if (lockBtn.contains(x, y)) { host.send("vault", "a", "lock"); forget(); haptic(); invalidate(); return; }
             if (selected >= 0) {
                 String id = items.optJSONObject(selected) == null ? "" : items.optJSONObject(selected).optString("id");
-                if (bUser.contains(x, y)) { host.send("vault", "a", "type", "id", id, "f", "user"); haptic(); return; }
-                if (bPass.contains(x, y)) { host.send("vault", "a", "type", "id", id, "f", "pass"); haptic(); return; }
                 if (bShow.contains(x, y)) {
                     if (shownId.equals(id)) shownId = shownPw = "";
                     else host.send("vault", "a", "show", "id", id);
@@ -167,6 +164,28 @@ final class VaultWidget extends Widgets.Widget {
 
         private void haptic() { if (Ui.haptics) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); }
 
+        /**
+         * Samples the stroke from the last point to (x, y) so a fast move cannot skip a dot, and joins a dot jumped over
+         * between two others. The PC's pad (vault.js) uses the same rules and radius (0.3 of the dot spacing).
+         */
+        private void hitLine(float x, float y) {
+            int n = Math.max(1, (int) Math.ceil(Math.hypot(x - px, y - py) / (step * 0.075f)));
+            for (int s = 1; s <= n; s++) {
+                float sx = px + (x - px) * s / n, sy = py + (y - py) * s / n;
+                for (int i = 0; i < 9; i++) if (!seq.contains(i) && Math.hypot(dx[i] - sx, dy[i] - sy) < step * 0.3f) join(i);
+            }
+            px = x; py = y;
+        }
+
+        private void join(int i) {
+            if (!seq.isEmpty()) {
+                int last = seq.get(seq.size() - 1);
+                if ((last + i) % 2 == 0 && (last / 3 + i / 3) % 2 == 0 && (last % 3 + i % 3) % 2 == 0 && !seq.contains((last + i) / 2)) seq.add((last + i) / 2);
+            }
+            seq.add(i);
+            haptic();
+        }
+
         /** The pattern pad: dots joined by dragging, sent to the PC on lift (4 dots or more). */
         private boolean pad(MotionEvent e, float x, float y) {
             if (!has) return true;
@@ -174,12 +193,14 @@ final class VaultWidget extends Widgets.Widget {
                 case MotionEvent.ACTION_DOWN:
                     seq.clear(); drawing = true;
                     getParent().requestDisallowInterceptTouchEvent(true);
-                    // fall through
+                    px = x; py = y;
+                    hitLine(x, y);
+                    invalidate();
+                    return true;
                 case MotionEvent.ACTION_MOVE:
                     if (!drawing) return true;
-                    px = x; py = y;
-                    for (int i = 0; i < 9; i++)
-                        if (!seq.contains(i) && Math.hypot(dx[i] - x, dy[i] - y) < dotR * 2.4f) { seq.add(i); haptic(); }
+                    for (int k = 0; k < e.getHistorySize(); k++) hitLine(e.getHistoricalX(k), e.getHistoricalY(k));
+                    hitLine(x, y);
                     invalidate();
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -209,9 +230,9 @@ final class VaultWidget extends Widgets.Widget {
             float is = Ui.dp(18);
             if (Icons.has("lock")) { p.setColor(open ? accent : muted); Icons.draw(c, "lock", is / 2, Ui.dp(12), is, p); p.setColor(ink); }
             c.drawText("Şifreler", is + Ui.dp(8), Ui.dp(18), p);
-            lockBtn.setEmpty(); bUser.setEmpty(); bPass.setEmpty(); bShow.setEmpty();
+            lockBtn.setEmpty(); bShow.setEmpty();
 
-            if (!has) { center(c, w, h, "Desen Belirlenmedi", "PC: Yapılacaklar › Şifre Yöneticisi › Desen Belirle"); return; }
+            if (!has) { center(c, w, h, "Desen Belirlenmedi", "PC: Şifreler › Desen Belirle"); return; }
             if (!open) { drawPad(c, w, h, accent); return; }
 
             // header: the lock button and the time left before it locks itself
@@ -233,7 +254,7 @@ final class VaultWidget extends Widgets.Widget {
             c.drawText(left + " sn", lockBtn.left - Ui.dp(8), lockBtn.centerY() - (p.ascent() + p.descent()) / 2, p);
             p.setTextAlign(Paint.Align.LEFT);
 
-            if (items.length() == 0) { center(c, w, h, "Kayıt Yok", "PC: Yapılacaklar › Şifre Yöneticisi"); return; }
+            if (items.length() == 0) { center(c, w, h, "Kayıt Yok", "PC: Şifreler"); return; }
             c.save();
             c.clipRect(0, headH(), w, h);
             float y = headH() - scroll;
@@ -245,32 +266,39 @@ final class VaultWidget extends Widgets.Widget {
                 y += hgt;
             }
             c.restore();
+            // a thin scroll bar on the right when the list is longer than the card
+            float view = h - headH(), all = contentH();
+            if (all > view + 1) {
+                float th = Math.max(Ui.dp(24), view * view / all), ty = headH() + (view - th) * (scroll / (all - view)), bw = Ui.dp(3);
+                p.setColor(Ui.alpha(ink, 0.10f));
+                r.set(w - bw, headH(), w, h);
+                c.drawRoundRect(r, bw, bw, p);
+                p.setColor(Ui.alpha(accent, 0.75f));
+                r.set(w - bw, ty, w, ty + th);
+                c.drawRoundRect(r, bw, bw, p);
+            }
         }
 
         private void row(Canvas c, JSONObject it, boolean sel, float y, float w, float hgt, int accent) {
-            r.set(0, y + Ui.dp(2), w, y + hgt - Ui.dp(2));
+            r.set(0, y + Ui.dp(2), w - Ui.dp(8), y + hgt - Ui.dp(2));
             p.setColor(sel ? Ui.alpha(accent, 0.12f) : Ui.alpha(ink, 0.05f));
             c.drawRoundRect(r, Ui.dp(10), Ui.dp(10), p);
             float tx = Ui.dp(12), top = y + Ui.dp(2);
             p.setTypeface(Ui.bold);
             p.setTextSize(Ui.dp(14));
             p.setColor(ink);
-            c.drawText(Ui.fit(p, it.optString("title"), w - tx * 2), tx, top + Ui.dp(20), p);
+            c.drawText(Ui.fit(p, it.optString("title"), w - tx * 2 - Ui.dp(8)), tx, top + Ui.dp(20), p);
             p.setTypeface(Ui.regular);
             p.setTextSize(Ui.dp(12));
             p.setColor(muted);
             boolean showing = shownPw.length() > 0 && shownId.equals(it.optString("id"));
             String sub = showing ? shownPw : it.optString("user");
             if (showing) { p.setColor(Ui.light ? Ui.deep(accent) : accent); p.setTypeface(Ui.bold); }
-            c.drawText(Ui.fit(p, sub, w - tx * 2), tx, top + Ui.dp(38), p);
+            c.drawText(Ui.fit(p, sub, w - tx * 2 - Ui.dp(8)), tx, top + Ui.dp(38), p);
             if (!sel) return;
-            float bh = Ui.dp(34), gap = Ui.dp(8), by = y + hgt - bh - Ui.dp(10), bw = (w - tx * 2 - gap * 2) / 3f;
-            bUser.set(tx, by, tx + bw, by + bh);
-            bPass.set(tx + bw + gap, by, tx + bw * 2 + gap, by + bh);
-            bShow.set(tx + (bw + gap) * 2, by, w - tx, by + bh);
-            button(c, bUser, "Kullanıcı Adı", accent, false);
-            button(c, bPass, "Şifre", accent, true);
-            button(c, bShow, showing ? "Gizle" : "Göster", accent, false);
+            float bh = Ui.dp(34), by = y + hgt - bh - Ui.dp(10);
+            bShow.set(tx, by, w - Ui.dp(8) - tx, by + bh);
+            button(c, bShow, showing ? "Gizle" : "Göster", accent, true);
         }
 
         private void button(Canvas c, RectF b, String text, int accent, boolean strong) {
@@ -287,7 +315,8 @@ final class VaultWidget extends Widgets.Widget {
         private void drawPad(Canvas c, float w, float h, int accent) {
             float top = headH() + Ui.dp(4), bottom = h - Ui.dp(22);
             float size = Math.min(w, bottom - top);
-            float step = size / 3f, ox = (w - size) / 2f, oy = top + (bottom - top - size) / 2f;
+            step = Math.max(1, size / 3f);
+            float ox = (w - size) / 2f, oy = top + (bottom - top - size) / 2f;
             dotR = Math.max(Ui.dp(6), step * 0.1f);
             for (int i = 0; i < 9; i++) { dx[i] = ox + step * (i % 3 + 0.5f); dy[i] = oy + step * (i / 3 + 0.5f); }
             if (!seq.isEmpty()) {

@@ -129,7 +129,7 @@ public sealed class MailService
                         var r = await CheckAsync(a, pass, cfg.Important, names, ct);
                         st.Unread = r.Unread; st.Important = r.Important; st.From = r.From;
                     }
-                    catch (Exception ex) { st.Error = Explain(ex); Log.Warn($"mail: {a.Name}: {ex.Message}"); }
+                    catch (Exception ex) { st.Error = Explain(ex, a.Kind); Log.Warn($"mail: {a.Name}: {ex.Message}"); }
                 }
                 lock (_state) _state[a.Id] = st;
             }
@@ -140,8 +140,10 @@ public sealed class MailService
     }
 
     /// <summary>The error as the card shows it.</summary>
-    private static string Explain(Exception ex) => ex switch
+    private static string Explain(Exception ex, string kind) => ex switch
     {
+        // Gmail and Yandex refuse the account's normal password over IMAP: only an app password works
+        ImapAuthException when kind is "gmail" or "yandex" => "Giriş reddedildi: normal şifre değil, uygulama şifresi gerekli",
         ImapAuthException => "Şifre ya da kullanıcı adı yanlış",
         SocketException or TimeoutException or OperationCanceledException => "Sunucuya ulaşılamıyor",
         System.Security.Authentication.AuthenticationException => "Güvenli bağlantı kurulamadı",
@@ -202,7 +204,9 @@ public sealed class MailService
         var imap = new Imap(ssl, cts.Token);
         var greet = await imap.LineAsync();
         if (!greet.StartsWith("* OK", StringComparison.OrdinalIgnoreCase)) throw new IOException("greeting");
-        var login = await imap.CommandAsync($"LOGIN {Imap.Quote(a.User)} {Imap.Quote(password)}");
+        // app passwords are shown as "abcd efgh ijkl mnop"; the spaces are not part of them
+        if (a.Kind is "gmail" or "yandex") password = password.Replace(" ", "");
+        var login = await imap.CommandAsync($"LOGIN {Imap.Quote(a.User.Trim())} {Imap.Quote(password)}");
         if (!login.Ok) throw new ImapAuthException(login.Status);
         var status = await imap.CommandAsync("STATUS INBOX (UNSEEN)");
         var unread = 0;

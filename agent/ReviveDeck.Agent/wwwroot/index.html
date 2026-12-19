@@ -21,6 +21,7 @@
     <button class="vtab on" data-view="panel"><span class="vi" data-icon="dashboard"></span>Panel</button>
     <button class="vtab" data-view="shortcuts"><span class="vi" data-icon="apps"></span>Kısayollar</button>
     <button class="vtab" data-view="todo"><span class="vi" data-icon="checklist"></span>Yapılacaklar</button>
+    <button class="vtab" data-view="vault"><span class="vi" data-icon="key"></span>Şifreler</button>
     <button class="vtab" data-view="settings"><span class="vi" data-icon="settings"></span>Ayarlar</button>
   </nav>
   <div class="pc">
@@ -207,13 +208,15 @@
     <ul class="todo-list" id="todoList"></ul>
     <div class="row end"><button class="btn ghost" id="todoClear" hidden><span class="vi" data-icon="delete_sweep"></span>Bitenleri Temizle</button></div>
   </section>
+</main>
 
+<main id="viewVault" hidden>
   <section class="card" id="vault">
     <div class="head">
       <h2>Şifre Yöneticisi</h2>
       <span class="muted" id="vCount"></span>
     </div>
-    <p class="muted">Şifreler bu bilgisayarda, Windows hesabının anahtarıyla şifrelenmiş olarak saklanır (vault.dat); ayar dışa aktarımına girmez. Tablette "Şifreler" widget'ı desenle açılır, belirlenen süre dokunulmazsa ya da sayfa değişince kendiliğinden kilitlenir. Tablete şifre yalnız "Göster"e basınca gider; "Yaz" şifreyi tablete göndermeden bilgisayarda öndeki pencereye yazar.</p>
+    <p class="muted">Şifreler bu bilgisayarda, Windows hesabının anahtarıyla şifrelenmiş olarak saklanır (vault.dat); ayar dışa aktarımına girmez. Tablette "Şifreler" widget'ı desenle açılır, belirlenen süre dokunulmazsa ya da sayfa değişince kendiliğinden kilitlenir. Tablete şifre yalnız "Göster"e basınca gider ve 10 saniye görünür.</p>
     <div class="vgrid">
       <div class="vpat">
         <canvas id="vPad" width="240" height="240"></canvas>
@@ -302,10 +305,10 @@
         <div class="sblock wide">
           <h3>Tema</h3>
           <div class="styles" id="lStyle"></div>
-          <p class="muted">Tablet ve bu ayar sayfası seçilen temayla görünür. Klasik dışındaki temalarda kartlar camdır; logo, ikonlar, düğmeler ve widget'lar temanın kendi renklerini alır. Onyx simsiyahtır (OLED ekranda pikseller kapalı kalır).</p>
+          <p class="muted">Tablet ve bu ayar sayfası seçilen temayla görünür. Klasik dışındaki temalarda kartlar camdır; logo, ikonlar, düğmeler ve widget'lar temanın kendi renklerini alır. Onyx simsiyahtır (OLED ekranda pikseller kapalı kalır); kartlar birkaç ton açıktır ve Klasik gibi seçtiğin vurgu rengini kullanır.</p>
           <div class="fld"><span>Kartlar</span><div class="seg" id="lCards"></div></div>
-          <p class="muted">Düz: köşesiz (saatler, düğmeler ve kapaklar dahil), kartlar bitişik ve aralarında ince çizgiler. Cam yalnızca Klasik temada seçilebilir.</p>
-          <p class="muted" id="accentNote" hidden>Vurgu rengi yalnızca Klasik temada kullanılır.</p>
+          <p class="muted">Düz: köşesiz (saatler, düğmeler ve kapaklar dahil), kartların arasında çizgi yok, yalnızca 2 piksel boşluk. Cam yalnızca Klasik temada seçilebilir.</p>
+          <p class="muted" id="accentNote" hidden>Vurgu rengi yalnızca Klasik ve Onyx temalarında kullanılır.</p>
         </div>
         <div class="sblock">
           <h3>Mod</h3>
@@ -366,15 +369,9 @@
           <h3>Yerleşim</h3>
           <div class="fld"><span>Widget Aralığı</span><div class="seg" id="tGap"></div></div>
           <div class="fld"><span>Sayfa Menüsü</span><div class="seg" id="tMenu"></div></div>
-          <p class="muted">Gizli: menü ve üst bilgi görünmez, ekranın tamamı widget'ların. Sayfalar parmakla kaydırılarak değişir, altta sayfanın adı kısa süre görünür. Menü için boş bir yere çift dokun. Boş bir yere basılı tutmak Kaydırma Kilidini açar ya da kapatır: açıkken sayfa kaydırmayla değişmez, kaydırıcılar ve müzik çubuğu rahat kullanılır.</p>
+          <p class="muted">Gizli: menü görünmez, ekranın tamamı widget'ların. Sayfalar parmakla kaydırılarak değişir, altta sayfanın adı kısa süre görünür. Menü için boş bir yere çift dokun. Boş bir yere basılı tutmak Kaydırma Kilidini açar ya da kapatır: açıkken sayfa kaydırmayla değişmez, kaydırıcılar ve müzik çubuğu rahat kullanılır.</p>
           <div class="fld"><span>Sayfa Sekmeleri</span><div class="seg" id="tTabs"></div></div>
           <p class="muted">Sadece ikon: üstte/altta küçük ikon sekmeleri; solda/sağda dar bir çubuk, üstünde sadece logo.</p>
-        </div>
-        <div class="sblock">
-          <h3>Üst Bilgi</h3>
-          <label class="check"><input type="checkbox" id="tName"> Bilgisayarın adı</label>
-          <label class="check"><input type="checkbox" id="tLatency"> Bağlantı gecikmesi (ms)</label>
-          <label class="check"><input type="checkbox" id="tBattery"> Tabletin pili</label>
         </div>
         <div class="sblock">
           <h3>Gece Karartma</h3>
@@ -391,6 +388,8 @@
           <label class="check"><input type="checkbox" id="dOn"> Masadan kalkınca tableti karart</label>
           <div class="fld"><span>Kısma</span><div class="seg" id="dDim"></div></div>
           <div class="fld"><span>Gece Saati</span><div class="seg" id="dClock"></div></div>
+          <div class="fld"><span>Gece Saati Tasarımı</span><div class="seg" id="dFace"></div></div>
+          <div class="fld" id="dColorRow"><span>Rakam Renkleri</span><div class="crow" id="dColor"></div></div>
           <label>Kısık Parlaklık <span class="muted" id="dLevelV"></span><input type="range" id="dLevel" min="5" max="80" step="5"></label>
           <label class="check"><input type="checkbox" id="dFull"> Tam ekran uygulama açıkken (film, oyun) boşta sayma</label>
           <label class="check"><input type="checkbox" id="dWelcome"> Dönünce "Sen Yokken" özeti göster</label>
@@ -506,7 +505,7 @@
     </div>
 
     <div class="spane" data-pane="usage" hidden>
-      <div class="sgrid">
+      <div class="sgrid two">
         <div class="sblock wide">
           <h3>Uygulama Kullanım Raporu</h3>
           <label class="check"><input type="checkbox" id="uOn"> Açık: öndeki programın adı ve süresi kaydedilir</label>
@@ -524,7 +523,7 @@
           <h3>Günlük Hedefler</h3>
           <div id="uGoals" class="ugoals"></div>
           <button class="btn" id="uAddGoal"><span class="vi" data-icon="add"></span>Hedef Ekle</button>
-          <p class="muted">Aşılınca tablette uyarı çıkar ve Ekran Süresi kartının yüzü üzülür.</p>
+          <p class="muted">Aşılınca tablette uyarı çıkar.</p>
         </div>
         <div class="sblock">
           <h3>Haftalık Özet</h3>

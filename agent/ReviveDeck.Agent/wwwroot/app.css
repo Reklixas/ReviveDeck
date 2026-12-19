@@ -578,3 +578,10 @@ p.ok { display: flex; align-items: center; gap: 6px; }
 .vrow .t span, .vrow .u { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vrow code { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vrow .acts { display: flex; gap: 2px; }
+
+/* a look option the widget does not use in its current design: faded, not clickable */
+.fld.off, .sblock.off, .crow.off { opacity: .4; pointer-events: none; filter: grayscale(.6); }
+.seg button.off { opacity: .35; cursor: not-allowed; }
+/* two equal columns under full-width blocks (Kullanım: Günlük Hedefler | Haftalık Özet) */
+.sgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .sgrid.two { grid-template-columns: 1fr; } }

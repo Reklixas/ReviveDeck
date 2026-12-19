@@ -4,9 +4,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -41,7 +38,8 @@ final class Ui {
     /**
      * A styled look (Ayarlar → Görünüm → Tema stili): its colours, background glows, glass and stat colours.
      * Aurora: deep navy and blue light. Nature: forest green with sunlight. Fire: embers and flame orange.
-     * Onyx: true OLED black (pixels off), solid black cards with big rounded corners.
+     * Onyx: a pure black page (pixels off on OLED), cards and menu a few greys lighter; no colour of its own: like
+     * Classic, the picked accent colours the details.
      * Summer: a turquoise sea under the sun. Winter: ice blue and snow. Love: rose and crimson. Purple: violet and
      * magenta. Ocean: the deep sea, cyan and turquoise.
      */
@@ -84,10 +82,10 @@ final class Ui {
             new int[] {0xFFF97316, 0xFFEF4444, 0xFFFACC15, 0xFFFB7185});
 
     static final Skin ONYX = new Skin("onyx",
-            new int[] {0xFF000000, 0xFF0B0B0C, 0xFF1C1C1E, 0xFF1A1A1C, 0xFFFFFFFF, 0xFF8E8E93},
+            new int[] {0xFF000000, 0xFF111113, 0xFF1B1B1E, 0xFF2A2A2E, 0xFFF5F5F7, 0xFF8E8E93},
             new int[] {0xFFF2F2F7, 0xFFFFFFFF, 0xFFE5E5EA, 0xFFD1D1D6, 0xFF000000, 0xFF6C6C70},
             new int[] {0xFF000000, 0xFF000000, 0xFF000000}, 0, 0.5f, 0f, 0, 0.5f, 0f,
-            new int[] {0xFF000000, 0xFF000000}, 0xFFFFFF, 0x1FFFFFFF, 0xFF2C2C2E, 0xFF1C1C1E,
+            new int[] {0xFF0A0A0B, 0xFF0A0A0B}, 0xFFFFFF, 0x1FFFFFFF, 0xFF2C2C30, 0xFF1F1F22,
             new int[] {0xFF30D158, 0xFFFF9F0A, 0xFF0A84FF, 0xFFBF5AF2});
 
     static final Skin SUMMER = new Skin("summer",
@@ -545,28 +543,7 @@ final class Ui {
             new int[] {0xE6251A19, 0xF016100F}, 0xF6CAC6, 0x4DFAE0DE, 0xFFA87470, 0xFF37928A,
             new int[] {0xFFF0A6A0, 0xFF4FD1C5, 0xFFF6D49B, 0xFFB794F4});
 
-    /**
-     * Liquid Glass (Glassmorphism 2.0), dark: frosted see-through cards over a deep night with cyan and magenta light,
-     * an iridescent edge and a bright top rim (see {@link LiquidGlass}).
-     */
-    static final Skin LIQUID = new Skin("liquid",
-            new int[] {0xFF0B0B1A, 0x26B8C4FF, 0x33B8C4FF, 0x4DC9D2FF, 0xFFF4F6FF, 0xFFA9B0CC},
-            new int[] {0xFFEDE8F7, 0xFFFFFFFF, 0xFFF3EFFB, 0xFFDCD3EE, 0xFF1C1830, 0xFF6E6886},
-            new int[] {0xFF1A1440, 0xFF0B0B1A, 0xFF07060F}, 0x5522D3EE, 0.1f, 0.05f, 0x50D946EF, 0.95f, 0.95f,
-            new int[] {0xE6120F2A, 0xF00B0B1A}, 0xC8D0FF, 0x4DE0E6FF, 0xFF22D3EE, 0xFFA855F7,
-            new int[] {0xFF22D3EE, 0xFFA855F7, 0xFFF472B6, 0xFF60A5FA});
-    /** Liquid Glass, light: milky glass on a pastel blue, lavender and pink wash. Always light. */
-    static final Skin LIQUIDLIGHT = new Skin("liquidlight",
-            new int[] {0xFFEDE8F7, 0xFFFFFFFF, 0xFFF3EFFB, 0xFFDCD3EE, 0xFF1C1830, 0xFF6E6886},
-            new int[] {0xFFEDE8F7, 0xFFFFFFFF, 0xFFF3EFFB, 0xFFDCD3EE, 0xFF1C1830, 0xFF6E6886},
-            new int[] {0xFFCDE3F7, 0xFFE9DDF8, 0xFFF9DDE6}, 0x77FFB4C8, 0.95f, 0.1f, 0x6690C8FF, 0.05f, 0.95f,
-            new int[] {0xB3FFFFFF, 0x99F5F0FF}, 0xFFFFFF, 0x99FFFFFF, 0xFF8B7CF6, 0xFFF472B6,
-            new int[] {0xFF7C6CF2, 0xFFEC4899, 0xFF0EA5E9, 0xFFF59E0B});
-
-    /** One of the two Liquid Glass styles. */
-    static boolean liquid() { return skin == LIQUID || skin == LIQUIDLIGHT; }
-
-    private static final Skin[] SKINS = {LIQUID, LIQUIDLIGHT, AURORA, NATURE, FIRE, ONYX, SUMMER, WINTER, LOVE, PURPLE, OCEAN,
+    private static final Skin[] SKINS = {AURORA, NATURE, FIRE, ONYX, SUMMER, WINTER, LOVE, PURPLE, OCEAN,
             SUNSET, FOREST, DESERT, GLACIER, VOLCANO, TROPICAL, THUNDER, MOONLIGHT, SAKURA, AUTUMN, CYBERPUNK, MATRIX, HOLOGRAM, QUANTUM, CIRCUIT, NEON, STEALTH, DIGITAL, GALAXY, NEBULA, ECLIPSE, COSMOS, CRYSTAL, MYSTIC, PHOENIX, DRAGON, TITANIUM, OBSIDIAN, ROYAL, MONOCHROME,
             METRO, TOKYO, MANHATTAN, BAUHAUS, ARTDECO, CONCRETE, VENICE, ALPINE, VHS, ARCADE, POLAROID, CASSETTE, SYNTHWAVE, VINTAGE, PIXEL, DISCO, CARBON, COPPER, CHROME, MARBLE, VELVET, CERAMIC, AMBER, PEARL, VINYL, JAZZ, BLUES, OPERA, ELECTRIC, RHYTHM, SAMURAI, STEAMPUNK, NOIR, CASINO, LUNAR, SAFARI, ROYALTY, ALCHEMY, COBALT, MIRAGE};
 
@@ -582,8 +559,8 @@ final class Ui {
         skin = null;
         for (Skin k : SKINS) if (k.name.equals(name)) skin = k;
         aurora = skin != null;
-        // the logo, icons, buttons and charts take the style's colour; the picked accent only in Classic
-        accent = skin != null ? skin.stats[0] : userAccent;
+        // the logo, icons, buttons and charts take the style's colour; the picked accent in Classic and Onyx
+        accent = skin != null && skin != ONYX ? skin.stats[0] : userAccent;
     }
     /** "Düz" (flat) cards: no rounded corners anywhere, whatever a widget asks for (clocks, buttons, covers included). */
     static boolean flat() { return "flat".equals(cards); }
@@ -597,7 +574,7 @@ final class Ui {
      */
     static void soft(android.view.View v) { v.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null); }
 
-    /** Widget cards: "rounded", "glass" or "flat" (square, touching, split by lines). */
+    /** Widget cards: "rounded", "glass" or "flat" (square, 2 px apart, no lines). */
     static String cards = "rounded";
 
     /**
@@ -619,14 +596,7 @@ final class Ui {
             int[] c = isLight ? skin.light : skin.dark;
             BG = c[0]; PANEL = c[1]; PANEL2 = c[2]; LINE = c[3]; TEXT = c[4]; MUTED = c[5];
             if (isLight) lightContrast(); else LINE = darkSoft(LINE);
-            if (skin == ONYX && !isLight) {
-                // Onyx has no greys: black, and every second surface, line and quiet text tinted with the accent
-                PANEL2 = mix(0xFF000000, accent, 0.16f);
-                LINE = mix(0xFF000000, accent, 0.20f);
-                MUTED = mix(0xFFFFFFFF, accent, 0.42f);
-                ONYX.tabFrom = mix(0xFF000000, accent, 0.42f);
-                ONYX.tabTo = mix(0xFF000000, accent, 0.24f);
-            }
+            if (skin == ONYX && !isLight) LINE = 0xFF2A2A2E; // the edges stay visible on black
             return;
         }
         if (isLight) {
@@ -638,11 +608,11 @@ final class Ui {
         }
     }
     /** The style's own colour: Aurora blue, Nature green, Fire orange; Classic and Onyx follow the accent. */
-    static int hue() { return skin == null ? accent : skin.stats[0]; }
+    static int hue() { return skin == null || skin == ONYX ? accent : skin.stats[0]; }
 
     /** Metric colours: CPU, GPU, RAM, network (each style has its own; Classic: accent, amber, sky, violet). */
     static int stat(int i) {
-        if (skin != null) return skin.stats[i & 3];
+        if (skin != null && (skin != ONYX || (i & 3) != 0)) return skin.stats[i & 3];
         switch (i & 3) { case 0: return accent; case 1: return 0xFFFFB020; case 2: return 0xFF4FC3F7; default: return 0xFFB388FF; }
     }
 
@@ -654,7 +624,7 @@ final class Ui {
      * (clock faces, overlays): styled looks have no greys.
      */
     static int grey(int c) {
-        if (skin == null) return c;
+        if (skin == null || skin == ONYX) return c;
         int a = c >>> 24, hue = hue();
         float l = lum(c), h = Math.max(0.05f, lum(hue));
         int tinted = l <= h ? mix(0xFF000000, hue, l / h) : mix(hue, 0xFFFFFFFF, (l - h) / Math.max(0.05f, 1 - h));
@@ -706,29 +676,16 @@ final class Ui {
         boolean flat = "flat".equals(cards);
         boolean glass = "glass".equals(cards) || (aurora && !flat);
         if (flat) {
-            int fill = custom != 0 ? custom : cardAlpha < 255 ? alpha(PANEL, cardAlpha / 255f) : PANEL;
-            if (((fill >>> 24) & 0xFF) < 0xFF) {
-                // see-through: a full thin frame (a line layer behind would show through)
-                GradientDrawable g = new GradientDrawable();
-                g.setColor(fill);
-                g.setStroke(Math.max(1, dp(1)), LINE);
-                return g;
-            }
-            GradientDrawable line = new GradientDrawable();
-            line.setColor(LINE | 0xFF000000);
-            GradientDrawable body = new GradientDrawable();
-            body.setColor(fill);
-            android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {line, body});
-            int px = Math.max(1, dp(1));
-            l.setLayerInset(1, 0, 0, px, px);
-            return l;
+            // flat: a square card, no edge lines (the page leaves a 2 px gap between cards)
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(custom != 0 ? custom : cardAlpha < 255 ? alpha(PANEL, cardAlpha / 255f) : PANEL);
+            return g;
         }
-        if (liquid() && custom == 0) return new LiquidGlass(dp(Math.max(radiusDp, 22)));
         if (skin == ONYX && custom == 0) {
-            // Onyx: a solid black card, big round corners and a hairline edge
+            // Onyx: a solid dark grey card on the black page, round corners and a hairline edge
             GradientDrawable g = new GradientDrawable();
             g.setColor(cardAlpha < 255 ? alpha(PANEL, Math.max(cardAlpha, 200) / 255f) : PANEL);
-            g.setCornerRadius(corner(dp(Math.max(radiusDp, 26))));
+            g.setCornerRadius(corner(dp(radiusDp)));
             g.setStroke(Math.max(1, dp(1)), LINE);
             return g;
         }
@@ -747,63 +704,6 @@ final class Ui {
             return g;
         }
         return card(custom != 0 ? custom : PANEL, radiusDp, custom == 0);
-    }
-
-    /**
-     * A Liquid Glass card (Glassmorphism 2.0), drawn cheaply enough for old tablets: no live blur, but a milky
-     * see-through fill, a soft sheen from the top left, an iridescent edge (white, cyan, violet, pink) and a bright
-     * rim along the top where the light falls. The shaders are made once per size, never per frame.
-     */
-    static final class LiquidGlass extends android.graphics.drawable.Drawable {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF(), in = new RectF();
-        private final float rad;
-
-        LiquidGlass(float rad) {
-            this.rad = rad;
-            edge.setStyle(Paint.Style.STROKE);
-            rim.setStyle(Paint.Style.STROKE);
-            for (Paint p : new Paint[] {fill, sheen, edge, rim}) p.setColor(0xFFFFFFFF); // the shader's alpha counts in full
-        }
-
-        @Override protected void onBoundsChange(android.graphics.Rect b) {
-            float sw = Math.max(1f, dp(1.2f));
-            r.set(b);
-            r.inset(sw / 2f, sw / 2f);
-            in.set(r);
-            in.inset(sw, sw);
-            edge.setStrokeWidth(sw);
-            rim.setStrokeWidth(sw);
-            float w = Math.max(1, r.width()), h = Math.max(1, r.height());
-            float k = cardAlpha < 255 ? Math.max(0.6f, cardAlpha / 255f) : 1f; // a wallpaper behind: a little clearer
-            int t = glass(light ? 0.80f * k : 0.15f * k), e = glass(light ? 0.52f * k : 0.05f * k);
-            fill.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, t, e, Shader.TileMode.CLAMP));
-            sheen.setShader(new RadialGradient(r.left + w * 0.18f, r.top, Math.max(w, h) * 0.75f,
-                    alpha(0xFFFFFF, light ? 0.55f : 0.14f), 0x00FFFFFF, Shader.TileMode.CLAMP));
-            int[] iris = light
-                    ? new int[] {alpha(0xFFFFFF, 1f), alpha(0xC4B5FD, 0.75f), alpha(0xF9A8D4, 0.70f), alpha(0x93C5FD, 0.75f), alpha(0xFFFFFF, 0.95f)}
-                    : new int[] {alpha(0xFFFFFF, 0.55f), alpha(0x67E8F9, 0.40f), alpha(0xA78BFA, 0.30f), alpha(0xF472B6, 0.45f), alpha(0xFFFFFF, 0.30f)};
-            edge.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, iris, null, Shader.TileMode.CLAMP));
-            rim.setShader(new LinearGradient(0, in.top, 0, in.top + Math.min(h * 0.4f, dp(40)),
-                    alpha(0xFFFFFF, light ? 0.95f : 0.45f), 0x00FFFFFF, Shader.TileMode.CLAMP));
-        }
-
-        /** The glass's own tint (the style's), at this alpha. */
-        private static int glass(float a) { return alpha(skin != null ? skin.glass : 0xFFFFFF, Math.min(1f, a)); }
-
-        @Override public void draw(Canvas c) {
-            float cr = corner(rad);
-            c.drawRoundRect(r, cr, cr, fill);
-            c.drawRoundRect(r, cr, cr, sheen);
-            float ci = Math.max(0, cr - edge.getStrokeWidth());
-            c.drawRoundRect(in, ci, ci, rim);
-            c.drawRoundRect(r, cr, cr, edge);
-        }
-
-        @Override public void setAlpha(int a) {}
-        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** a → b by t (0…1), colour by colour channel. */
@@ -1217,9 +1117,14 @@ final class Ui {
                 // a symbol or letter on a plate of its own colour (the style's colour unless the user picked one)
                 dst.set(cx - s / 2, icy - s / 2, cx + s / 2, icy + s / 2);
                 float pr = corner(s * 0.26f);
-                fill.setColor(mix(card, color, light ? 0.16f : 0.22f));
+                // the plate must stand out from the card: when the shortcut's colour is close to the card's tone
+                // (light brown on a light brown card), it is pushed a few tones darker or lighter
+                int plate = mix(card, color, light || pale ? 0.30f : 0.38f);
+                if (Math.abs(lum(plate) - lum(card)) < 0.10f) plate = mix(plate, lum(card) > 0.45f ? 0xFF000000 : 0xFFFFFFFF, 0.22f);
+                fill.setColor(plate);
                 c.drawRoundRect(dst, pr, pr, fill);
-                int ic = light || pale ? deep(color) : mix(color, 0xFFFFFFFF, 0.15f);
+                int ic = lum(plate) > 0.5f ? deep(color) : mix(color, 0xFFFFFFFF, 0.55f);
+                if (Math.abs(lum(ic) - lum(plate)) < 0.30f) ic = lum(plate) > 0.5f ? 0xFF15181D : 0xFFFFFFFF;
                 float is = s * 0.6f * iconScale;
                 glyph.setShader(null);
                 glyph.setColor(ic);
@@ -1270,7 +1175,10 @@ final class Ui {
             }
 
             if (hasLabel) {
-                text.setColor(alpha(ink, 0.88f));
+                // the label in the card's own tone, a few shades deeper (pale card) or lighter (dark card), never
+                // the theme's text colour blindly: white text on a light brown card cannot be read
+                int lc = pale || lum(card) > 0.5f ? mix(card, 0xFF000000, 0.72f) : mix(card, 0xFFFFFFFF, 0.85f);
+                text.setColor(lc);
                 text.setTypeface(Ui.bold);
                 text.setTextSize(Math.max(dp(9.5f), Math.min(dp(13), rect.height() * 0.095f)));
                 float base = Math.min(rect.bottom - line - dp(6) - text.descent(), icy + s / 2 + dp(8) - text.ascent());
@@ -1835,7 +1743,7 @@ final class Ui {
 
     static final class PageView extends ViewGroup {
         int cols = 8, rows = 5;
-        int gapDp = 12;
+        float gapDp = 12;
 
         /** Where a widget sits, in cells. */
         static final class Cell extends ViewGroup.LayoutParams {

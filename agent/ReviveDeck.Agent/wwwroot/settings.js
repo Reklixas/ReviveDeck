@@ -5,7 +5,7 @@ const look = { cfg: null, fonts: [], wallpaperId: null, timer: 0 };
 
 // ------------------------------------------------------------------ views and tabs
 
-const VIEWS = { panel: "viewPanel", shortcuts: "viewShortcuts", todo: "viewTodo", settings: "viewSettings" };
+const VIEWS = { panel: "viewPanel", shortcuts: "viewShortcuts", todo: "viewTodo", vault: "viewVault", settings: "viewSettings" };
 function showView(name) {
   if (!VIEWS[name]) name = "panel";
   for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== name;
@@ -27,7 +27,8 @@ function drawViewIcons() {
 iconsReady.then(drawViewIcons);
 
 try {
-  if (localStorage.getItem("rd.view") === "settings") showView("settings");
+  const v = localStorage.getItem("rd.view");
+  if (v === "settings" || v === "vault") showView(v);
   if (localStorage.getItem("rd.pane")) showPane(localStorage.getItem("rd.pane"));
 } catch { }
 
@@ -69,10 +70,6 @@ const STYLES = [
     svg: `<svg viewBox="0 0 40 40"><defs><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a212c"/><stop offset="1" stop-color="#0b0e13"/></linearGradient></defs>
       <rect x="3" y="3" width="34" height="34" rx="9" fill="url(#gc)" stroke="#2a3342"/>
       <polyline points="8,22 14,22 17,14 21,28 24,19 27,22 32,22" fill="none" stroke="#3dffa8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
-  { id: "liquid", name: "Liquid Glass Koyu", desc: "Sıvı cam, gece ve neon ışık",
-    svg: `<svg viewBox="0 0 40 40"><defs><linearGradient id="glq" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1440"/><stop offset="1" stop-color="#07060f"/></linearGradient><linearGradient id="glqe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#67e8f9"/><stop offset=".7" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><rect x="3" y="3" width="34" height="34" rx="9" fill="url(#glq)"/><circle cx="11" cy="11" r="8" fill="#22d3ee" opacity=".55"/><circle cx="30" cy="30" r="9" fill="#d946ef" opacity=".5"/><rect x="9" y="11" width="22" height="18" rx="6" fill="#fff" fill-opacity=".16" stroke="url(#glqe)" stroke-width="1.4"/><path d="M13 13.5 H27" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/></svg>` },
-  { id: "liquidlight", name: "Liquid Glass Açık", desc: "Süt cam, pastel mavi ve pembe",
-    svg: `<svg viewBox="0 0 40 40"><defs><linearGradient id="glql" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cde3f7"/><stop offset=".5" stop-color="#e9ddf8"/><stop offset="1" stop-color="#f9dde6"/></linearGradient><linearGradient id="glqle" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#c4b5fd"/><stop offset=".7" stop-color="#f9a8d4"/><stop offset="1" stop-color="#93c5fd"/></linearGradient></defs><rect x="3" y="3" width="34" height="34" rx="9" fill="url(#glql)"/><circle cx="30" cy="10" r="8" fill="#ffb4c8" opacity=".7"/><circle cx="10" cy="31" r="8" fill="#90c8ff" opacity=".6"/><rect x="9" y="11" width="22" height="18" rx="6" fill="#fff" fill-opacity=".75" stroke="url(#glqle)" stroke-width="1.4"/><path d="M13 16 H23 M13 20 H27 M13 24 H20" stroke="#8b7cf6" stroke-width="1.6" stroke-linecap="round"/></svg>` },
   { id: "aurora", name: "Aurora", desc: "Lacivert gece, kutup ışıkları",
     svg: `<svg viewBox="0 0 40 40"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a66"/><stop offset="1" stop-color="#060b1f"/></linearGradient>
       <linearGradient id="gb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34d399"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>
@@ -95,7 +92,7 @@ const STYLES = [
       <ellipse cx="20" cy="33" rx="11" ry="3" fill="#f97316" opacity=".25"/>
       <path d="M20 7 C22 13, 29 15, 28 24 C27.5 30, 24 33, 20 33 C15 33, 12 29.5, 12.5 24.5 C13 20, 16 18.5, 16.5 14 C18.5 16, 19 18, 19 20 C21 17, 21 12, 20 7Z" fill="url(#go)"/>
       <path d="M20 21 C22 24, 24 25.5, 23.5 28.5 C23 31, 21.5 32, 20 32 C18 32, 16.5 30.5, 16.8 28.2 C17 26, 19 25, 20 21Z" fill="#fde68a"/></svg>` },
-  { id: "onyx", name: "Onyx", desc: "OLED siyahı, siyah haplar",
+  { id: "onyx", name: "Onyx", desc: "Simsiyah zemin, seçtiğin vurgu rengi",
     svg: `<svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="9" fill="#000" stroke="#2c2c2e"/>
       <rect x="8" y="10" width="24" height="8" rx="4" fill="#1c1c1e"/><circle cx="12" cy="14" r="2" fill="#30d158"/><rect x="16" y="13" width="9" height="2" rx="1" fill="#fff"/>
       <polyline points="8,30 13,26 17,28 22,22 26,25 32,20" fill="none" stroke="#30d158" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -320,10 +317,17 @@ function drawLook() {
   drawStyles(c.style);
   // glass is the Classic style's own choice (the other styles are glass already); the accent too
   const classic = !c.style || c.style === "classic";
-  seg($("lCards"), classic ? [["rounded", "Yuvarlak"], ["glass", "Cam"], ["flat", "Düz"]] : [["rounded", "Yuvarlak"], ["flat", "Düz"]],
+  seg($("lCards"), [["rounded", "Yuvarlak"], ["glass", "Cam"], ["flat", "Düz"]],
     !classic && c.cards === "glass" ? "rounded" : c.cards, (v) => setLook("cards", v));
-  $("accentBlock").hidden = !classic;
-  $("accentNote").hidden = classic;
+  if (!classic) {
+    const g = $("lCards").querySelector('[data-v="glass"]');
+    g.disabled = true; g.classList.add("off"); g.title = "Cam yalnızca Klasik temada seçilebilir";
+  }
+  // Onyx has no colour of its own: like Classic, the picked accent colours its details
+  const ownAccent = classic || c.style === "onyx";
+  // the accent stays in view, faded and locked, in themes that do not use it
+  $("accentBlock").classList.toggle("off", !ownAccent);
+  $("accentNote").hidden = ownAccent;
   seg($("lTheme"), [["dark", "Koyu"], ["light", "Açık"], ["auto", "Otomatik"]], c.theme, (v) => setLook("theme", v));
   $("lAutoBox").hidden = c.theme !== "auto";
   seg($("lAuto"), [["time", "Saate göre"], ["sun", "Gün doğumu / batımı"]], c.auto, (v) => setLook("auto", v));
@@ -362,9 +366,6 @@ function drawLook() {
   seg($("tGap"), [["s", "Dar"], ["", "Normal"], ["l", "Geniş"]], c.gap, (v) => setLook("gap", v));
   seg($("tMenu"), [["left", "Solda"], ["right", "Sağda"], ["top", "Üstte"], ["bottom", "Altta"], ["hidden", "Gizli"]], c.menu, (v) => setLook("menu", v));
   seg($("tTabs"), [["both", "İkon ve ad"], ["icon", "Sadece ikon"]], c.tabs, (v) => setLook("tabs", v));
-  $("tName").checked = c.showName;
-  $("tLatency").checked = c.showLatency;
-  $("tBattery").checked = c.showBattery;
   $("tNight").checked = c.nightDim;
   if (document.activeElement !== $("tNightFrom")) $("tNightFrom").value = c.nightFrom;
   if (document.activeElement !== $("tNightTo")) $("tNightTo").value = c.nightTo;
@@ -376,7 +377,14 @@ function drawLook() {
   seg($("dDim"), [["1", "1 dk"], ["2", "2 dk"], ["5", "5 dk"], ["10", "10 dk"]], String(c.deskDim), (v) => setLook("deskDim", Number(v)));
   seg($("dClock"), [["3", "3 dk"], ["5", "5 dk"], ["10", "10 dk"], ["30", "30 dk"]], String(c.deskClock), (v) => setLook("deskClock", Number(v)));
   $("dLevel").value = c.deskLevel; $("dLevelV").textContent = `%${c.deskLevel}`;
-  for (const id of ["dDim", "dClock"]) $(id).classList.toggle("off", !c.deskOn);
+  seg($("dFace"), [["", "Klasik"], ["bold", "Renkli Rakamlar"]], c.deskFace || "", (v) => setLook("deskFace", v));
+  // the bold night clock's palettes: two (or four) colours that take turns digit by digit
+  const DESK_COLORS = { red: ["#FF5A4E", "#FF8A80"], blue: ["#4AA3F0", "#1F78D1"], mix: ["#4AA3F0", "#FF9F4A", "#1F6FD1", "#F27A1A"], green: ["#4CD964", "#2FB24A"],
+    purple: ["#B18CFF", "#8A5CF5"], pink: ["#FF7AB6", "#E0559A"], yellow: ["#FFD84A", "#F2B705"], grey: ["#B8BEC6", "#8E959E"] };
+  $("dColor").innerHTML = Object.entries(DESK_COLORS).map(([k, cs]) => `<button type="button" class="cdot ${(c.deskColor || "red") === k ? "on" : ""}" data-v="${k}" title="${k}" style="background:linear-gradient(135deg, ${cs[0]} 50%, ${cs[1]} 50%)"></button>`).join("");
+  $("dColor").querySelectorAll("button").forEach((b) => (b.onclick = () => setLook("deskColor", b.dataset.v)));
+  $("dColorRow").hidden = c.deskFace !== "bold";
+  for (const id of ["dDim", "dClock", "dFace", "dColor"]) $(id).classList.toggle("off", !c.deskOn);
   for (const id of ["dLevel", "dFull", "dWelcome"]) $(id).disabled = !c.deskOn;
   $("dFull").checked = c.deskFullscreen;
   $("dWelcome").checked = c.deskWelcome;
@@ -403,9 +411,6 @@ bindRange("lBlur", "blur", "lBlurV", (v) => (v ? String(v) : "yok"));
 bindRange("lCard", "cardOpacity", "lCardV", (v) => `%${v}`);
 bindCheck("tHaptics", "haptics");
 bindCheck("tSwipe", "swipe");
-bindCheck("tName", "showName");
-bindCheck("tLatency", "showLatency");
-bindCheck("tBattery", "showBattery");
 bindCheck("tNight", "nightDim");
 bindTime("tNightFrom", "nightFrom");
 bindTime("tNightTo", "nightTo");
@@ -457,7 +462,7 @@ $("bResetLook").onclick = async () => {
     wallpaperAccent: false, cardOpacity: 88, font: "", haptics: true, swipe: true, cycle: 0, gap: "", tabs: "both", showName: true, showLatency: true,
     showBattery: true, showVersion: true, nightDim: false, nightLevel: 20, nightFrom: "23:00", nightTo: "07:00",
     shift: true, shiftMinutes: 3, autoBright: "off", refresh: false, refreshAt: "03:00", nightDark: false,
-    deskOn: true, deskDim: 2, deskClock: 5, deskLevel: 15, deskFullscreen: true, deskWelcome: true };
+    deskOn: true, deskDim: 2, deskClock: 5, deskLevel: 15, deskFullscreen: true, deskWelcome: true, deskFace: "", deskColor: "red" };
   drawLook();
   saveLook(true);
 };

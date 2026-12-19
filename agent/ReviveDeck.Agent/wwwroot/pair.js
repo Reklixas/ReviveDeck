@@ -30,12 +30,15 @@ function wifiIcon(dbm) {
 function drawDevices(st) {
   drawAsks(st);
   const list = $("devices");
-  $("noDevices").hidden = st.devices.length > 0;
-  const key = JSON.stringify(st.devices.map((d) => [d.id, d.name, d.online, d.rtt, d.address, d.model, d.android, d.appVersion, d.battery, d.charging, d.wifi, d.own, d.online ? "" : ago(d.lastSeen)]));
+  // only tablets connected now; paired ones stay remembered (they reconnect without pairing again) but are not listed
+  const devs = st.devices.filter((d) => d.online);
+  $("noDevices").hidden = devs.length > 0;
+  $("noDevices").textContent = st.devices.length ? "Şu an bağlı cihaz yok. Eşleşmiş tabletler açılınca kendiliğinden bağlanır." : "Henüz eşleşmiş cihaz yok.";
+  const key = JSON.stringify(devs.map((d) => [d.id, d.name, d.online, d.rtt, d.address, d.model, d.android, d.appVersion, d.battery, d.charging, d.wifi, d.own, d.online ? "" : ago(d.lastSeen)]));
   if (key === devKey || devEditing) return;
   devKey = key;
   list.innerHTML = "";
-  for (const d of st.devices) {
+  for (const d of devs) {
     const li = document.createElement("li");
     li.className = "devcard";
     const about = [d.model, d.android ? "Android " + d.android : "", d.appVersion ? "v" + d.appVersion : ""].filter(Boolean).map(esc).join(" · ");

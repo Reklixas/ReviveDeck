@@ -229,7 +229,8 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     }
 
     @Override public void onBackPressed() {
-        // A wall panel: Back does nothing (the menu is a long press on the PC name).
+        // A wall panel: Back only closes the settings popup (the menu is in that popup).
+        closeSettings();
     }
 
     private void hideSystemBars() {
@@ -337,7 +338,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             sidebar = new LinearLayout(this);
             sidebar.setOrientation(LinearLayout.VERTICAL);
             sidebar.setPadding(Ui.dp(12), Ui.dp(16), Ui.dp(12), Ui.dp(14));
-            if (Ui.skin != null && (!Ui.light || Ui.liquid()))
+            if (Ui.skin != null && !Ui.light)
                 sidebar.setBackgroundDrawable(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                         Ui.skin.side));
             else sidebar.setBackgroundColor(Ui.cardAlpha < 255 ? Ui.alpha(Ui.PANEL, Ui.cardAlpha / 255f) : Ui.PANEL);
@@ -405,33 +406,34 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                 send("work", "a", "toggle");
             }
         });
-        LinearLayout.LayoutParams wsLp = new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30));
+        LinearLayout.LayoutParams wsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(30));
         wsLp.leftMargin = Ui.dp(10);
         header.addView(workSwitch, wsLp);
         workShow(last.get("workmode"));
+        // the PC's name, the delay and the link icon live in the settings popup now; these keep the state for it
         statusDot = new View(this);
-        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Ui.dp(10), Ui.dp(10));
-        dotLp.leftMargin = Ui.dp(12);
-        header.addView(statusDot, dotLp);
         pcName = text(16, Ui.TEXT, true);
-        pcName.setPadding(Ui.dp(8), 0, Ui.dp(10), 0);
-        header.addView(pcName);
         status = text(13, Ui.MUTED, false);
-        header.addView(status);
-        // plug and socket: plugged in while connected; a tap asks whether to disconnect
-        plugBtn = new ConnectUi.PlugButton(this);
-        plugBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { askDisconnect(); }
-        });
-        LinearLayout.LayoutParams plugLp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(30));
-        plugLp.leftMargin = Ui.dp(8);
-        header.addView(plugBtn, plugLp);
+        settingsPopup = null;
         if (versionText == null || hidden) versionText = text(10, Ui.MUTED, false); // hidden menu: not shown
         battery = new Ui.Battery(this);
         battery.set(batteryLevel, batteryCharging);
         LinearLayout.LayoutParams batLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(20));
         batLp.leftMargin = Ui.dp(14);
         header.addView(battery, batLp);
+        // the settings button: at the end of the page menu (the bottom of a side menu, the right of a top / bottom bar)
+        if (!hidden) {
+            View gear = settingsButton();
+            if (side) {
+                LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(44));
+                gLp.topMargin = Ui.dp(8);
+                sidebar.addView(gear, gLp);
+            } else {
+                LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40));
+                gLp.leftMargin = Ui.dp(10);
+                header.addView(gear, gLp);
+            }
+        }
         View.OnLongClickListener longMenu = new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) { showMenu(); return true; }
         };
@@ -463,22 +465,9 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             col.addView(pageView, pageLp);
         }
 
-        JSONObject hd = look.optJSONObject("header");
-        if (hd != null) {
-            pcName.setVisibility(hd.optBoolean("name", true) ? View.VISIBLE : View.GONE);
-            status.setVisibility(hd.optBoolean("latency", true) ? View.VISIBLE : View.GONE);
-            battery.setVisibility(hd.optBoolean("battery", true) ? View.VISIBLE : View.GONE);
-            versionText.setVisibility(hd.optBoolean("version", true) ? View.VISIBLE : View.GONE);
-        }
         String gap = look.optString("gap");
-        pageView.gapDp = flat ? 0 : "s".equals(gap) ? 6 : "l".equals(gap) ? 18 : 12;
-        if (flat) {
-            // flat: the cards touch; a line at the page's top and left closes the grid their right/bottom lines draw
-            android.graphics.drawable.GradientDrawable frame = new android.graphics.drawable.GradientDrawable();
-            frame.setColor(0);
-            frame.setStroke(Math.max(1, Ui.dp(1)), Ui.LINE);
-            pageView.setBackgroundDrawable(frame);
-        }
+        // flat: square cards with only a 2 px gap between them, no lines
+        pageView.gapDp = flat ? 2f / Ui.density : "s".equals(gap) ? 6 : "l".equals(gap) ? 18 : 12;
         if (!look.optBoolean("swipe", true) && !hidden) pageView.swipe = null;
 
         // the page's name, shown for a moment at the bottom when the menu is hidden
@@ -542,7 +531,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
     /** The wallpaper (already blurred and darkened by the PC) or the background colour behind everything. */
     private void applyBackground() {
         int bg = Ui.parseColor(look.optString("bg"), Ui.BG);
-        if (Ui.skin != null && (!Ui.light || Ui.liquid()) && look.optString("bg").length() == 0) {
+        if (Ui.skin != null && !Ui.light && look.optString("bg").length() == 0) {
             // the style's background: a gradient with two soft lights (Aurora: blue and violet, Nature: leaf green
             // and sunlight, Fire: an ember glow rising from the bottom and red at the top)
             Ui.Skin k = Ui.skin;
@@ -574,9 +563,6 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
 
     /** Light or dark now? Auto follows the times set on the PC, or the weather place's sunrise and sunset. */
     private boolean wantLight() {
-        // the two Liquid Glass styles are a dark and a light theme of their own
-        if ("liquidlight".equals(look.optString("style"))) return true;
-        if ("liquid".equals(look.optString("style"))) return false;
         String theme = look.optString("theme", "dark");
         JSONObject care = look.optJSONObject("care"), night = look.optJSONObject("night");
         if (care != null && care.optBoolean("nightDark") && night != null) {
@@ -718,6 +704,8 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         if (dim != deskDimmed) { deskDimmed = dim; applyNight(); }
         if (clock && nightClock == null) {
             nightClock = new Desk.NightClock(this);
+            nightClock.face = d.optString("face");
+            nightClock.color = d.optString("color", "red");
             JSONObject w = last.get("weather");
             if (w != null && w.optBoolean("on") && w.has("temp")) nightClock.temp = Math.round(w.optDouble("temp")) + "°";
             root.addView(nightClock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -966,7 +954,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             t.inline = true;
             if (iconOnly) { t.label = ""; t.inline = false; }
             boolean on = i == page;
-            if (Ui.skin != null && (!Ui.light || Ui.liquid())) {
+            if (Ui.skin != null && !Ui.light) {
                 // styled looks: the open page in the style's gradient
                 t.color = on ? Ui.skin.tabFrom : side ? 0x00000000 : Ui.PANEL2;
                 t.gradientTo = on ? Ui.skin.tabTo : 0;
@@ -1031,7 +1019,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
             pageView.addView(w, new Ui.PageView.Cell(spec.optInt("x"), spec.optInt("y"), spec.optInt("w", 1), spec.optInt("h", 1)));
             widgets.add(w);
         }
-        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "screen", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist", "mail", "agents"}) {
+        for (String type : new String[] {"layout", "sys", "media", "quota", "weather", "running", "obs", "discord", "games", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "football", "ai", "f1", "todo", "netq", "lyrics", "market", "usageicons", "usage", "notifyicons", "notifylist", "mail", "agents"}) {
             JSONObject m = last.get(type);
             if (m != null) for (Widgets.Widget w : widgets) w.update(type, m);
         }
@@ -1356,6 +1344,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         if (s == DeckClient.ONLINE) status.setText(rtt >= 0 ? rtt + " ms" : getString(R.string.state_online));
         else status.setText(s == DeckClient.CONNECTING ? getString(R.string.state_connecting) : "");
         status.setTextColor(s == DeckClient.ONLINE && rtt >= 0 ? Ui.rttColor(rtt) : Ui.MUTED);
+        fillSettings();
         // small and quiet: this app's version, and the PC's when they differ
         String mine = appVersion();
         boolean differs = agentVersion.length() > 0 && !agentVersion.equals(mine);
@@ -1527,6 +1516,64 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         updatePopup.failed(error);
     }
 
+    private ConnectUi.Settings settingsPopup;
+
+    /** The settings icon at the end of the page menu: opens the popup with the PC and the connection. */
+    private View settingsButton() {
+        View v = new View(this) {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                float w = getWidth(), h = getHeight(), s = Math.min(Ui.dp(24), h * 0.6f);
+                if (isPressed()) {
+                    p.setColor(Ui.alpha(Ui.TEXT, 0.10f));
+                    float r = Math.min(w, h) / 2;
+                    c.drawRoundRect(new android.graphics.RectF(0, 0, w, h), r, r, p);
+                }
+                p.setColor(Ui.MUTED);
+                Icons.draw(c, "settings", w / 2, h / 2, s, p);
+            }
+        };
+        v.setClickable(true);
+        v.setContentDescription("Ayarlar");
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View b) {
+                if (Ui.haptics) b.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                showSettings();
+            }
+        });
+        return v;
+    }
+
+    private void showSettings() {
+        if (settingsPopup != null) return;
+        settingsPopup = new ConnectUi.Settings(this, new ConnectUi.Panel() {
+            @Override public void disconnect() { closeSettings(); askDisconnect(); }
+            @Override public void about() { closeSettings(); showAbout(); }
+            @Override public void close() { closeSettings(); }
+        });
+        fillSettings();
+        root.addView(settingsPopup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void closeSettings() {
+        if (settingsPopup != null) root.removeView(settingsPopup);
+        settingsPopup = null;
+    }
+
+    /** The popup's texts from the connection's state; called again whenever it changes. */
+    private void fillSettings() {
+        if (settingsPopup == null || client == null) return;
+        int s = client.state();
+        settingsPopup.online = s == DeckClient.ONLINE;
+        settingsPopup.pc = s == DeckClient.OFFLINE ? getString(R.string.no_pc) : pcLabel;
+        settingsPopup.state = s == DeckClient.ONLINE ? "Bağlı" + (rtt >= 0 ? " · " + rtt + " ms" : "")
+                : s == DeckClient.CONNECTING ? getString(R.string.state_connecting) : "Bağlı Değil";
+        settingsPopup.stateColor = s == DeckClient.ONLINE ? (rtt >= 0 ? Ui.rttColor(rtt) : DOT_ONLINE) : s == DeckClient.CONNECTING ? DOT_CONNECTING : DOT_OFFLINE;
+        settingsPopup.tablet = Net.deviceName() + (batteryLevel >= 0 ? " · %" + batteryLevel : "");
+        settingsPopup.version = "v" + appVersion();
+        settingsPopup.invalidate();
+    }
+
     private void showMenu() {
         new AlertDialog.Builder(this, AlertDialog.THEME_HOLO_DARK)
                 .setTitle(pcLabel)
@@ -1568,6 +1615,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         overlay = null;
         confirm = null;
         plugBtn = null;
+        settingsPopup = null;
         nightClock = null;
         welcomeView = null;
         workPanel = null;

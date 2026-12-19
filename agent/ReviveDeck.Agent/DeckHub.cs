@@ -54,7 +54,7 @@ public sealed class DeckHub
             client.Enqueue(await LayoutAsync(client.Device.Id));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
-            foreach (var kind in new[] { "quota", "weather", "running", "todo", "screen", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode", "notifyicons", "notifylist", "mail", "agents" }) client.Enqueue(InfoBytes(kind));
+            foreach (var kind in new[] { "quota", "weather", "running", "todo", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode", "notifyicons", "notifylist", "mail", "agents" }) client.Enqueue(InfoBytes(kind));
             foreach (var (lid, ldata) in _core.Football.Logos)
                 if (ldata is not null && client.CoversSent.TryAdd("fl" + lid, true)) client.Enqueue(Json.Bytes(new { t = "flogo", id = lid, data = ldata }));
             client.Enqueue(InfoBytes("football"));
@@ -340,12 +340,6 @@ public sealed class DeckHub
                 });
                 break;
 
-            case "screen":
-                // the screen-time card: "break" (Mola Veriyorum; older tablets "afk") or "back" (Geri Döndüm)
-                _core.ScreenTime.Set(Str(msg, "a") ?? "back");
-                BroadcastInfo("screen");
-                client.Enqueue(Ack(n, null));
-                break;
 
             case "kill":
                 var procName = Str(msg, "name") ?? "";
@@ -379,7 +373,7 @@ public sealed class DeckHub
     }
 
     /// <summary>Icons some widgets draw that the tablet does not have built in (power buttons and the like).</summary>
-    private static readonly string[] WidgetIcons = ["lock", "desktop_access_disabled", "bedtime", "flight", "restart_alt", "power_settings_new", "pause", "play_arrow"];
+    private static readonly string[] WidgetIcons = ["lock", "desktop_access_disabled", "bedtime", "flight", "restart_alt", "power_settings_new", "pause", "play_arrow", "light_mode"];
 
     private static byte[] Ack(long n, string? err) => Json.Bytes(new { t = "ack", n, ok = err is null, err });
 
@@ -497,8 +491,6 @@ public sealed class DeckHub
                 return Json.Bytes(new { t = "running", ids = _core.RunningNow });
             case "todo":
                 return Json.Bytes(new { t = "todo", items = cfg.Todos });
-            case "screen":
-                return Json.Bytes(_core.ScreenTime.Message());
             case "presence":
                 return Json.Bytes(_core.Presence.Message());
             case "lyrics":
@@ -572,7 +564,7 @@ public sealed class DeckHub
             haptics = l.Haptics, swipe = l.Swipe, cycle = l.Cycle, gap = l.Gap, tabs = l.Tabs,
             header = new { name = l.ShowName, latency = l.ShowLatency, battery = l.ShowBattery, version = l.ShowVersion },
             night = new { on = l.NightDim, level = l.NightLevel, from = l.NightFrom, to = l.NightTo },
-            desk = new { on = l.DeskOn, dim = l.DeskDim, clock = Math.Max(l.DeskClock, l.DeskDim), level = l.DeskLevel },
+            desk = new { on = l.DeskOn, dim = l.DeskDim, clock = Math.Max(l.DeskClock, l.DeskDim), level = l.DeskLevel, face = l.DeskFace, color = l.DeskColor },
             care = new { shift = l.Shift, shiftMin = l.ShiftMinutes, bright = l.AutoBright, refresh = l.Refresh, refreshAt = l.RefreshAt, nightDark = l.NightDark },
         });
     }

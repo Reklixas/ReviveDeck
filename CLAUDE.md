@@ -1,7 +1,7 @@
 # Revive Deck — Claude Code için proje notları
 
 Revive Deck: eski Android (4.x) tabletleri bir Windows PC'nin kontrol paneline çeviren uygulama.
-GitHub: Reklixas/ReviveDeck (GİZLİ depo — asla public yapma).
+GitHub: Reklixas/ReviveDeck (açık/public depo — kullanıcının kararı). Commit mesajlarına Claude oturum linki (Claude-Session) ekleme.
 
 ## Konuşma ve onay
 - Kullanıcıyla her zaman Türkçe konuş. Kodda yorumlar, dosya/klasör adları ve CHANGELOG İngilizce.

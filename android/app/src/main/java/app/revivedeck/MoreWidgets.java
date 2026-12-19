@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.os.SystemClock;
@@ -50,7 +51,6 @@ final class MoreWidgets {
             case "power": return new PowerWidget(h, spec);
             case "procs": return new ProcsWidget(h, spec);
             case "disks": return new Disks(h, spec);
-            case "chart": return new ChartW(h, spec);
             case "countdown": return new Countdown(h, spec);
             case "stopwatch": return new StopwatchWidget(h, spec);
             case "pomodoro": return new Pomodoro(h, spec);
@@ -413,49 +413,6 @@ final class MoreWidgets {
         }
     }
 
-    // ================================================================== history chart
-
-    static final class ChartW extends Widgets.Widget {
-        private final Ui.Chart chart;
-        private final TextView value;
-        private final String metric;
-
-        ChartW(Widgets.Host h, JSONObject s) {
-            super(h, s);
-            String m = opt("metric");
-            metric = m.length() == 0 ? "cpu" : m;
-            LinearLayout head = row();
-            head.addView(title("net".equals(metric) ? c().getString(R.string.chart_net) : metric.toUpperCase(Locale.US)), weight(1));
-            value = text(14, Ui.TEXT, true);
-            head.addView(value);
-            addView(head);
-            chart = new Ui.Chart(c());
-            chart.tint = Ui.stat("gpu".equals(metric) ? 1 : "ram".equals(metric) ? 2 : "net".equals(metric) ? 3 : 0);
-            LinearLayout.LayoutParams lp = fill();
-            lp.topMargin = Ui.dp(6);
-            addView(chart, lp);
-            draw();
-        }
-
-        @Override void update(String type, JSONObject m) { if ("sys".equals(type)) draw(); }
-
-        private void draw() {
-            float[] src = "gpu".equals(metric) ? History.gpu : "ram".equals(metric) ? History.ram : "net".equals(metric) ? History.net : History.cpu;
-            float[] v = History.last(src);
-            if (v.length == 0) return;
-            float cur = v[v.length - 1];
-            if ("net".equals(metric)) {
-                float max = 1024 * 1024;
-                for (float x : v) max = Math.max(max, x);
-                chart.set(v, max * 1.1f);
-                value.setText(Widgets.rate(cur));
-            } else {
-                chart.set(v, 100);
-                value.setText(Math.round(cur) + "%");
-            }
-        }
-    }
-
     // ================================================================== countdown
 
     static final class Countdown extends Widgets.Widget {
@@ -465,7 +422,9 @@ final class MoreWidgets {
         Countdown(Widgets.Host h, JSONObject s) {
             super(h, s);
             setGravity(Gravity.CENTER);
-            label = text(13, Ui.MUTED, true);
+            float size = 16;
+            try { size = Math.max(10, Math.min(32, Float.parseFloat(opt("labelSize")))); } catch (Exception ignored) { }
+            label = text(size, Ui.MUTED, true);
             label.setGravity(Gravity.CENTER);
             left = text(ch >= 2 ? 34 : 24, Ui.TEXT, true);
             left.setGravity(Gravity.CENTER);
@@ -573,47 +532,108 @@ final class MoreWidgets {
 
     // ================================================================== world clocks
 
+    /**
+     * World clocks as a list: per row the city, "Bugün, 3 saat geride" under it, a sun or a moon, and the time large
+     * and thin at the right: in the accent colour by day (07–19), quiet by night. Rows split by hairlines.
+     */
     static final class WorldClock extends Widgets.Widget {
         private final List<TimeZone> zones = new ArrayList<>();
-        private final List<TextView> times = new ArrayList<>();
+        private final List<String> names = new ArrayList<>();
+        private final View board;
 
         WorldClock(Widgets.Host h, JSONObject s) {
             super(h, s);
             String raw = opt("zones").length() > 0 ? opt("zones") : "Europe/London, America/New_York, Asia/Tokyo";
-            LinearLayout r = new LinearLayout(c());
-            r.setOrientation(ch >= 2 && cw <= 2 ? VERTICAL : HORIZONTAL);
             for (String id : raw.split(",")) {
                 id = id.trim();
                 if (id.length() == 0 || zones.size() >= 6) continue;
-                TimeZone tz = TimeZone.getTimeZone(id);
-                zones.add(tz);
-                LinearLayout col = new LinearLayout(c());
-                col.setOrientation(VERTICAL);
-                col.setGravity(Gravity.CENTER);
-                TextView city = text(12, Ui.MUTED, true);
+                zones.add(TimeZone.getTimeZone(id));
                 String name = id.contains("/") ? id.substring(id.lastIndexOf('/') + 1) : id;
-                city.setText(name.replace('_', ' '));
-                city.setGravity(Gravity.CENTER);
-                TextView t = text(22, Ui.TEXT, true);
-                t.setGravity(Gravity.CENTER);
-                col.addView(city);
-                col.addView(t);
-                times.add(t);
-                r.addView(col, r.getOrientation() == HORIZONTAL ? weight(1) : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                names.add(name.replace('_', ' '));
             }
-            addView(r, fill());
+            board = new View(c()) {
+                private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final Typeface thin = Typeface.create("sans-serif-light", Typeface.NORMAL);
+
+                @Override protected void onDraw(Canvas c) {
+                    float w = getWidth(), ht = getHeight();
+                    int n = zones.size();
+                    if (n == 0 || w <= 0) return;
+                    boolean h24 = DateFormat.is24HourFormat(getContext());
+                    long now = System.currentTimeMillis();
+                    TimeZone here = TimeZone.getDefault();
+                    int hereDay = dayOf(here, now);
+                    float rowH = ht / n;
+                    boolean roomy = w > Ui.dp(200) && rowH > Ui.dp(34);
+                    float timeSize = Math.min(rowH * 0.62f, Ui.dp(40));
+                    for (int i = 0; i < n; i++) {
+                        TimeZone tz = zones.get(i);
+                        float top = i * rowH, mid = top + rowH / 2;
+                        if (i > 0) {
+                            p.setColor(Ui.alpha(ink, 0.12f));
+                            c.drawRect(0, top, w, top + Math.max(1, Ui.dp(1) / 2f), p);
+                        }
+                        Calendar cal = Calendar.getInstance(tz);
+                        cal.setTimeInMillis(now);
+                        int hour = cal.get(Calendar.HOUR_OF_DAY);
+                        boolean day = hour >= 7 && hour < 19;
+                        SimpleDateFormat f = new SimpleDateFormat(h24 ? "HH:mm" : "h:mm", Locale.getDefault());
+                        f.setTimeZone(tz);
+                        String time = f.format(new Date(now));
+                        // the time at the right, thin and large
+                        p.setTypeface(thin);
+                        p.setTextSize(timeSize);
+                        p.setTextAlign(Paint.Align.RIGHT);
+                        p.setColor(day ? (Ui.light ? Ui.deep(Ui.accent) : Ui.accent) : muted);
+                        float tw = p.measureText(time);
+                        c.drawText(time, w, mid - (p.ascent() + p.descent()) / 2, p);
+                        // sun or moon left of the time
+                        float is = Math.min(rowH * 0.36f, Ui.dp(20)), ix = w - tw - is * 1.1f;
+                        if (roomy) {
+                            String icon = day ? "light_mode" : "bedtime";
+                            if (Icons.has(icon)) {
+                                p.setColor(day ? 0xFFF5C518 : muted);
+                                Icons.draw(c, icon, ix, mid, is, p);
+                            }
+                        }
+                        // the city and how far from here
+                        float textRight = (roomy ? ix - is : w - tw) - Ui.dp(10);
+                        p.setTypeface(Ui.bold);
+                        p.setTextAlign(Paint.Align.LEFT);
+                        p.setColor(ink);
+                        p.setTextSize(Math.min(Ui.dp(16), rowH * 0.3f));
+                        String sub = roomy ? offset(dayOf(tz, now) - hereDay, (tz.getOffset(now) - here.getOffset(now)) / 60000) : "";
+                        float nameY = sub.length() > 0 ? mid - Ui.dp(1) : mid - (p.ascent() + p.descent()) / 2;
+                        c.drawText(Ui.fit(p, names.get(i), textRight), 0, nameY, p);
+                        if (sub.length() > 0) {
+                            p.setTypeface(Ui.regular);
+                            p.setColor(muted);
+                            p.setTextSize(Math.min(Ui.dp(12.5f), rowH * 0.24f));
+                            c.drawText(Ui.fit(p, sub, textRight), 0, mid - p.ascent() + Ui.dp(2), p);
+                        }
+                    }
+                }
+            };
+            addView(board, fill());
             tick();
         }
 
-        @Override void tick() {
-            boolean h24 = DateFormat.is24HourFormat(getContext());
-            Date now = new Date();
-            for (int i = 0; i < zones.size(); i++) {
-                SimpleDateFormat f = new SimpleDateFormat(h24 ? "HH:mm" : "h:mm a", Locale.getDefault());
-                f.setTimeZone(zones.get(i));
-                times.get(i).setText(f.format(now));
-            }
+        private static int dayOf(TimeZone tz, long now) {
+            Calendar c = Calendar.getInstance(tz);
+            c.setTimeInMillis(now);
+            return c.get(Calendar.YEAR) * 400 + c.get(Calendar.DAY_OF_YEAR);
         }
+
+        /** "Bugün, 3 saat geride", "Yarın, 5,5 saat ileride", "Bugün, aynı saat". */
+        static String offset(int dayDiff, int minutes) {
+            String d = dayDiff > 0 ? "Yarın" : dayDiff < 0 ? "Dün" : "Bugün";
+            if (minutes == 0) return d + ", aynı saat";
+            int m = Math.abs(minutes);
+            String amount = m % 60 == 0 ? String.valueOf(m / 60) : String.format(Locale.getDefault(), "%.1f", m / 60f).replace('.', ',');
+            return d + ", " + amount + " saat " + (minutes > 0 ? "ileride" : "geride");
+        }
+
+        @Override void tick() { board.invalidate(); }
     }
 
     // ================================================================== analog clock
@@ -624,9 +644,10 @@ final class MoreWidgets {
         AnalogW(Widgets.Host h, JSONObject s) {
             super(h, s);
             face = new Faces.Dial(c());
-            face.style = opt("style").length() > 0 ? opt("style") : "classic";
-            // the designed dials bring their own face: no card behind them
-            if (!"classic".equals(face.style) && !"minimal".equals(face.style)) { setBackgroundDrawable(null); setPadding(0, 0, 0, 0); }
+            face.style = opt("style");
+            // every dial brings its own face: no card behind it
+            setBackgroundDrawable(null);
+            setPadding(0, 0, 0, 0);
             if (opt("zone").length() > 0) face.zone = TimeZone.getTimeZone(opt("zone").trim());
             face.seconds = on("seconds", true);
             addView(face, fill());

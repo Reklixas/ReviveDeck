@@ -124,13 +124,28 @@ final class WorkPanel extends ViewGroup {
 
         Switch(Context c) { super(c); }
 
+        private static final String LABEL = "Çalışma Modu";
+
+        /** A pill: the icon and "Çalışma Modu" beside it, as wide as the label needs. */
+        @Override protected void onMeasure(int ws, int hs) {
+            int h = View.MeasureSpec.getSize(hs);
+            p.setTypeface(Ui.bold);
+            p.setTextSize(h * 0.42f);
+            setMeasuredDimension(Math.round(h * 1.05f + p.measureText(LABEL) + h * 0.45f), h);
+        }
+
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), r = Math.min(w, h) / 2;
+            float w = getWidth(), h = getHeight(), r = h / 2;
             int accent = Ui.hue();
             p.setColor(on ? Ui.alpha(accent, 0.22f) : Ui.alpha(Ui.TEXT, 0.08f));
-            c.drawCircle(w / 2, h / 2, r, p);
-            p.setColor(on ? accent : Ui.MUTED);
-            if (Icons.has("work")) Icons.draw(c, "work", w / 2, h / 2, r * 1.1f, p);
+            c.drawRoundRect(new android.graphics.RectF(0, 0, w, h), r, r, p);
+            int fg = on ? (Ui.light ? Ui.deep(accent) : accent) : Ui.MUTED;
+            p.setColor(fg);
+            if (Icons.has("work")) Icons.draw(c, "work", r * 1.05f, r, r * 1.1f, p);
+            p.setTypeface(Ui.bold);
+            p.setTextSize(h * 0.42f);
+            p.setTextAlign(Paint.Align.LEFT);
+            c.drawText(LABEL, h * 0.95f, r - (p.ascent() + p.descent()) / 2, p);
         }
     }
 

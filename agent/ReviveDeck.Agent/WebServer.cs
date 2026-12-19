@@ -317,6 +317,7 @@ public sealed class WebServer
                     if (al != "\0") c.Market.Alarms = al;
                 }, notifyTablets: false);
                 _core.Hub.BroadcastInfo("market");
+                _core.Market.Wake();
             }
             if (body.TryGetProperty("autostart", out var auto) && auto.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 Autostart.Set(auto.GetBoolean());
@@ -417,7 +418,9 @@ public sealed class WebServer
                 own,
                 orient = portrait ? "portrait" : "landscape",
                 portraitOn = upright is not null,
-                devices = cfg.Devices.Select(d => new { id = d.Id, name = d.Name, own = cfg.DeviceLayouts.ContainsKey(d.Id) }),
+                // only tablets connected now (and the one being edited), the rest stay paired out of sight
+                devices = cfg.Devices.Where(d => d.Id == device || _core.Hub.Connected.Any(x => x.DeviceId == d.Id))
+                    .Select(d => new { id = d.Id, name = d.Name, own = cfg.DeviceLayouts.ContainsKey(d.Id) }),
                 types = Layouts.Types.Select(t => new { type = t.Key, minW = t.Value.W, minH = t.Value.H }),
             }, Json.Options);
         });

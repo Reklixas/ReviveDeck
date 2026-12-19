@@ -1,4 +1,4 @@
-// Şifre Yöneticisi (Yapılacaklar view): entries, CSV import/export and the tablet's unlock pattern.
+// Şifre Yöneticisi (Şifreler view): entries, CSV import/export and the tablet's unlock pattern.
 (() => {
   let vault = { items: [], has: false }, editId = "", patMode = false, patFirst = "";
 
@@ -124,10 +124,25 @@
     ctx.globalAlpha = 1;
   }
 
+  // Same rules as the tablet's pad (VaultWidget): the whole stroke is sampled so a fast move cannot skip a dot,
+  // and a dot jumped over between two others is joined too, so the same drawing gives the same pattern on both.
+  function add(i) {
+    if (path.includes(i)) return;
+    const last = path[path.length - 1];
+    if (last !== undefined) {
+      const mid = (last + i) / 2, ar = Math.floor(last / 3), br = Math.floor(i / 3);
+      if (Number.isInteger(mid) && (ar + br) % 2 === 0 && ((last % 3) + (i % 3)) % 2 === 0 && !path.includes(mid)) path.push(mid);
+    }
+    path.push(i);
+  }
   function hit(ev) {
     const r = pad.getBoundingClientRect(), x = (ev.clientX - r.left) * 240 / r.width, y = (ev.clientY - r.top) * 240 / r.height;
+    const from = pointer && drawing && path.length ? pointer : { x, y }, n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / 6));
+    for (let s = 1; s <= n; s++) {
+      const px = from.x + (x - from.x) * s / n, py = from.y + (y - from.y) * s / n;
+      for (let i = 0; i < 9; i++) { const d = dot(i); if (Math.hypot(d.x - px, d.y - py) < 24) add(i); }
+    }
     pointer = { x, y };
-    for (let i = 0; i < 9; i++) { const d = dot(i); if (Math.hypot(d.x - x, d.y - y) < 26 && !path.includes(i)) path.push(i); }
   }
   pad.onpointerdown = (ev) => { if (!patMode) return; drawing = true; path = []; pad.setPointerCapture(ev.pointerId); hit(ev); drawPad(path, pointer); };
   pad.onpointermove = (ev) => { if (!drawing) return; hit(ev); drawPad(path, pointer); };
@@ -148,6 +163,6 @@
   $("vPatNew").onclick = () => { patMode = true; patFirst = ""; $("vPatCancel").hidden = false; $("vPatState").textContent = "Deseni çiz (en az 4 nokta)."; drawPad([]); };
   $("vPatCancel").onclick = () => { patMode = false; patFirst = ""; $("vPatCancel").hidden = true; vaultLoad(); };
 
-  document.querySelector('.vtab[data-view="todo"]').addEventListener("click", vaultLoad);
-  if (!$("viewTodo").hidden) vaultLoad();
+  document.querySelector('.vtab[data-view="vault"]').addEventListener("click", vaultLoad);
+  if (!$("viewVault").hidden) vaultLoad();
 })();

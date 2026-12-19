@@ -179,6 +179,17 @@ public sealed partial class StoreGames
                     var store = publisher.StartsWith("Blizzard", StringComparison.OrdinalIgnoreCase) ? "Battle.net" : "EA";
                     games.Add(new StoreGame((store == "EA" ? "ea:" : "bnet:") + Slug(name), name, store, exe, null, exe));
                 }
+                else if (GamePublisherRegex().IsMatch(publisher))
+                {
+                    // a game with its own launcher and installer (Misa Online by "Misa Games"): Windows' Game Bar never
+                    // saw it, but its publisher's name says what it is. Started with the program its entry points to.
+                    if (IsLauncher(name)) continue;
+                    var exe = ExeOrNull(icon);
+                    if (exe is null || Path.GetFileName(exe).Contains("unins", StringComparison.OrdinalIgnoreCase)
+                        || exe.Contains(@"\steamapps", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (location is { Length: > 0 } && !Directory.Exists(location)) continue;
+                    games.Add(new StoreGame("pc:" + Slug(name), name, "PC", exe, null, exe));
+                }
             }
         }
     }
@@ -252,6 +263,10 @@ public sealed partial class StoreGames
 
     private static string Normalize(string s) => Slug(s.Replace("™", "").Replace("®", ""));
 
+    /// <summary>"Misa Games", "Rockstar Games", "Wargaming", "XYZ Game Studio": publishers of games only.</summary>
+    [GeneratedRegex(@"\bgam(es|ing)\b|\bgame studios?\b|wargaming", RegexOptions.IgnoreCase)]
+    private static partial Regex GamePublisherRegex();
+
     [GeneratedRegex(@"--uninstall-product=([\w.-]+)\s+--uninstall-patchline=([\w.-]+)", RegexOptions.IgnoreCase)]
     private static partial Regex RiotRegex();
 
@@ -265,7 +280,7 @@ public sealed partial class StoreGames
     {
         var g = Games.FirstOrDefault(x => x.Id == id);
         if (g is null) return null;
-        var file = Path.Combine(CoverDir, "x-" + Slug(id) + ".jpg");
+        var file = Path.Combine(CoverDir, "x2-" + Slug(id) + ".jpg"); // x2: the icon card of 0.9.46
         if (File.Exists(file)) return Convert.ToBase64String(await File.ReadAllBytesAsync(file, ct));
 
         byte[]? bytes = null;
@@ -289,7 +304,7 @@ public sealed partial class StoreGames
                 catch { }
             }
         }
-        bytes ??= Jpeg(null, g.Exe is null ? null : Icons.ForFile(g.Exe, 128), g.Name);
+        bytes ??= Jpeg(null, g.Exe is null ? null : Icons.ForFile(g.Exe, 256), g.Name);
         if (bytes is null) return null;
         await File.WriteAllBytesAsync(file, bytes, ct);
         return Convert.ToBase64String(bytes);
@@ -315,6 +330,40 @@ public sealed partial class StoreGames
         return null;
     }
 
+    /// <summary>
+    /// The visible part of an icon: its transparent margin cut away, and a thin frame too (the shell draws a 1 px box
+    /// around a small icon it was asked to make large), so the picture itself fills the card.
+    /// </summary>
+    private static Bitmap Content(Image src)
+    {
+        using var bmp = new Bitmap(src);
+        src.Dispose();
+        Rectangle Box(Rectangle area)
+        {
+            int l = int.MaxValue, t = int.MaxValue, r = -1, b = -1;
+            for (var y = area.Top; y < area.Bottom; y++)
+                for (var x = area.Left; x < area.Right; x++)
+                    if (bmp.GetPixel(x, y).A > 40) { l = Math.Min(l, x); t = Math.Min(t, y); r = Math.Max(r, x); b = Math.Max(b, y); }
+            return r < 0 ? Rectangle.Empty : Rectangle.FromLTRB(l, t, r + 1, b + 1);
+        }
+        var box = Box(new Rectangle(0, 0, bmp.Width, bmp.Height));
+        if (box.IsEmpty) return new Bitmap(bmp);
+        // a frame: a ring of lines with nothing just inside it; the real picture is much smaller than the ring
+        var inside = Rectangle.Inflate(box, -3, -3);
+        if (inside.Width > 4 && inside.Height > 4)
+        {
+            var inner = Box(inside);
+            if (!inner.IsEmpty && inner.Width * inner.Height < box.Width * box.Height * 0.6
+                && inner.Left - box.Left > 3 && box.Right - inner.Right > 3 && inner.Top - box.Top > 3 && box.Bottom - inner.Bottom > 3)
+                box = inner;
+        }
+        var side = Math.Max(box.Width, box.Height);
+        var square = new Bitmap(side, side);
+        using (var g = Graphics.FromImage(square))
+            g.DrawImage(bmp, new Rectangle((side - box.Width) / 2, (side - box.Height) / 2, box.Width, box.Height), box, GraphicsUnit.Pixel);
+        return square;
+    }
+
     private static byte[]? Jpeg(byte[]? picture, string? iconPng, string? name)
     {
         try
@@ -332,19 +381,39 @@ public sealed partial class StoreGames
                 }
                 else
                 {
-                    using var bg = new LinearGradientBrush(new Rectangle(0, 0, 200, 300), Color.FromArgb(0x2A, 0x33, 0x45), Color.FromArgb(0x12, 0x16, 0x1E), 90f);
-                    g.FillRectangle(bg, 0, 0, 200, 300);
-                    if (iconPng is not null)
+                    // the game's icon card: the icon, its transparent margin and any frame the shell drew around a
+                    // small icon cut off, large in the middle; behind it the same icon stretched over the card and
+                    // softly blurred (drawn tiny, then scaled up), darkened so the name stays readable
+                    using var icon = iconPng is null ? null : Content(Image.FromStream(new MemoryStream(Convert.FromBase64String(iconPng))));
+                    if (icon is not null)
                     {
-                        using var icon = Image.FromStream(new MemoryStream(Convert.FromBase64String(iconPng)));
-                        g.DrawImage(icon, 36, 64, 128, 128);
+                        using (var tiny = new Bitmap(10, 15))
+                        {
+                            using (var tg = Graphics.FromImage(tiny))
+                            {
+                                tg.Clear(Color.FromArgb(0x1A, 0x1F, 0x2A));
+                                tg.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                                tg.DrawImage(icon, -3, 0, 16, 15);
+                            }
+                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            g.PixelOffsetMode = PixelOffsetMode.Half;
+                            g.DrawImage(tiny, 0, 0, 200, 300);
+                        }
+                        using var shade = new LinearGradientBrush(new Rectangle(0, 0, 200, 300), Color.FromArgb(70, 0, 0, 0), Color.FromArgb(170, 0, 0, 0), 90f);
+                        g.FillRectangle(shade, 0, 0, 200, 300);
+                        g.DrawImage(icon, 30, 50, 140, 140);
+                    }
+                    else
+                    {
+                        using var bg = new LinearGradientBrush(new Rectangle(0, 0, 200, 300), Color.FromArgb(0x2A, 0x33, 0x45), Color.FromArgb(0x12, 0x16, 0x1E), 90f);
+                        g.FillRectangle(bg, 0, 0, 200, 300);
                     }
                     if (name is not null)
                     {
-                        using var font = new Font("Segoe UI Semibold", 15f, FontStyle.Bold, GraphicsUnit.Pixel);
-                        using var brush = new SolidBrush(Color.FromArgb(0xEE, 0xF1, 0xF5));
+                        using var font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel);
+                        using var brush = new SolidBrush(Color.FromArgb(0xF4, 0xF6, 0xF8));
                         using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near, Trimming = StringTrimming.EllipsisWord };
-                        g.DrawString(name, font, brush, new RectangleF(12, 208, 176, 80), fmt);
+                        g.DrawString(name, font, brush, new RectangleF(12, 212, 176, 80), fmt);
                     }
                 }
             }

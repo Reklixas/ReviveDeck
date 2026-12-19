@@ -43,10 +43,13 @@ final class Faces {
     // ================================================================== digital
 
     /**
-     * "flip": two dark cards split across the middle, like a flip clock.
-     * "standby": huge digits in the accent colour, the day and the temperature beside them.
-     * "stack": hours above minutes, minutes in the accent colour (for tall widgets).
+     * "flip": two rounded cards split by a see-through gap across the middle, like a flip clock; the date and the
+     * day in small letters at their top corners, the seconds small at the bottom right.
      * "lcd": a seven-segment bedside clock, the unlit segments faint, the week underneath.
+     * "duo": bold hour, light minutes in the accent colour.
+     * "ring": the time inside a rounded square of 60 ticks that light up one by one with the seconds.
+     * "color": a card in one bold colour, the date at the top, the time large at the bottom, AM/PM (or the day)
+     * huge and faint behind it.
      */
     static final class Digital extends View {
         final String style;
@@ -71,12 +74,9 @@ final class Faces {
             float w = getWidth(), ht = getHeight();
             if ("flip".equals(style)) flip(c, w, ht, hh, mm, t);
             else if ("lcd".equals(style)) lcd(c, w, ht, t);
-            else if ("stack".equals(style)) stack(c, w, ht, hh, mm);
-            else if ("dash".equals(style)) dash(c, w, ht, hh, mm, t);
-            else if ("neon".equals(style)) neon(c, w, ht, hh, mm, t);
             else if ("duo".equals(style)) duo(c, w, ht, hh, mm, t);
-            else if ("pill".equals(style)) pill(c, w, ht, hh, mm, t);
-            else if ("standby".equals(style)) standby(c, w, ht, hh, mm, t);
+            else if ("ring".equals(style)) secondsRing(c, w, ht, hh, mm, t);
+            else if ("color".equals(style)) colour(c, w, ht, hh, mm, t);
             else plain(c, w, ht, hh, mm, t);
         }
 
@@ -186,64 +186,6 @@ final class Faces {
 
         private static String cap(String s) { return s.length() > 0 ? Character.toUpperCase(s.charAt(0)) + s.substring(1) : s; }
 
-        /** "dash": a car dashboard: thin wide digits, a hairline and the date in small spaced capitals. */
-        private void dash(Canvas c, float w, float h, String hh, String mm, Calendar t) {
-            String time = hh + ":" + mm;
-            p.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
-            s.setTypeface(Ui.regular);
-            String d = spaced(day("EEE d MMM").toUpperCase(Locale.getDefault()).replace(".", "")) + (temp.isEmpty() ? "" : "   " + temp);
-            // the hairline sits in the gap between time and date: it costs 0.1 of the time size
-            float[] z = sizes(p, time, s, d, w, h, 0.17f, 0.1f, 1f);
-            float th = inkH(p, time), dh = inkH(s, d), gap = z[0] * 0.12f;
-            float y = topOf(h, th + gap * 2 + dh);
-            p.setColor(ink);
-            drawTop(c, p, time, w / 2, y);
-            float lw = Math.min(w * 0.6f, p.measureText(time) * 0.8f), ly = y + th + gap;
-            p.setStrokeWidth(Math.max(1, Ui.dp(1)));
-            p.setColor(Ui.alpha(Ui.accent, 0.9f));
-            c.drawLine(w / 2 - lw / 2, ly, w / 2 + lw / 2, ly, p);
-            s.setColor(Ui.alpha(ink, 0.6f));
-            drawTop(c, s, d, w / 2, ly + gap);
-            p.setTypeface(condensed());
-        }
-
-        private String spaced(String s) {
-            StringBuilder b = new StringBuilder();
-            for (int i = 0; i < s.length(); i++) { if (i > 0) b.append('\u2009'); b.append(s.charAt(i)); }
-            return b.toString();
-        }
-
-        /** "neon": digits filled with a gradient of the accent colour, a soft glow behind them, the seconds as a bar. */
-        private void neon(Canvas c, float w, float h, String hh, String mm, Calendar t) {
-            String time = hh + ":" + mm;
-            p.setTypeface(Ui.bold);
-            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
-            s.setTypeface(Ui.regular);
-            String d = cap(day("EEEE, d MMMM"));
-            float[] z = sizes(p, time, s, d, w, h, 0.16f, 0.2f, 1f);
-            float size = z[0], th = inkH(p, time), dh = inkH(s, d), gap = size * 0.1f, bh = Math.max(Ui.dp(3), size * 0.05f);
-            float y = topOf(h, th + gap + bh + gap + dh);
-            int a = Ui.accent, b = Ui.mix(a, 0xFFFFFFFF, 0.55f);
-            p.setColor(0xFFFFFFFF);
-            p.setShader(new LinearGradient(0, y, 0, y + th, b, a, Shader.TileMode.CLAMP));
-            p.setShadowLayer(size * 0.18f, 0, 0, Ui.alpha(a, 0.55f));
-            drawTop(c, p, time, w / 2, y);
-            p.clearShadowLayer();
-            p.setShader(null);
-            // the minute's progress
-            float bw = Math.min(w * 0.6f, p.measureText(time)), by = y + th + gap;
-            r.set(w / 2 - bw / 2, by, w / 2 + bw / 2, by + bh);
-            p.setColor(Ui.alpha(a, 0.18f));
-            c.drawRoundRect(r, bh / 2, bh / 2, p);
-            r.right = r.left + bw * (t.get(Calendar.SECOND) + 1) / 60f;
-            p.setColor(a);
-            c.drawRoundRect(r, bh / 2, bh / 2, p);
-            s.setColor(Ui.alpha(ink, 0.65f));
-            drawTop(c, s, d, w / 2, by + bh + gap);
-            p.setTypeface(condensed());
-        }
-
         /** "duo": the hour bold in the text colour, the minutes light in the accent colour; the day and date on the left. */
         private void duo(Canvas c, float w, float h, String hh, String mm, Calendar t) {
             boolean wide = w > h * 1.6f;
@@ -303,34 +245,6 @@ final class Faces {
             p.setTypeface(condensed());
         }
 
-        /** "pill": the time inside a rounded capsule, with a thin bar for how much of the day has passed. */
-        private void pill(Canvas c, float w, float h, String hh, String mm, Calendar t) {
-            float bh = Math.max(Ui.dp(3), h * 0.03f), bg = Math.max(Ui.dp(6), h * 0.07f);
-            // the capsule fills the card: up to 92 % of the width and, with the bar under it, 88 % of the height
-            float ph = Math.min(h * 0.88f - bg - bh, w * 0.92f / 2.6f), pw = Math.min(w * 0.92f, ph * 2.6f);
-            float top = topOf(h, ph + bg + bh);
-            r.set((w - pw) / 2, top, (w + pw) / 2, top + ph);
-            p.setColor(0xFFFFFFFF);
-            int base = Ui.solid(Ui.PANEL2);
-            p.setShader(new LinearGradient(0, r.top, 0, r.bottom, Ui.mix(base, Ui.accent, 0.22f), Ui.mix(base, Ui.accent, 0.08f), Shader.TileMode.CLAMP));
-            c.drawRoundRect(r, ph / 2, ph / 2, p);
-            p.setShader(null);
-            String time = hh + ":" + mm;
-            p.setTypeface(Ui.bold);
-            p.setTextSize(fitInk(p, time, pw - ph * 0.9f, ph * 0.6f));
-            p.setColor(ink);
-            drawTop(c, p, time, r.centerX(), r.centerY() - inkH(p, time) / 2);
-            float minutes = t.get(Calendar.HOUR_OF_DAY) * 60 + t.get(Calendar.MINUTE);
-            float by = r.bottom + bg;
-            RectF bar = new RectF(r.left + ph * 0.3f, by, r.right - ph * 0.3f, by + bh);
-            p.setColor(Ui.alpha(Ui.accent, 0.2f));
-            c.drawRoundRect(bar, bh / 2, bh / 2, p);
-            bar.right = bar.left + bar.width() * minutes / 1440f;
-            p.setColor(Ui.accent);
-            c.drawRoundRect(bar, bh / 2, bh / 2, p);
-            p.setTypeface(condensed());
-        }
-
         /** The card colour chosen in the widget's settings (0 = the style's dark card). */
         int card;
         // the flip animation: per card, what was shown and when it changed
@@ -339,49 +253,46 @@ final class Faces {
         private static final long FLIP_MS = 520;
 
         private void flip(Canvas c, float w, float h, String hh, String mm, Calendar t) {
-            String ss = String.format(Locale.US, "%02d", t.get(Calendar.SECOND));
-            int n = seconds ? 3 : 2;
-            float gap = Math.max(Ui.dp(8), w * 0.03f);
-            // hours and minutes the same size; seconds a smaller card at the right, level with their bottom
-            float small = 0.56f;
-            float units = n == 3 ? 2 + small : 2;
-            float cw = (w - gap * (n - 1)) / units, ch = Math.min(h, cw * 0.95f), top = (h - ch) / 2;
-            int base = card != 0 ? card | 0xFF000000 : Ui.light ? Ui.grey(0xFF2A2C31) : Ui.grey(0xFF1C1D21);
-            int digits = ink != Ui.TEXT ? ink : 0xFFF4F4F4;
-            String[] parts = {hh, mm, ss};
+            float gap = Math.max(Ui.dp(8), w * 0.035f);
+            float cw = (w - gap) / 2, ch = Math.min(h, cw * 1.05f), top = (h - ch) / 2;
+            // the card: the colour chosen in the widget's settings, else dark cards in dark mode and white ones in light
+            int base = card != 0 ? card | 0xFF000000 : Ui.light ? 0xFFFFFFFF : Ui.grey(0xFF1C1D21);
+            int digits = ink != Ui.TEXT ? ink : Ui.lum(base) > 0.6f ? Ui.mix(Ui.accent, 0xFF000000, 0.08f) : Ui.mix(Ui.accent, 0xFFFFFFFF, 0.55f);
+            String[] parts = {hh, mm};
             long now = android.os.SystemClock.uptimeMillis();
             boolean moving = false;
-            float x = 0;
-            for (int i = 0; i < n; i++) {
-                float wi = i == 2 ? cw * small : cw, hi = i == 2 ? ch * small : ch;
-                float ti = i == 2 ? top + ch - hi : top;
+            for (int i = 0; i < 2; i++) {
                 if (shown[i] == null) shown[i] = parts[i];
                 if (!parts[i].equals(shown[i])) { before[i] = shown[i]; shown[i] = parts[i]; changed[i] = now; }
                 float k = before[i] == null ? 1f : Math.min(1f, (now - changed[i]) / (float) FLIP_MS);
                 if (k >= 1f) before[i] = null; else moving = true;
-                flipCard(c, x, ti, wi, hi, before[i], shown[i], k, base, digits);
-                x += wi + gap;
+                flipCard(c, i * (cw + gap), top, cw, ch, before[i], shown[i], k, base, digits);
             }
-            if (!h24) {
-                p.setTextSize(Math.max(Ui.dp(10), ch * 0.1f));
-                p.setColor(Ui.alpha(digits, 0.8f));
-                p.setTextAlign(Paint.Align.LEFT);
-                c.drawText(t.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM", Ui.dp(10), top + ch - ch * 0.08f, p);
-            }
+            // small letters in the cards' corners: the date and AM/PM on the hours, the day and the seconds on the minutes
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+            s.setTypeface(Ui.bold);
+            s.setColor(Ui.alpha(digits, 0.9f));
+            s.setTextSize(Math.max(Ui.dp(9), ch * 0.075f));
+            float in = Math.min(cw, ch) * 0.08f, ty = top + in - s.ascent() * 0.85f, by = top + ch - in;
+            s.setTextAlign(Paint.Align.LEFT);
+            if (showDate) c.drawText(day("dd/MM/yy"), in, ty, s);
+            if (!h24) c.drawText(t.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM", in, by, s);
+            s.setTextAlign(Paint.Align.RIGHT);
+            if (showDate) c.drawText(cap(day("EEEE")), w - in, ty, s);
+            if (seconds) c.drawText(String.format(Locale.US, "%02d", t.get(Calendar.SECOND)), w - in, by, s);
             if (moving) postInvalidateDelayed(16);
         }
 
         /**
          * One card. While it changes (k from 0 to 1) the old top half falls down to the middle and the new bottom
-         * half falls open below it, darkening as it turns, as the flaps of a real flip clock.
+         * half falls open below it, darkening as it turns, as the flaps of a real flip clock. Between the halves a
+         * thin see-through gap: the background shows through, no drawn line.
          */
         private void flipCard(Canvas c, float left, float top, float cw, float ch, String old, String now, float k, int base, int digits) {
-            float rad = Math.min(cw, ch) * 0.1f, mid = top + ch / 2;
-            int topCol = Ui.mix(base, 0xFFFFFFFF, 0.06f);
-            // the line across the middle: the card's own colour, much darker (only a black card gets a black line)
-            int split = Ui.mix(base, 0xFF000000, 0.55f);
+            float rad = Math.min(cw, ch) * 0.14f;
+            int topCol = Ui.mix(base, Ui.lum(base) > 0.6f ? 0xFF000000 : 0xFFFFFFFF, 0.03f);
             p.setStyle(Paint.Style.FILL);
-            p.setTextSize(fit(p, "00", cw * 0.82f, ch * 0.78f));
+            p.setTextSize(fit(p, "00", cw * 0.86f, ch * 0.80f));
             if (old == null) {
                 half(c, left, top, cw, ch, rad, now, true, 1f, topCol, digits, 0f);
                 half(c, left, top, cw, ch, rad, now, false, 1f, base, digits, 0f);
@@ -394,19 +305,15 @@ final class Faces {
                 if (k < 0.5f) half(c, left, top, cw, ch, rad, old, true, 1f - ease, topCol, digits, ease * 0.5f);
                 else half(c, left, top, cw, ch, rad, now, false, ease, base, digits, (1f - ease) * 0.5f);
             }
-            p.setColor(split);
-            c.drawRect(left, mid - Ui.dp(1.5f), left + cw, mid + Ui.dp(1.5f), p);
-            c.drawRect(left, mid - Ui.dp(5), left + Ui.dp(3), mid + Ui.dp(5), p);
-            c.drawRect(left + cw - Ui.dp(3), mid - Ui.dp(5), left + cw, mid + Ui.dp(5), p);
         }
 
         /** The top or bottom half of a card showing {@code text}, squashed towards the middle by {@code scale}. */
         private void half(Canvas c, float left, float top, float cw, float ch, float rad, String text, boolean upper,
                           float scale, int col, int digits, float shade) {
             if (scale <= 0.01f) return;
-            float mid = top + ch / 2;
+            float mid = top + ch / 2, gh = Math.max(Ui.dp(1.5f), ch * 0.012f);
             c.save();
-            if (upper) c.clipRect(left, top, left + cw, mid); else c.clipRect(left, mid, left + cw, top + ch);
+            if (upper) c.clipRect(left, top, left + cw, mid - gh); else c.clipRect(left, mid + gh, left + cw, top + ch);
             c.scale(1f, scale, left + cw / 2, mid);
             r.set(left, top, left + cw, top + ch);
             p.setColor(col);
@@ -557,70 +464,108 @@ final class Faces {
             seg.close();
         }
 
-        private void standby(Canvas c, float w, float h, String hh, String mm, Calendar t) {
+        // ---- ring: 60 ticks around a rounded square that light up one by one with the seconds
+
+        /** The two colours of the "ring" and "color" faces from the widget's settings (0 = the face's default). */
+        int col1, col2;
+
+        private void secondsRing(Canvas c, float w, float h, String hh, String mm, Calendar t) {
+            int tick = col1 != 0 ? col1 | 0xFF000000 : ink;
+            int digits = col2 != 0 ? col2 | 0xFF000000 : ink;
+            float m = Math.min(w, h), len = Math.max(Ui.dp(5), m * 0.075f), pad = Math.max(Ui.dp(4), m * 0.05f);
+            float left = pad, top = pad, right = w - pad, bottom = h - pad;
+            float rad = Math.min((right - left), (bottom - top)) * 0.24f;
+            int sec = t.get(Calendar.SECOND);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(Math.max(Ui.dp(1.5f), len * 0.26f));
+            float[] pt = new float[4];
+            float total = perimeter(left, top, right, bottom, rad);
+            for (int i = 0; i < 60; i++) {
+                pointOn(left, top, right, bottom, rad, total * i / 60f, pt);
+                p.setColor(i <= sec ? (i == sec ? tick : Ui.alpha(tick, 0.85f)) : Ui.alpha(tick, 0.2f));
+                c.drawLine(pt[0], pt[1], pt[0] + pt[2] * len, pt[1] + pt[3] * len, p);
+            }
+            p.setStyle(Paint.Style.FILL);
             String time = hh + ":" + mm;
-            boolean side = w > h * 1.9f;
-            String day = new SimpleDateFormat("EEE", Locale.getDefault()).format(new Date()).toUpperCase(Locale.getDefault()).replace(".", "");
-            String num = String.valueOf(t.get(Calendar.DAY_OF_MONTH));
-            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
-            s.setTypeface(Ui.bold);
-            p.setTextAlign(Paint.Align.LEFT);
-            s.setTextAlign(Paint.Align.LEFT);
-            if (side) {
-                // the time on the left (70 % of the height), the day and the temperature in a column beside it
-                float size = fitInk(p, time, w * 0.68f, h * 0.70f);
-                p.setTextSize(size);
-                float tw = p.measureText(time), th = inkH(p, time), y = topOf(h, th);
-                float ss = Math.max(Ui.dp(12), size * 0.24f);
-                s.setTextSize(ss);
-                float colW = Math.max(s.measureText(day + " " + num), s.measureText(temp));
-                float gap = size * 0.18f, x0 = (w - tw - gap - colW) / 2;
-                p.setColor(Ui.accent);
-                c.drawText(time, x0, y + inkTop(p, time), p);
-                float lh = inkH(s, day + num), lg = ss * 0.45f, lines = temp.length() > 0 ? 2 : 1;
-                float yy = topOf(h, lh * lines + lg * (lines - 1)) + inkTop(s, day + num);
-                float x = x0 + tw + gap;
-                s.setColor(Ui.accent);
-                c.drawText(day, x, yy, s);
-                s.setColor(ink);
-                c.drawText(" " + num, x + s.measureText(day), yy, s);
-                if (temp.length() > 0) c.drawText(temp, x, yy + lh + lg, s);
-            } else {
-                String line = day + " " + num + (temp.length() > 0 ? "  " + temp : "");
-                float[] z = sizes(p, time, s, line, w, h, 0.2f, 0, 1f);
-                float th = inkH(p, time), lh = inkH(s, line), lg = z[0] * 0.14f, y = topOf(h, th + lg + lh);
-                p.setColor(Ui.accent);
-                c.drawText(time, (w - p.measureText(time)) / 2, y + inkTop(p, time), p);
-                float x = (w - s.measureText(line)) / 2, yy = y + th + lg + inkTop(s, line);
-                s.setColor(Ui.accent);
-                c.drawText(day, x, yy, s);
-                s.setColor(ink);
-                c.drawText(line.substring(day.length()), x + s.measureText(day), yy, s);
+            p.setTypeface(Ui.bold);
+            float inner = pad + len * 1.9f;
+            p.setTextSize(fitInk(p, time, w - inner * 2, (h - inner * 2) * 0.62f));
+            p.setColor(digits);
+            drawTop(c, p, time, w / 2, (h - inkH(p, time)) / 2);
+            p.setTypeface(condensed());
+        }
+
+        private static float perimeter(float l, float t, float r, float b, float rad) {
+            return 2 * (r - l - 2 * rad) + 2 * (b - t - 2 * rad) + (float) (2 * Math.PI * rad);
+        }
+
+        /**
+         * The point {@code d} along a rounded rectangle's edge, clockwise from the middle of the top edge, and the
+         * direction pointing inwards there: out = {x, y, nx, ny}.
+         */
+        private static void pointOn(float l, float t, float r, float b, float rad, float d, float[] out) {
+            float cx = (l + r) / 2, halfTop = cx - l - rad, side = b - t - 2 * rad, flat = r - l - 2 * rad, arc = (float) (Math.PI * rad / 2);
+            float[] lens = {halfTop, arc, side, arc, flat, arc, side, arc, halfTop};
+            int seg = 0;
+            while (seg < 8 && d > lens[seg]) { d -= lens[seg]; seg++; }
+            float k = lens[seg] <= 0 ? 0 : Math.min(1, d / lens[seg]);
+            double a;
+            switch (seg) {
+                case 0: out[0] = cx + d; out[1] = t; out[2] = 0; out[3] = 1; return;
+                case 1: a = -Math.PI / 2 + k * Math.PI / 2; corner(out, r - rad, t + rad, rad, a); return;
+                case 2: out[0] = r; out[1] = t + rad + d; out[2] = -1; out[3] = 0; return;
+                case 3: a = k * Math.PI / 2; corner(out, r - rad, b - rad, rad, a); return;
+                case 4: out[0] = r - rad - d; out[1] = b; out[2] = 0; out[3] = -1; return;
+                case 5: a = Math.PI / 2 + k * Math.PI / 2; corner(out, l + rad, b - rad, rad, a); return;
+                case 6: out[0] = l; out[1] = b - rad - d; out[2] = 1; out[3] = 0; return;
+                case 7: a = Math.PI + k * Math.PI / 2; corner(out, l + rad, t + rad, rad, a); return;
+                default: out[0] = l + rad + d; out[1] = t; out[2] = 0; out[3] = 1;
             }
         }
 
-        private void stack(Canvas c, float w, float h, String hh, String mm) {
-            if (w > h * 2.2f) {
-                // too short to stack: hours and minutes side by side, same colours
-                float size = fitInk(p, hh + " " + mm, w * 0.88f, h * 0.70f);
-                p.setTextSize(size);
-                float hw = p.measureText(hh), sp = p.measureText(" "), mw = p.measureText(mm), ih = inkH(p, "00");
-                float x = (w - hw - sp - mw) / 2, base = topOf(h, ih) + inkTop(p, "00");
-                p.setTextAlign(Paint.Align.LEFT);
-                p.setColor(ink);
-                c.drawText(hh, x, base, p);
-                p.setColor(Ui.accent);
-                c.drawText(mm, x + hw + sp, base, p);
-                return;
+        private static void corner(float[] out, float cx, float cy, float rad, double a) {
+            float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+            out[0] = cx + ca * rad; out[1] = cy + sa * rad; out[2] = -ca; out[3] = -sa;
+        }
+
+        // ---- color: one bold colour, the date at the top, the time at the bottom, AM/PM huge and faint behind
+
+        private void colour(Canvas c, float w, float h, String hh, String mm, Calendar t) {
+            int bg = col1 != 0 ? col1 | 0xFF000000 : Ui.accent | 0xFF000000;
+            int fg = col2 != 0 ? col2 | 0xFF000000 : Ui.lum(bg) > 0.62f ? 0xFF15181D : 0xFFFFFFFF;
+            float m = Math.min(w, h), pad = Math.max(Ui.dp(10), m * 0.13f);
+            r.set(0, 0, w, h);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(bg);
+            c.drawRoundRect(r, Ui.corner(Math.min(Ui.dp(26), m * 0.2f)), Ui.corner(Math.min(Ui.dp(26), m * 0.2f)), p);
+            // behind: AM/PM (12-hour) or the short day name, as tall as the card allows, very faint
+            String big = !h24 ? (t.get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM") : cap(day("EEE")).replace(".", "");
+            p.setTypeface(Ui.bold);
+            p.setTextSize(fitInk(p, big, w * 0.62f, h * 0.78f));
+            p.setColor(Ui.alpha(fg, 0.14f));
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(big, w - pad * 0.45f, h - pad * 0.45f, p);
+            // the date at the top left
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+            s.setTypeface(Ui.bold);
+            s.setColor(Ui.alpha(fg, 0.95f));
+            s.setTextAlign(Paint.Align.LEFT);
+            String d = showDate ? cap(day("EEEE, d MMM")) : "";
+            float ds = 0;
+            if (d.length() > 0) {
+                s.setTextSize(Math.max(Ui.dp(10), m * 0.13f));
+                d = Ui.fit(s, d, w - pad * 2);
+                ds = inkH(s, d);
+                c.drawText(d, pad, pad + inkTop(s, d), s);
             }
-            // two lines filling 86 % of the height together, the gap between them 6 %
-            float lineH = h * 0.43f;
-            p.setTextSize(Math.min(fitInk(p, "00", w * 0.88f, lineH), fitInk(p, hh, w * 0.88f, lineH)));
-            float ih = inkH(p, "00"), gap = h * 0.06f, y = topOf(h, ih * 2 + gap);
-            p.setColor(ink);
-            drawTop(c, p, hh, w / 2, y);
-            p.setColor(Ui.accent);
-            drawTop(c, p, mm, w / 2, y + ih + gap);
+            // the time at the bottom left, as big as the rest of the card allows
+            String time = hh + ":" + mm + (seconds ? String.format(Locale.US, ":%02d", t.get(Calendar.SECOND)) : "");
+            p.setTextSize(fitInk(p, time, w - pad * 2, (h - pad * 2 - (ds > 0 ? ds + pad * 0.5f : 0)) * 0.95f));
+            p.setColor(fg);
+            p.setTextAlign(Paint.Align.LEFT);
+            c.drawText(time, pad, h - pad, p);
+            p.setTypeface(condensed());
         }
     }
 
@@ -632,7 +577,7 @@ final class Faces {
      * date beside the centre. "minimal": dots for the hours and slim hands.
      */
     static final class Dial extends View {
-        String style = "classic";
+        String style = "square";
         boolean seconds = true;
         TimeZone zone = TimeZone.getDefault();
         int second = 0xFFFF9500; // orange second hand, as on the classic watches
@@ -654,14 +599,18 @@ final class Faces {
             float hour = t.get(Calendar.HOUR) + min / 60f;
             if ("lines".equals(style)) { lines(c, w, h, cx, cy, t); handsSlim(c, cx, cy, Math.min(w, h) / 2, hour, min, sec, true); return; }
             float rr = Math.min(cx, cy) - Ui.dp(2);
-            if ("square".equals(style)) { square(c, cx, cy, rr); handsBold(c, cx, cy, rr, hour, min, sec); }
-            else if ("numbers".equals(style)) { numbers(c, cx, cy, rr); handsBold(c, cx, cy, rr * 0.92f, hour, min, sec); }
-            else if ("minimal".equals(style)) { minimal(c, cx, cy, rr); handsSlim(c, cx, cy, rr, hour, min, sec, false); }
+            if ("numbers".equals(style)) { numbers(c, cx, cy, rr); handsBold(c, cx, cy, rr * 0.92f, hour, min, sec); }
             else if ("chrono".equals(style)) { chrono(c, cx, cy, rr, t); handsBold(c, cx, cy, rr * 0.9f, hour, min, sec); }
             else if ("ring".equals(style)) { ring(c, cx, cy, rr, sec); handsSlim(c, cx, cy, rr * 0.86f, hour, min, sec, false); }
             else if ("pure".equals(style)) { pure(c, cx, cy, rr); handsPure(c, cx, cy, rr, hour, min, sec); }
-            else if ("pebble".equals(style)) { pebble(c, cx, cy, rr); handsSlim(c, cx, cy, rr * 0.9f, hour, min, sec, false); }
-            else { classic(c, cx, cy, rr); handsClassic(c, cx, cy, rr, hour, min, sec); }
+            else if ("fragment".equals(style)) { fragment(c, w, h, cx, cy, rr); handsFlat(c, cx, cy, rr, hour, min, sec, fg(), Ui.accent, 1f); }
+            else if ("bauhaus".equals(style)) { bauhaus(c, w, h, cx, cy, rr); handsFlat(c, cx, cy, rr * 0.8f, hour, min, sec, fg(), fg(), 1.1f); }
+            else if ("duotone".equals(style)) { duotone(c, w, h, cx, cy, rr); handsFlat(c, cx, cy, rr * 0.78f, hour, min, sec, 0xFFF7C948, 0xFFF7C948, 1.4f); }
+            else if ("petal".equals(style)) { petal(c, w, h, cx, cy, rr); handsFlat(c, cx, cy, rr * 0.9f, hour, min, sec, Ui.light ? 0xFF5A1830 : 0xFFFFFFFF, Ui.light ? 0xFF5A1830 : 0xFFFFFFFF, 0.8f); }
+            else if ("rays".equals(style)) { rays(c, w, h, cx, cy, rr); handsFlat(c, cx, cy, rr * 0.86f, hour, min, sec, fg(), fg(), 0.7f); }
+            else if ("wavy".equals(style)) { wavy(c, w, h, cx, cy, rr); handsFlat(c, cx, cy, rr * 0.74f, hour, min, sec, Ui.light ? 0xFF5C4310 : 0xFFFFF8E1, Ui.light ? 0xFF5C4310 : 0xFFFFF8E1, 1.3f); }
+            // "square", and "" / "classic" / "minimal" / "pebble" of earlier versions
+            else { square(c, cx, cy, rr); handsBold(c, cx, cy, rr, hour, min, sec); }
         }
 
         private float[] at(float cx, float cy, double turn, float radius) {
@@ -677,26 +626,18 @@ final class Faces {
             c.drawLine(a[0], a[1], b[0], b[1], p);
         }
 
-        private int face() { return Ui.light ? Ui.grey(0xFF26282D) : Ui.grey(0xFF1F2024); }
-
-        // ---- classic (the original)
-        private void classic(Canvas c, float cx, float cy, float rr) {
+        // the dial's colours: a light face in the style's tint in light mode, a dark one in dark mode; numbers, ticks
+        // and hands always in the opposite tone, so they stay readable on both
+        private int face() { return Ui.light ? Ui.mix(0xFFFFFFFF, Ui.hue(), 0.10f) : Ui.grey(0xFF1F2024); }
+        private int fg() { return Ui.light ? 0xFF1A1C21 : 0xFFF2F2F2; }
+        private int dim() { return Ui.light ? 0xFF8C9097 : 0xFF77787C; }
+        /** A card over the whole widget (the designed dials bring their own). */
+        private void card(Canvas c, float w, float h, int col) {
+            r.set(0, 0, w, h);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(Ui.PANEL2);
-            c.drawCircle(cx, cy, rr, p);
-            for (int i = 0; i < 12; i++) {
-                float len = i % 3 == 0 ? rr * 0.14f : rr * 0.07f;
-                line(c, cx, cy, i / 12.0, rr - len - Ui.dp(4), rr - Ui.dp(4), i % 3 == 0 ? Ui.dp(3) : Ui.dp(1.5f), Ui.MUTED);
-            }
-        }
-
-        private void handsClassic(Canvas c, float cx, float cy, float rr, float hour, float min, float sec) {
-            line(c, cx, cy, hour / 12f, 0, rr * 0.5f, Ui.dp(6), Ui.TEXT);
-            line(c, cx, cy, min / 60f, 0, rr * 0.75f, Ui.dp(4), Ui.TEXT);
-            if (seconds) line(c, cx, cy, sec / 60f, 0, rr * 0.82f, Ui.dp(1.5f), Ui.accent);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(Ui.accent);
-            c.drawCircle(cx, cy, Ui.dp(4), p);
+            p.setColor(col);
+            float k = Ui.corner(Math.min(w, h) * 0.16f);
+            c.drawRoundRect(r, k, k, p);
         }
 
         // ---- square: rounded square, bars that follow the square's edge
@@ -712,9 +653,9 @@ final class Faces {
                 edge = Math.min(edge, rr * 1.12f) * 0.93f;
                 boolean hr = i % 5 == 0;
                 float len = hr ? rr * 0.17f : rr * 0.09f;
-                line(c, cx, cy, i / 60.0, edge - len, edge, hr ? rr * 0.035f : rr * 0.022f, hr ? Ui.grey(0xFFF2F2F2) : Ui.grey(0xFF7A7B80));
+                line(c, cx, cy, i / 60.0, edge - len, edge, hr ? rr * 0.035f : rr * 0.022f, hr ? fg() : dim());
             }
-            num.setColor(Ui.grey(0xFFF2F2F2));
+            num.setColor(fg());
             num.setTextSize(rr * 0.22f);
             String[] n = {"12", "3", "6", "9"};
             for (int i = 0; i < 4; i++) {
@@ -726,19 +667,19 @@ final class Faces {
         // ---- numbers: twelve hours, minute numerals outside
         private void numbers(Canvas c, float cx, float cy, float rr) {
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFF000000);
+            p.setColor(Ui.light ? face() : 0xFF000000);
             c.drawCircle(cx, cy, rr, p);
             for (int i = 0; i < 60; i++) {
                 if (i % 5 == 0) continue;
-                line(c, cx, cy, i / 60.0, rr * 0.8f, rr * 0.86f, rr * 0.012f, Ui.grey(0xFF77787C));
+                line(c, cx, cy, i / 60.0, rr * 0.8f, rr * 0.86f, rr * 0.012f, dim());
             }
-            num.setColor(Ui.grey(0xFFB9BABD));
+            num.setColor(Ui.light ? 0xFF5B5F66 : Ui.grey(0xFFB9BABD));
             num.setTextSize(rr * 0.085f);
             for (int i = 0; i < 12; i++) {
                 float[] q = at(cx, cy, i / 12.0, rr * 0.88f);
                 centred(c, num, String.format(Locale.US, "%02d", i == 0 ? 60 : i * 5), q[0], q[1]);
             }
-            num.setColor(0xFFFFFFFF);
+            num.setColor(fg());
             num.setTextSize(rr * 0.24f);
             for (int i = 1; i <= 12; i++) {
                 float[] q = at(cx, cy, i / 12.0, rr * 0.64f);
@@ -749,7 +690,7 @@ final class Faces {
         // ---- lines: rays to the widget's edges, numerals, the day beside the centre
         private void lines(Canvas c, float w, float h, float cx, float cy, Calendar t) {
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFF000000);
+            p.setColor(Ui.light ? face() : 0xFF000000);
             r.set(0, 0, w, h);
             c.drawRoundRect(r, Ui.corner(Ui.dp(14)), Ui.corner(Ui.dp(14)), p);
             float inset = Ui.dp(10);
@@ -765,45 +706,25 @@ final class Faces {
                 if (i % 15 == 0) continue; // 12, 3, 6, 9 are numbers
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(hr ? Ui.dp(2.2f) : Ui.dp(1.2f));
-                p.setColor(hr ? Ui.grey(0xFFDADADA) : Ui.grey(0xFF5C5D61));
+                p.setColor(hr ? fg() : dim());
                 c.drawLine(cx + sx * (edge - len), cy + sy * (edge - len), cx + sx * edge, cy + sy * edge, p);
             }
-            num.setColor(Ui.grey(0xFFF2F2F2));
+            num.setColor(fg());
             num.setTextSize(Math.min(w, h) * 0.13f);
             centred(c, num, "12", cx, inset + Math.min(w, h) * 0.12f);
             centred(c, num, "6", cx, h - inset - Math.min(w, h) * 0.12f);
             centred(c, num, "3", w - inset - Math.min(w, h) * 0.12f, cy);
             centred(c, num, "9", inset + Math.min(w, h) * 0.12f, cy);
-            String day = new SimpleDateFormat("EEE", Locale.getDefault()).format(new Date()).toUpperCase(Locale.getDefault()).replace(".", "");
-            num.setTextSize(Math.min(w, h) * 0.075f);
-            num.setTextAlign(Paint.Align.LEFT);
-            float dx = cx + Math.min(w, h) * 0.32f;
-            num.setColor(0xFFFF453A);
-            c.drawText(day, dx, cy + num.getTextSize() * 0.35f, num);
-            num.setColor(Ui.grey(0xFFF2F2F2));
-            c.drawText(" " + t.get(Calendar.DAY_OF_MONTH), dx + num.measureText(day), cy + num.getTextSize() * 0.35f, num);
-        }
-
-        // ---- minimal: twelve dots
-        private void minimal(Canvas c, float cx, float cy, float rr) {
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(Ui.PANEL2);
-            c.drawCircle(cx, cy, rr, p);
-            for (int i = 0; i < 12; i++) {
-                float[] q = at(cx, cy, i / 12.0, rr * 0.84f);
-                p.setColor(i == 0 ? Ui.accent : Ui.MUTED);
-                c.drawCircle(q[0], q[1], i % 3 == 0 ? rr * 0.045f : rr * 0.025f, p);
-            }
         }
 
         // ---- chrono: a sports watch: a coloured bezel with minute numbers, two small dials and the date window
         private void chrono(Canvas c, float cx, float cy, float rr, Calendar t) {
             p.setStyle(Paint.Style.FILL);
-            p.setColor(Ui.mix(0xFF0E1118, Ui.accent, 0.35f));
+            p.setColor(Ui.mix(Ui.light ? 0xFFFFFFFF : 0xFF0E1118, Ui.accent, 0.35f));
             c.drawCircle(cx, cy, rr, p);
-            p.setColor(0xFF0B0D12);
+            p.setColor(Ui.light ? face() : 0xFF0B0D12);
             c.drawCircle(cx, cy, rr * 0.8f, p);
-            num.setColor(0xCCFFFFFF);
+            num.setColor(Ui.alpha(fg(), 0.8f));
             num.setTextSize(rr * 0.08f);
             for (int i = 0; i < 12; i++) {
                 float[] q = at(cx, cy, i / 12.0, rr * 0.9f);
@@ -811,7 +732,7 @@ final class Faces {
             }
             for (int i = 0; i < 60; i++) {
                 boolean hr = i % 5 == 0;
-                line(c, cx, cy, i / 60.0, rr * (hr ? 0.66f : 0.73f), rr * 0.78f, hr ? rr * 0.03f : rr * 0.01f, hr ? 0xFFFFFFFF : 0x88FFFFFF);
+                line(c, cx, cy, i / 60.0, rr * (hr ? 0.66f : 0.73f), rr * 0.78f, hr ? rr * 0.03f : rr * 0.01f, hr ? fg() : Ui.alpha(fg(), 0.55f));
             }
             // two sub-dials: seconds (left) and the day of the week (right)
             float sr = rr * 0.17f;
@@ -819,7 +740,7 @@ final class Faces {
                 float sx = cx + (k == 0 ? -1 : 1) * rr * 0.36f;
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(rr * 0.012f);
-                p.setColor(0x55FFFFFF);
+                p.setColor(Ui.alpha(fg(), 0.35f));
                 c.drawCircle(sx, cy, sr, p);
                 double turn = k == 0 ? t.get(Calendar.SECOND) / 60.0 : (t.get(Calendar.DAY_OF_WEEK) - 1) / 7.0;
                 line(c, sx, cy, turn, 0, sr * 0.85f, rr * 0.018f, k == 0 ? second : Ui.accent);
@@ -879,27 +800,145 @@ final class Faces {
             c.drawCircle(cx, cy, rr * 0.04f, p);
         }
 
-        // ---- pebble: a soft rounded square in the accent tint, big 12, 3, 6, 9
-        private void pebble(Canvas c, float cx, float cy, float rr) {
-            r.set(cx - rr, cy - rr, cx + rr, cy + rr);
+        // ---- fragment: the twelve numbers scattered at different sizes and angles, 12-3-6-9 big and coloured
+        private void fragment(Canvas c, float w, float h, float cx, float cy, float rr) {
+            card(c, w, h, Ui.light ? face() : 0xFF000000);
+            int[] big = Ui.light ? new int[] {0xFF1F8A5B, 0xFF2F78C4, 0xFFD9A21E, 0xFFD6452F} : new int[] {0xFF2E9E6B, 0xFF3B8EDB, 0xFFF2C14E, 0xFFE8553E};
+            float[] tilt = {0, -12, 9, -6, 14, -10, 0, 8, -14, 0, 11, -8};
+            for (int i = 1; i <= 12; i++) {
+                boolean main = i % 3 == 0;
+                float[] q = at(cx, cy, (i % 12) / 12.0, rr * (main ? 0.66f : 0.78f));
+                num.setTextSize(rr * (main ? 0.46f : 0.2f + (i % 2) * 0.05f));
+                num.setColor(main ? big[(i / 3) % 4] : i % 2 == 0 ? dim() : Ui.alpha(fg(), 0.75f));
+                c.save();
+                c.rotate(tilt[i % 12], q[0], q[1]);
+                centred(c, num, String.valueOf(i), q[0], q[1]);
+                c.restore();
+            }
+        }
+
+        // ---- bauhaus: a red and a yellow half, a navy centre and a thick ring cut at the top and bottom
+        private void bauhaus(Canvas c, float w, float h, float cx, float cy, float rr) {
+            card(c, w, h, Ui.light ? face() : 0xFF000000);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.BUTT);
+            p.setStrokeWidth(rr * 0.13f);
+            p.setColor(fg());
+            r.set(cx - rr * 0.86f, cy - rr * 0.86f, cx + rr * 0.86f, cy + rr * 0.86f);
+            c.drawArc(r, -86, 172, false, p);
+            c.drawArc(r, 94, 172, false, p);
+            p.setStrokeCap(Paint.Cap.ROUND);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFFFFFFF);
-            p.setShader(new LinearGradient(0, r.top, 0, r.bottom, Ui.mix(Ui.PANEL2, Ui.accent, 0.25f), Ui.mix(Ui.PANEL2, Ui.accent, 0.08f), Shader.TileMode.CLAMP));
-            c.drawRoundRect(r, rr * 0.45f, rr * 0.45f, p);
-            p.setShader(null);
-            num.setColor(Ui.TEXT);
-            num.setTextSize(rr * 0.26f);
+            r.set(cx - rr * 0.64f, cy - rr * 0.64f, cx + rr * 0.64f, cy + rr * 0.64f);
+            p.setColor(0xFFC8402A);
+            c.drawArc(r, 90, 180, true, p);
+            p.setColor(0xFFF1C84B);
+            c.drawArc(r, -90, 180, true, p);
+            p.setColor(0xFF1E2A78);
+            c.drawCircle(cx, cy, rr * 0.27f, p);
+        }
+
+        // ---- duotone: a two-colour card, a big blue dial with a soft shadow and yellow 12-3-6-9
+        private void duotone(Canvas c, float w, float h, float cx, float cy, float rr) {
+            card(c, w, h, Ui.light ? 0xFFF8CDBF : 0xFFE9907C);
+            p.setColor(Ui.light ? 0xFFC3CDF2 : 0xFF1E2A6E);
+            float k = Ui.corner(Math.min(w, h) * 0.16f);
+            r.set(0, 0, w * 0.52f, h * 0.36f);
+            c.drawRoundRect(r, k, k, p);
+            c.drawRect(k, 0, w * 0.52f, h * 0.36f, p);
+            c.drawRect(0, k, w * 0.52f, h * 0.36f, p);
+            float d = rr * 0.86f;
+            p.setColor(0x40000000);
+            c.drawCircle(cx + rr * 0.07f, cy + rr * 0.09f, d, p);
+            p.setColor(0xFF3046B0);
+            c.drawCircle(cx, cy, d, p);
+            num.setColor(0xFFF7C948);
             String[] n = {"12", "3", "6", "9"};
             for (int i = 0; i < 4; i++) {
-                float[] q = at(cx, cy, i / 4.0, rr * 0.72f);
+                num.setTextSize(rr * (i % 2 == 0 ? 0.3f : 0.2f));
+                float[] q = at(cx, cy, i / 4.0, d * 0.76f);
                 centred(c, num, n[i], q[0], q[1]);
             }
-            p.setColor(Ui.alpha(Ui.TEXT, 0.4f));
+        }
+
+        // ---- petal: a flower of soft overlapping petals on a deep (light: pale) rose card
+        private void petal(Canvas c, float w, float h, float cx, float cy, float rr) {
+            card(c, w, h, Ui.light ? 0xFFF7E1E7 : 0xFF4E1A2E);
+            p.setStyle(Paint.Style.FILL);
+            int petal = Ui.light ? 0x55D9577E : 0x66F2A7BD;
+            for (int i = 0; i < 8; i++) {
+                c.save();
+                c.rotate(i * 45 + 22.5f, cx, cy);
+                r.set(cx - rr * 0.24f, cy - rr * 0.86f, cx + rr * 0.24f, cy - rr * 0.04f);
+                p.setColor(petal);
+                c.drawOval(r, p);
+                c.restore();
+            }
+            p.setColor(Ui.light ? 0x33D9577E : 0x44FFFFFF);
+            c.drawCircle(cx, cy, rr * 0.16f, p);
+        }
+
+        // ---- rays: fine rays from the centre, dots for the hours and serif 12-3-6-9
+        private void rays(Canvas c, float w, float h, float cx, float cy, float rr) {
+            r.set(0, 0, w, h);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            p.setShader(new LinearGradient(0, 0, 0, h, Ui.light ? 0xFFEEF0F3 : 0xFF45494D, Ui.light ? 0xFFD3D8DE : 0xFF1C1E21, Shader.TileMode.CLAMP));
+            float k = Ui.corner(Math.min(w, h) * 0.16f);
+            c.drawRoundRect(r, k, k, p);
+            p.setShader(null);
+            for (int i = 0; i < 48; i++) line(c, cx, cy, i / 48.0, rr * 0.12f, rr * 0.7f, Math.max(1, rr * 0.006f), Ui.alpha(fg(), 0.12f));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Ui.alpha(fg(), 0.75f));
             for (int i = 0; i < 12; i++) {
                 if (i % 3 == 0) continue;
-                float[] q = at(cx, cy, i / 12.0, rr * 0.76f);
-                c.drawCircle(q[0], q[1], rr * 0.03f, p);
+                float[] q = at(cx, cy, i / 12.0, rr * 0.82f);
+                c.drawCircle(q[0], q[1], rr * 0.025f, p);
             }
+            Typeface keep = num.getTypeface();
+            num.setTypeface(Typeface.create(Typeface.SERIF, Typeface.NORMAL));
+            num.setTextSize(rr * 0.24f);
+            num.setColor(fg());
+            String[] n = {"12", "3", "6", "9"};
+            for (int i = 0; i < 4; i++) {
+                float[] q = at(cx, cy, i / 4.0, rr * 0.8f);
+                centred(c, num, n[i], q[0], q[1]);
+            }
+            num.setTypeface(keep);
+        }
+
+        // ---- wavy: a scalloped golden face on a deeper gold card, twelve pale dots
+        private void wavy(Canvas c, float w, float h, float cx, float cy, float rr) {
+            card(c, w, h, Ui.light ? 0xFFF3E2A6 : 0xFFC29A2E);
+            path.reset();
+            for (int i = 0; i <= 240; i++) {
+                double a = Math.PI * 2 * i / 240;
+                float rad = rr * 0.86f * (1 + 0.045f * (float) Math.cos(a * 12));
+                float x = cx + (float) Math.sin(a) * rad, y = cy - (float) Math.cos(a) * rad;
+                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            }
+            path.close();
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Ui.light ? 0xFFFFD866 : 0xFFF4CC55);
+            c.drawPath(path, p);
+            p.setColor(Ui.light ? 0x995C4310 : 0xCCFFF6DA);
+            for (int i = 0; i < 12; i++) {
+                float[] q = at(cx, cy, i / 12.0, rr * 0.7f);
+                c.drawCircle(q[0], q[1], rr * (i % 3 == 0 ? 0.035f : 0.022f), p);
+            }
+        }
+
+        /** Plain rounded hands in one colour, the second hand thin (scale: how thick). */
+        private void handsFlat(Canvas c, float cx, float cy, float rr, float hour, float min, float sec, int col, int secCol, float scale) {
+            p.setStrokeCap(Paint.Cap.ROUND);
+            line(c, cx, cy, hour / 12f, 0, rr * 0.5f, Math.max(Ui.dp(3), rr * 0.055f * scale), col);
+            line(c, cx, cy, min / 60f, 0, rr * 0.78f, Math.max(Ui.dp(2.5f), rr * 0.04f * scale), col);
+            if (seconds) line(c, cx, cy, sec / 60f, -rr * 0.12f, rr * 0.86f, Math.max(1, Ui.dp(1.2f)), secCol);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(col);
+            c.drawCircle(cx, cy, Math.max(Ui.dp(3), rr * 0.05f * scale), p);
+            p.setColor(secCol);
+            c.drawCircle(cx, cy, Math.max(Ui.dp(1.5f), rr * 0.022f), p);
         }
 
         // ---- hands
@@ -912,7 +951,7 @@ final class Faces {
                 line(c, cx, cy, sec / 60f, 0, rr * 0.86f, rr * 0.018f, second);
             }
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFFFFFFF);
+            p.setColor(fg());
             c.drawCircle(cx, cy, rr * 0.05f, p);
             p.setColor(seconds ? second : face());
             c.drawCircle(cx, cy, rr * 0.03f, p);
@@ -921,12 +960,12 @@ final class Faces {
         }
 
         private void blade(Canvas c, float cx, float cy, float turn, float len, float width) {
-            line(c, cx, cy, turn, 0, len * 0.2f, width * 0.35f, 0xFFFFFFFF);
-            line(c, cx, cy, turn, len * 0.2f, len, width, 0xFFFFFFFF);
+            line(c, cx, cy, turn, 0, len * 0.2f, width * 0.35f, fg());
+            line(c, cx, cy, turn, len * 0.2f, len, width, fg());
         }
 
         private void handsSlim(Canvas c, float cx, float cy, float rr, float hour, float min, float sec, boolean white) {
-            int ink = white ? 0xFFFFFFFF : Ui.TEXT;
+            int ink = white ? fg() : Ui.TEXT;
             line(c, cx, cy, hour / 12f, 0, rr * 0.48f, Math.max(Ui.dp(3), rr * 0.035f), ink);
             line(c, cx, cy, min / 60f, 0, rr * 0.74f, Math.max(Ui.dp(2.5f), rr * 0.028f), ink);
             if (seconds) line(c, cx, cy, sec / 60f, -rr * 0.1f, rr * 0.8f, Ui.dp(1.2f), white ? second : Ui.accent);

@@ -29,12 +29,15 @@ final class MonthWidget extends Widgets.Widget {
     private static final int[][] HOLIDAYS = {{1, 1}, {4, 23}, {5, 1}, {5, 19}, {7, 15}, {8, 30}, {10, 29}};
 
     private final Grid grid;
+    /** "" the month, "week" this week in one row, "page" a wall-calendar leaf. */
+    private final String style;
     private int shift;          // months away from the current one
     private long shiftedAt;
     private int drawnDay = -1;  // redraw when the date changes
 
     MonthWidget(Widgets.Host h, JSONObject s) {
         super(h, s);
+        style = opt("style");
         grid = new Grid();
         addView(grid, fill());
     }
@@ -65,6 +68,7 @@ final class MonthWidget extends Widgets.Widget {
         Grid() { super(MonthWidget.this.getContext()); }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
+            if (style.length() > 0) return false; // the week strip and the leaf always show today
             float x = e.getX(), y = e.getY();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: {
@@ -102,10 +106,80 @@ final class MonthWidget extends Widgets.Widget {
             p.setStyle(Paint.Style.FILL);
         }
 
+        /** This week, Monday first, in one row: weekday over the date, today in an accent tile, the weekend in red. */
+        private void week(Canvas c, float w, float h, Calendar today) {
+            int accent = Ui.hue();
+            Calendar d = (Calendar) today.clone();
+            d.add(Calendar.DAY_OF_MONTH, -((today.get(Calendar.DAY_OF_WEEK) + 5) % 7));
+            float colW = w / 7f;
+            float label = Math.min(Math.min(colW * 0.26f, h * 0.18f), Ui.dp(14));
+            float num = Math.min(Math.min(colW * 0.42f, h * 0.32f), Ui.dp(30));
+            float gap = Math.max(Ui.dp(4), h * 0.06f), block = label + gap + num;
+            float top = (h - block) / 2;
+            int weekend = Ui.light ? 0xFFD93A3A : 0xFFFF6B6B;
+            for (int i = 0; i < 7; i++) {
+                float cx = colW * (i + 0.5f);
+                boolean isToday = d.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) && d.get(Calendar.YEAR) == today.get(Calendar.YEAR);
+                if (isToday) {
+                    float tw = Math.min(colW * 0.9f, block * 1.25f), th = Math.min(h * 0.92f, block + Ui.dp(22));
+                    r.set(cx - tw / 2, (h - th) / 2, cx + tw / 2, (h + th) / 2);
+                    p.setColor(accent);
+                    float rr = Ui.corner(Ui.dp(10));
+                    c.drawRoundRect(r, rr, rr, p);
+                }
+                boolean past = !isToday && d.before(today);
+                int fg = isToday ? onAccent(accent) : i >= 5 ? weekend : ink;
+                if (past && !isToday) fg = Ui.alpha(fg, 0.38f);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTypeface(Ui.bold);
+                p.setTextSize(label);
+                p.setColor(isToday ? fg : i >= 5 ? Ui.alpha(weekend, past ? 0.38f : 1f) : Ui.alpha(ink, past ? 0.30f : 0.75f));
+                String name = DAYS[i].toUpperCase(java.util.Locale.getDefault());
+                c.drawText(Ui.fit(p, name, colW * 0.92f), cx, top + label * 0.85f, p);
+                p.setTextSize(num);
+                p.setColor(fg);
+                c.drawText(String.valueOf(d.get(Calendar.DAY_OF_MONTH)), cx, top + label + gap + num * 0.82f, p);
+                d.add(Calendar.DAY_OF_MONTH, 1);
+            }
+        }
+
+        /** A wall-calendar leaf: the month on a red band, the day large and thin under it, the weekday small. */
+        private void page(Canvas c, float w, float h, Calendar today) {
+            float s = Math.min(w, h), left = (w - s) / 2, top = (h - s) / 2;
+            float rr = Ui.flat() ? 0 : s * 0.2f;
+            r.set(left, top, left + s, top + s);
+            p.setColor(Ui.light ? 0xFFF7F7F7 : 0xFFF2F2F2);
+            c.drawRoundRect(r, rr, rr, p);
+            float band = s * 0.28f;
+            c.save();
+            c.clipRect(left, top, left + s, top + band);
+            p.setColor(0xFFF0574E);
+            c.drawRoundRect(r, rr, rr, p);
+            c.restore();
+            String mon = new java.text.SimpleDateFormat("MMM", java.util.Locale.getDefault()).format(today.getTime()).replace(".", "").toUpperCase(java.util.Locale.getDefault());
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(Ui.bold);
+            p.setTextSize(band * 0.58f);
+            p.setColor(0xFFFFFFFF);
+            c.drawText(mon, left + s / 2, top + band / 2 - (p.ascent() + p.descent()) / 2, p);
+            p.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
+            p.setTextSize(s * 0.50f);
+            p.setColor(0xFF2B2B2B);
+            float bodyMid = top + band + (s - band) * 0.44f;
+            c.drawText(String.valueOf(today.get(Calendar.DAY_OF_MONTH)), left + s / 2, bodyMid - (p.ascent() + p.descent()) / 2, p);
+            p.setTypeface(Ui.regular);
+            p.setTextSize(s * 0.075f);
+            p.setColor(0xFF8A8A8A);
+            String day = new java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(today.getTime());
+            c.drawText(day, left + s / 2, top + s - s * 0.07f, p);
+        }
+
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
             Calendar today = Calendar.getInstance();
+            if ("week".equals(style)) { drawnDay = today.get(Calendar.DAY_OF_YEAR); week(c, w, h, today); return; }
+            if ("page".equals(style)) { drawnDay = today.get(Calendar.DAY_OF_YEAR); page(c, w, h, today); return; }
             drawnDay = today.get(Calendar.DAY_OF_YEAR);
             Calendar m = (Calendar) today.clone();
             m.set(Calendar.DAY_OF_MONTH, 1);
@@ -183,7 +257,8 @@ final class MonthWidget extends Widgets.Widget {
                     p.setColor(0xFFFFFFFF);
                     p.setShader(new android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom,
                             Ui.mix(accent, 0xFFFFFFFF, 0.18f), Ui.mix(accent, 0xFF000000, 0.10f), android.graphics.Shader.TileMode.CLAMP));
-                    if (Ui.flat()) c.drawRect(r, p); else c.drawOval(r, p);
+                    float tr = Ui.flat() ? 0 : pr * 0.42f;
+                    c.drawRoundRect(r, tr, tr, p);
                     p.setShader(null);
                 }
                 p.setTypeface(isToday ? Ui.bold : Ui.regular);

@@ -23,7 +23,9 @@ final class KeyboardWidget extends Widgets.Widget {
     KeyboardWidget(Widgets.Host h, JSONObject s) {
         super(h, s);
         setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
-        addView(new Keys(h), fill());
+        Keys k = new Keys(h);
+        k.userInk = opt("fg").length() > 0 ? ink : 0; // the widget's Yazı rengi, used where it reads on the keys
+        addView(k, fill());
     }
 
     /** One key: what it shows (and with Shift), what it sends, and its width in key units. */
@@ -65,6 +67,7 @@ final class KeyboardWidget extends Widgets.Widget {
 
     private static final class Keys extends View {
         private final Widgets.Host host;
+        int userInk;
         private final Key[][] rows = turkishQ();
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -201,8 +204,10 @@ final class KeyboardWidget extends Widgets.Widget {
 
         @Override protected void onDraw(Canvas c) {
             int hue = Ui.hue();
-            int keyBg = Ui.light ? Ui.mix(0xFFFFFFFF, hue, 0.06f) : Ui.mix(Ui.PANEL2, hue, 0.08f);
-            int specialBg = Ui.light ? Ui.mix(0xFFE6EAF1, hue, 0.12f) : Ui.mix(Ui.PANEL, hue, 0.16f);
+            // solid key colours (a theme's see-through panel colour would leave the keys' tone to chance), and the
+            // labels picked from each key's own lightness, so they read on every theme
+            int keyBg = Ui.light ? Ui.mix(0xFFFFFFFF, hue, 0.06f) : Ui.mix(Ui.solid(Ui.PANEL2), hue, 0.08f);
+            int specialBg = Ui.light ? Ui.mix(0xFFE6EAF1, hue, 0.12f) : Ui.mix(Ui.solid(Ui.PANEL), hue, 0.16f);
             boolean upper = shift ^ caps;
             for (Key[] row : rows) {
                 for (Key k : row) {
@@ -216,7 +221,9 @@ final class KeyboardWidget extends Widgets.Widget {
                     if (label.equals(" ")) continue;
                     float size = letterKey ? Math.min(k.r.height() * 0.46f, k.r.width() * 0.62f) : Math.min(k.r.height() * 0.32f, Ui.dp(15));
                     text.setTextSize(size);
-                    text.setColor(on(k) ? 0xFFFFFFFF : letterKey ? Ui.TEXT : Ui.MUTED);
+                    int fg = Ui.lum(bg) > 0.55f ? 0xFF15181D : 0xFFF4F6F8;
+                    if (letterKey && userInk != 0 && Math.abs(Ui.lum(userInk) - Ui.lum(bg)) > 0.35f) fg = userInk;
+                    text.setColor(letterKey || on(k) ? fg : Ui.alpha(fg, 0.72f));
                     c.drawText(Ui.fit(text, label, k.r.width() - Ui.dp(4)), k.r.centerX(), k.r.centerY() - (text.ascent() + text.descent()) / 2, text);
                 }
             }

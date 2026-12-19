@@ -1,82 +1,49 @@
 /* Revive Deck · Onyx style (Settings → Appearance → Style).
-   True OLED black, solid black cards with big round corners,
-   white type and bright, clear colours. Only looks: every control stays the same. */
+   Pure OLED black page; cards, sidebar and controls a few greys lighter so every block stands out.
+   No colour of its own: like Classic, the picked accent colours only the details (logo, active tab, buttons). */
 
 :root {
-  --accent: #30d158 !important; /* the style's own colour: the picked accent is used only in Classic */
   --bg: #000;
-  --panel: #0b0b0c;
-  --panel2: color-mix(in srgb, var(--accent) 16%, #000);
-  --line: color-mix(in srgb, var(--accent) 20%, #000);
-  --text: #fff;
-  --muted: color-mix(in srgb, var(--accent) 42%, #fff);
-  --radius: 28px;
-  --ox-green: #30d158;
-  --ox-orange: #ff9f0a;
-  --ox-blue: #0a84ff;
-  --ox-red: #ff453a;
-  font-family: -apple-system, "SF Pro Display", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --panel: #111113;
+  --panel2: #1b1b1e;
+  --line: #26262a;
+  --text: #f5f5f7;
+  --muted: #8e8e93;
+  --radius: 22px;
 }
 
 body { background: #000; }
 
 /* ---------------------------------------------------------------- sidebar */
 @media (min-width: 1100px) {
-  header.top { background: #000; border-right: 1px solid var(--line); }
+  header.top { background: #0a0a0b; border-right: 1px solid var(--line); }
 }
-.logo rect { fill: #000; stroke: color-mix(in srgb, var(--accent) 26%, #000); }
-.logo polyline { stroke: var(--ox-green); filter: none; }
-h1 { font-weight: 700; letter-spacing: -.3px; }
-.vtab { border-radius: 999px; }
-.vtab.on { background: var(--panel2); color: #fff; box-shadow: none; }
-.vtab.on .mi { color: var(--ox-green); }
-.pc { background: #0b0b0c; border-color: var(--panel2); }
+.logo rect { fill: #000; stroke: var(--line); }
+.vtab.on { background: var(--panel2); color: var(--text); box-shadow: none; }
+.pc { background: var(--panel); border-color: var(--line); }
 
-/* ---------------------------------------------------------------- solid black cards */
+/* ---------------------------------------------------------------- dark grey cards on black */
 .card, .sblock, details.svc, .views {
-  background: #0b0b0c;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: none;
 }
-.card h2 { color: #fff; letter-spacing: -.2px; text-transform: none; font-size: 17px; font-weight: 600; }
-.card h2::before {
-  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: middle;
-  background: var(--ox-green);
-}
+.meter { background: var(--panel2); border: 1px solid var(--line); }
+.meter i { background: #2a2a2e; }
 
-/* ---------------------------------------------------------------- stat cards (Live): black with a coloured bar */
-.meter { border-radius: 22px; padding: 16px; background: #000; border: 1px solid var(--panel2); }
-.meter .k { color: var(--muted); }
-.meter b { color: #fff; font-weight: 600; letter-spacing: -.5px; }
-.meter i { background: var(--panel2); border-radius: 99px; }
-.meter u { border-radius: 99px; }
-.meter:nth-child(1) u { background: var(--ox-green); }
-.meter:nth-child(2) u { background: var(--ox-orange); }
-.meter:nth-child(3) u { background: var(--ox-blue); }
-.meter:nth-child(4) u { background: var(--ox-red); }
-.meter small { color: var(--muted); }
+/* ---------------------------------------------------------------- controls */
+.btn { background: var(--panel2); border-color: var(--line); }
+.btn:hover { background: #26262a; }
+.seg { background: var(--panel2); border-color: var(--line); }
+.seg button.on { background: #2c2c30; color: var(--text); }
+.stabs button.on { background: var(--panel2); border-color: var(--line); box-shadow: none; }
+input:not([type=checkbox]):not([type=range]), select, textarea { background: var(--panel2) !important; border-color: var(--line) !important; color: var(--text); }
 
-/* ---------------------------------------------------------------- controls: pills */
-.btn { background: var(--panel2); border-color: transparent; border-radius: 999px; }
-.btn:hover { background: color-mix(in srgb, var(--accent) 26%, #000); }
-.btn.accent { background: var(--ox-green); color: #000; box-shadow: none; }
-.btn.pill.on { background: #fff; color: #000; }
-.seg { background: var(--panel2); border-radius: 999px; border-color: transparent; }
-.seg button { border-radius: 999px; }
-.seg button.on { background: color-mix(in srgb, var(--accent) 34%, #000); color: #fff; }
-.stabs button { border-radius: 999px; }
-.stabs button.on { border-color: color-mix(in srgb, var(--accent) 34%, #000); background: var(--panel2); box-shadow: none; }
-.stabs button.on .mi, .btn.pal .mi, .wd-icon .mi, .ed-inspector h3 .mi { color: var(--ox-green); }
-input:not([type=checkbox]):not([type=range]), select, textarea { background: var(--panel2) !important; border-color: transparent !important; color: #fff; border-radius: 12px; }
+.tile { background: var(--panel); border-color: var(--line); box-shadow: none; }
+.tile:hover { background: var(--panel2); }
+.stylecard { background: var(--panel); border-color: var(--line); }
 
-.tile { background: #0b0b0c; border-color: var(--panel2); border-radius: 24px; box-shadow: none; }
-.tile:hover { background: color-mix(in srgb, var(--accent) 10%, #000); }
-.stylecard { background: #0b0b0c; border-color: var(--panel2); border-radius: 20px; }
-
-.ed-canvas { background: #000; border-color: var(--panel2); }
-.wd-in { background: #0b0b0c; border-color: var(--panel2); border-radius: 20px; }
-.drop { border-color: var(--ox-green); background: rgba(48, 209, 88, .08); }
-.fontprev, .wallprev, .ip-grid button { background: #0b0b0c; }
-.pal-group { color: var(--muted); }
-footer, footer a { color: color-mix(in srgb, var(--accent) 35%, #666); }
+.ed-canvas { background: #000; border-color: var(--line); }
+.wd-in { background: var(--panel); border-color: var(--line); }
+.fontprev, .wallprev, .ip-grid button { background: var(--panel2); }
