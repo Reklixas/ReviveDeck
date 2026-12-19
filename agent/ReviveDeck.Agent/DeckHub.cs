@@ -15,7 +15,10 @@ public sealed class DeckHub
     private readonly AgentCore _core;
     private readonly ConcurrentDictionary<long, Client> _clients = new();
     private long _nextId;
-    private readonly Dictionary<string, byte[]> _layouts = new(); // by device id ("" = the shared layout)
+    private readonly Dictionary<string, LayoutParts> _layouts = new(); // by device id ("" = the shared layout)
+
+    /// <summary>A layout before it is sent: each tablet gets the shortcuts and icons only when they are new to it.</summary>
+    private sealed record LayoutParts(object Shortcuts, string ShortcutsKey, object Grid, object Pages, object? Portrait, Dictionary<string, string> Icons);
     private readonly object _layoutGate = new();
 
     public DeckHub(AgentCore core) => _core = core;
@@ -51,7 +54,8 @@ public sealed class DeckHub
             var cfg = _core.Config.Current;
             client.Enqueue(Json.Bytes(new { t = "hello", name = cfg.DisplayName, ver = Program.Version, repo = Updater.Configured ? Updater.Repo : "", accent = cfg.Accent, tz = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.Now).TotalMinutes, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
             SendLookTo(client, cts.Token);
-            client.Enqueue(await LayoutAsync(client.Device.Id));
+            var firstLayout = await LayoutAsync(client.Device.Id);
+            lock (client) client.Enqueue(LayoutBytes(client, firstLayout));
             SendMediaTo(client);
             if (_core.Sys.Last is { } sys) client.Enqueue(SysBytes(sys));
             foreach (var kind in new[] { "quota", "weather", "running", "todo", "obs", "discord", "mixicons", "mixer", "mic", "airplane", "procs", "onair", "presence", "netq", "lyrics", "market", "usageicons", "usage", "workmode", "notifyicons", "notifylist", "mail", "agents" }) client.Enqueue(InfoBytes(kind));
@@ -645,11 +649,38 @@ public sealed class DeckHub
         {
             var cfg = _core.Config.Current;
             var hello = Json.Bytes(new { t = "hello", name = cfg.DisplayName, ver = Program.Version, repo = Updater.Configured ? Updater.Repo : "", accent = cfg.Accent, tz = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.Now).TotalMinutes, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
-            foreach (var c in _clients.Values) { c.Enqueue(hello); c.Enqueue(await LayoutAsync(c.Device.Id)); }
+            foreach (var c in _clients.Values)
+            {
+                var parts = await LayoutAsync(c.Device.Id);
+                // two quick edits: the one that sends the shortcuts must also be queued first
+                lock (c) { c.Enqueue(hello); c.Enqueue(LayoutBytes(c, parts)); }
+            }
         });
     }
 
-    private Task<byte[]> LayoutAsync(string deviceId)
+    /// <summary>
+    /// The layout message for one tablet. The shortcut list (with the programs' icon pictures) and the icons' path
+    /// data are most of its size, and an edit on the settings page rarely changes them: they go only when this
+    /// tablet does not have them yet, so moving or resizing a widget sends a few kilobytes instead of hundreds.
+    /// </summary>
+    private byte[] LayoutBytes(Client c, LayoutParts l)
+    {
+        // tablet apps before 0.9.51 need the list in every layout message
+        var ver = _core.Config.Current.Devices.FirstOrDefault(d => d.Id == c.Device.Id)?.AppVersion;
+        var knows = Version.TryParse(ver, out var v) && v >= new Version(0, 9, 51);
+        var sameShortcuts = knows && c.ShortcutsKey == l.ShortcutsKey;
+        c.ShortcutsKey = l.ShortcutsKey;
+        var icons = l.Icons.Where(kv => c.IconsSent.TryGetValue(kv.Key, out var d) is false || d != kv.Value)
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
+        foreach (var kv in icons) c.IconsSent[kv.Key] = kv.Value;
+        var bytes = sameShortcuts
+            ? Json.Bytes(new { t = "layout", grid = l.Grid, pages = l.Pages, portrait = l.Portrait, icons })
+            : Json.Bytes(new { t = "layout", shortcuts = l.Shortcuts, grid = l.Grid, pages = l.Pages, portrait = l.Portrait, icons });
+        if (bytes.Length > 64 * 1024) Log.Info($"layout to {c.Device.Name}: {bytes.Length / 1024} KB");
+        return bytes;
+    }
+
+    private Task<LayoutParts> LayoutAsync(string deviceId)
     {
         var key = _core.Config.Current.DeviceLayouts.ContainsKey(deviceId) ? deviceId : "";
         lock (_layoutGate) if (_layouts.TryGetValue(key, out var cached)) return Task.FromResult(cached);
@@ -677,9 +708,9 @@ public sealed class DeckHub
                 .Concat(WidgetIcons);
             var icons = IconSet.Pick(names);
             // portrait: the upright layout (null: the tablet stays sideways and does not turn)
-            var bytes = Json.Bytes(new { t = "layout", shortcuts, grid, pages, portrait, icons });
-            lock (_layoutGate) _layouts[key] = bytes;
-            return bytes;
+            var parts = new LayoutParts(shortcuts, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Json.Bytes(shortcuts))), grid, pages, portrait, icons);
+            lock (_layoutGate) _layouts[key] = parts;
+            return parts;
         });
     }
 
@@ -694,6 +725,9 @@ public sealed class DeckHub
         public int? Rtt { get; set; }
         public string? ArtId { get; set; }
         public ConcurrentDictionary<string, bool> CoversSent { get; } = new();
+        /// <summary>What this tablet already has from earlier layout messages (see LayoutBytes).</summary>
+        public string? ShortcutsKey { get; set; }
+        public ConcurrentDictionary<string, string> IconsSent { get; } = new();
         public string? WallpaperId { get; set; }
         public string? Font { get; set; }
 

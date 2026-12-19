@@ -2,6 +2,14 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.51] - 2026-12-19
+
+### Fixed
+- **Delay (ms) on every settings-page edit**: each edit sent every tablet the whole layout, with all the shortcuts'
+  icon pictures and every icon's path data; on an old tablet the ping waited behind it. Now the shortcut list goes
+  only when it changed, and icons only the first time a tablet needs them, so moving or resizing a widget sends a
+  few kilobytes. Tablet apps before 0.9.51 still get the full message.
+
 ## [0.9.50] - 2026-12-19
 
 ### Fixed

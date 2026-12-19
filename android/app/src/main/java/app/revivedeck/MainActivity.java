@@ -1250,6 +1250,10 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                     java.util.Iterator<String> names = icons.keys();
                     while (names.hasNext()) { String name = names.next(); Icons.put(name, icons.optString(name)); }
                 }
+                // the PC leaves the shortcut list out when this tablet already has it: keep the one we have
+                JSONObject prevLayout = last.get("layout");
+                if (!m.has("shortcuts") && prevLayout != null && prevLayout.has("shortcuts"))
+                    try { m.put("shortcuts", prevLayout.opt("shortcuts")); } catch (Exception ignored) { }
                 last.put("layout", m);
                 // applied a moment later, once: a resize sends one message per grid step
                 boolean first = pendingLayout == null;
