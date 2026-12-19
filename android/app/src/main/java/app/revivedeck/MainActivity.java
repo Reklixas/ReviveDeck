@@ -98,6 +98,7 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
         if (Build.VERSION.SDK_INT >= 18)
             getWindow().setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         Ui.density = getResources().getDisplayMetrics().density;
+        catchCrashes();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
@@ -1080,10 +1081,79 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
 
     // ---------------------------------------------------------------- messages from the PC
 
+    // ---------------------------------------------------------------- diagnostics: crashes and slow messages to the PC log
+
+    /** A crash is written to a file before the app dies; the next connection sends it to the PC's log. */
+    private void catchCrashes() {
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        final java.io.File f = new java.io.File(getFilesDir(), "crash.txt");
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    java.io.StringWriter w = new java.io.StringWriter();
+                    e.printStackTrace(new java.io.PrintWriter(w));
+                    String text = w.toString();
+                    java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                    o.write(text.substring(0, Math.min(text.length(), 6000)).getBytes("UTF-8"));
+                    o.close();
+                } catch (Throwable ignored) { }
+                if (old != null) old.uncaughtException(t, e);
+            }
+        });
+    }
+
+    private void sendCrash() {
+        java.io.File f = new java.io.File(getFilesDir(), "crash.txt");
+        if (!f.exists()) return;
+        try {
+            byte[] b = new byte[(int) Math.min(f.length(), 6000)];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int n = in.read(b);
+            in.close();
+            if (n > 0) send("diag", "kind", "crash", "text", new String(b, 0, n, "UTF-8"));
+        } catch (Throwable ignored) { }
+        f.delete();
+    }
+
+    private long slowSentAt;
+
+    /** Every message's work on the main thread is timed; one that holds it 150 ms or more is told to the PC. */
     @Override public void onMessage(String type, JSONObject m) {
+        long t0 = android.os.SystemClock.uptimeMillis();
+        handleMessage(type, m);
+        long ms = android.os.SystemClock.uptimeMillis() - t0;
+        if (ms >= 150 && t0 - slowSentAt > 1000) {
+            slowSentAt = t0;
+            send("diag", "kind", "slow", "text", type + " " + ms + " ms, " + widgets.size() + " widgets");
+        }
+    }
+
+    /** "layout" messages that come close together (a widget being resized) are applied once, the last one. */
+    private JSONObject pendingLayout;
+    private final Runnable applyLayout = new Runnable() {
+        @Override public void run() {
+            JSONObject m = pendingLayout;
+            pendingLayout = null;
+            if (m == null || pageView == null) return;
+            long t0 = android.os.SystemClock.uptimeMillis();
+            JSONArray sc = m.optJSONArray("shortcuts");
+            String scKey = sc == null ? "" : sc.toString();
+            shortcutsChanged = !scKey.equals(shortcutsKey);
+            shortcutsKey = scKey;
+            if (!applyPages(m) && shortcutsChanged) for (Widgets.Widget w : widgets) w.update("layout", m);
+            long ms = android.os.SystemClock.uptimeMillis() - t0;
+            if (ms >= 150 && t0 - slowSentAt > 1000) {
+                slowSentAt = t0;
+                send("diag", "kind", "slow", "text", "layout apply " + ms + " ms, " + widgets.size() + " widgets");
+            }
+        }
+    };
+
+    private void handleMessage(String type, JSONObject m) {
         if (pageView == null) return;
         switch (type) {
             case "hello":
+                sendCrash();
                 AppUpdate.reconnected();
                 main.post(devInfo);
                 pcLabel = m.optString("name", pcLabel);
@@ -1181,12 +1251,11 @@ public final class MainActivity extends Activity implements DeckClient.Listener,
                     while (names.hasNext()) { String name = names.next(); Icons.put(name, icons.optString(name)); }
                 }
                 last.put("layout", m);
-                JSONArray sc = m.optJSONArray("shortcuts");
-                String scKey = sc == null ? "" : sc.toString();
-                shortcutsChanged = !scKey.equals(shortcutsKey);
-                shortcutsKey = scKey;
-                if (!applyPages(m) && shortcutsChanged) for (Widgets.Widget w : widgets) w.update("layout", m);
-                return; // the widgets got what they need; replaying "layout" to all would redraw every shortcut icon
+                // applied a moment later, once: a resize sends one message per grid step
+                boolean first = pendingLayout == null;
+                pendingLayout = m;
+                if (first) main.postDelayed(applyLayout, 250);
+                return; // the widgets get what they need there; replaying "layout" to all would redraw every shortcut icon
             case "presence":
                 deskState = m.optString("state", "present");
                 deskAwayAt = android.os.SystemClock.uptimeMillis() - m.optLong("ago");

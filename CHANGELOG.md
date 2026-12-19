@@ -2,6 +2,17 @@
 
 All notable changes to Revive Deck. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.50] - 2026-12-19
+
+### Fixed
+- **Delay while resizing widgets**: a resize sends one layout per grid step; the tablet now applies only the last
+  one, 250 ms after they stop. The PC no longer refetches football and F1 data on every settings change, only when
+  the followed teams or the F1 widget change.
+
+### Added
+- **Diagnostics in the PC log**: a tablet crash is saved and sent on the next connection, and any message that holds
+  the tablet's screen for 150 ms or more is reported (`tablet <name> crash|slow: ...`).
+
 ## [0.9.49] - 2026-12-19
 
 ### Security

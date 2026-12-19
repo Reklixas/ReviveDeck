@@ -98,7 +98,16 @@ public sealed class FootballService
     public void Stop() => _cts?.Cancel();
 
     /// <summary>The pages changed (a football widget may have been added or set to another team): look now.</summary>
-    public void Refresh() { if (_nudge.CurrentCount == 0) _nudge.Release(); }
+    private string _targetsKey = "";
+
+    /// <summary>A settings change: fetch again only when the followed teams changed (not on every widget move).</summary>
+    public void Refresh()
+    {
+        var key = string.Join("|", Targets().Select(t => t.Key + t.Cups));
+        if (key == _targetsKey) return;
+        _targetsKey = key;
+        if (_nudge.CurrentCount == 0) _nudge.Release();
+    }
 
     private sealed record Target(string League, string Team, bool Cups) { public string Key => League + "/" + Team; }
 

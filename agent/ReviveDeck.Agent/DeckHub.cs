@@ -112,6 +112,12 @@ public sealed class DeckHub
                 client.Enqueue(Json.Bytes(new { t = "pong", n }));
                 break;
 
+            case "diag":
+                // the tablet's own report: a crash (sent on the next connection) or a message that held its screen
+                var dtext = Str(msg, "text") ?? "";
+                Log.Warn($"tablet {client.Device.Name} {Str(msg, "kind")}: {dtext[..Math.Min(dtext.Length, 6000)]}");
+                break;
+
             case "devinfo":
                 var info = msg;
                 _core.Config.Update(c =>

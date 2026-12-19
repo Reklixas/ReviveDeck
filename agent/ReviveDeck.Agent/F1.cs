@@ -31,12 +31,14 @@ public sealed class F1Service
     public void Start()
     {
         _cts = new CancellationTokenSource();
-        _config.Changed += () => { if (_nudge.CurrentCount == 0) _nudge.Release(); };
+        // fetch again only when an F1 widget was added or removed, not on every settings change
+        _config.Changed += () => { var w = Wanted(); if (w == _wanted) return; _wanted = w; if (_nudge.CurrentCount == 0) _nudge.Release(); };
         _ = Task.Run(() => LoopAsync(_cts.Token));
     }
 
     public void Stop() => _cts?.Cancel();
 
+    private bool _wanted;
     private bool Wanted() => _config.Current.AllPages().Any(p => p.Widgets.Any(w => w.Type == "f1"));
 
     private async Task LoopAsync(CancellationToken ct)
