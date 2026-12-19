@@ -18,3 +18,6 @@ android/signing/
 dist/
 # Local helper scripts (build, install, publish); not part of the repository
 /*.bat
+
+# local screenshot and video sources
+site-src/
